@@ -19,6 +19,7 @@ async function run() {
   page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
   await page.evaluate(() => {
     const body = (x: number, y: number, w: number, h: number): Livery.Region => ({
         id: M.uid(),

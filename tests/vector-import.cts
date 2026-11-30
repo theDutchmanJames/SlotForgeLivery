@@ -83,6 +83,7 @@ async function run() {
   });
   page = await app.firstWindow();
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   const click = (action: string) => clickAction(page, action);

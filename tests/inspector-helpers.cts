@@ -1,7 +1,7 @@
 type Page = import('playwright').Page;
 
 // Existing editing regressions exercise the property controls with their folders open.
-// layer-order-folders.cjs separately verifies collapsed defaults and saved folder state.
+// layer-order-folders.cts separately verifies collapsed defaults and saved folder state.
 const openPropertyFolders = async (page: Page) =>
   page.evaluate(() => {
     store.settings = {

@@ -1,5 +1,5 @@
 // Database micro-benchmark: times the library worker's operations on a
-// synthetic heavy library (no windows). Usage: node scripts/perf-db.cjs
+// synthetic heavy library (no windows). Usage: node scripts/perf-db.cts
 const fs: typeof import('node:fs') = require('node:fs'),
   os: typeof import('node:os') = require('node:os'),
   path: typeof import('node:path') = require('node:path'),

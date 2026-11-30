@@ -16,6 +16,7 @@ async function run() {
   app = await electron.launch({ executablePath: runtime, args: process.env.PAINTSHOP_PACKAGED ? [] : [root], env });
   page = await app.firstWindow();
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
   const source = await fs.readFile(path.join(__dirname, 'fixtures/car.svg'), 'utf8');
   await page.evaluate(source => {
     const src = V.importSVG(source);

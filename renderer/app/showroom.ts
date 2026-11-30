@@ -2,7 +2,7 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 //
-// The cars (renderer/stock-cars.js, built by scripts/build-stock-cars.cjs) are loaded the first
+// The cars (renderer/stock-cars.js, built by scripts/build-stock-cars.cts) are loaded the first
 // time the Showroom opens; a car is checked like an imported car when you start painting it. Every car has a left, right,
 // top and angled view with its panels already named, so a livery starts without setup. The car
 // goes into your Garage the first time you paint it (once per scale), and is used again after that.

@@ -67,6 +67,10 @@ jobs:
         with:
           ref: ${{ needs.apple.outputs.sha }}
           persist-credentials: false
+      # The release scripts are TypeScript that Node 24 runs directly.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - name: Retrieve the verified source archives and four existing platforms
         uses: actions/download-artifact@v6
         with:

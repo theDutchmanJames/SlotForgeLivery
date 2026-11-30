@@ -2,7 +2,8 @@ import { app, BrowserWindow, Menu, ipcMain, dialog, utilityProcess, net, shell }
 import maintenance = require('./maintenance.cjs');
 import { UpdateCheck } from './update-check.cjs';
 import { LIVERY } from './update-names.cjs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import fsSync = require('node:fs');
 import fs = require('node:fs/promises');
 import path = require('node:path');
 const root = path.join(__dirname, '..');
@@ -249,10 +250,28 @@ function startUpdateCheck() {
   updateTimer = setTimeout(() => void updateCheck?.startupCheck(), 5 * 1000);
   updateTimer.unref();
 }
+/**
+ * Whether a window address is Livery's own page. Compared by real path, so a copy
+ * started through a shortened Windows path (C:\Users\NAME~1\…) still matches.
+ */
+function isOwnPage(address: string): boolean {
+  const page = path.join(root, 'renderer', 'index.html');
+  const real = (file: string) => {
+    try {
+      return fsSync.realpathSync.native(file);
+    } catch {
+      return path.resolve(file);
+    }
+  };
+  try {
+    return real(fileURLToPath(address.split(/[?#]/)[0])) === real(page);
+  } catch {
+    return false;
+  }
+}
 ipcMain.handle('update:action', async (event, action, payload) => {
   // Only Livery's own page may ask.
-  const page = pathToFileURL(path.join(root, 'renderer', 'index.html')).href;
-  if (!updateCheck || String(event.senderFrame?.url || '').split(/[?#]/)[0] !== page) return { error: 'Unknown page.' };
+  if (!updateCheck || !isOwnPage(String(event.senderFrame?.url || ''))) return { error: 'Unknown page.' };
   try {
     if (action === 'status') return { ok: true, value: updateCheck.status() };
     if (action === 'check') return { ok: true, value: await updateCheck.check() };

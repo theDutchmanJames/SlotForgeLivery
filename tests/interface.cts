@@ -25,6 +25,7 @@ async function launch() {
   page.on('pageerror', error => errors.push(error.message));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1500, 950));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 const click = (action: string) => clickAction(page, action);
 const hintStep = () => page.evaluate(() => ($('#step-hint').hidden ? null : $('#step-hint').dataset.step));

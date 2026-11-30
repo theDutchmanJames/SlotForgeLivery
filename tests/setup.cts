@@ -38,6 +38,7 @@ async function run() {
   page.on('pageerror', error => errors.push(error.message));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 
   // Steps 1–2: the Add a car window shows the steps.
   await page.locator('#start-page .st-hero-text [data-action="add-car"]').click();

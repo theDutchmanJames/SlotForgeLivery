@@ -1,5 +1,5 @@
 'use strict';
-// Test coverage of the window's own code, for scripts/coverage.cjs. Only active
+// Test coverage of the window's own code, for scripts/coverage.cts. Only active
 // when LIVERY_COVERAGE names a folder and the app is not a built copy. Every
 // window records which code ran; the record is written out every second
 // (V8 resets it on each read, so the pieces are merged afterwards).

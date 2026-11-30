@@ -31,6 +31,7 @@ async function run() {
   page.on('pageerror', error => errors.push(error.message));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 
   // Welcome: no project parts, no Layers column, no tabs.
   assert.equal(await visible('#layers-panel'), false);

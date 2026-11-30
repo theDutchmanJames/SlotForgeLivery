@@ -18,6 +18,7 @@ const root = path.resolve(__dirname, '..');
       errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.waitForSelector('#tools button', { state: 'attached' });
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     await page.evaluate(() => {
       const v = V.importSVG(
         '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1000" height="600" fill="white"/></svg>'

@@ -23,6 +23,7 @@ async function launch(profile: string) {
   page = await app.firstWindow();
   page.setDefaultTimeout(10000);
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 async function seed() {
   await page.evaluate(() => {

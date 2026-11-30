@@ -18,6 +18,7 @@ async function launch() {
   page = await app.firstWindow();
   page.on('pageerror', e => errors.push(e.message));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 const click = (id: string) => page.locator('#' + id).click();
 async function color(key: string, value: string) {

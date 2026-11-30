@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p source-assets vendor/sources
-node scripts/download-converter-source.cjs
+node scripts/download-converter-source.cts
 cp vendor/sources/ghostscript-10.08.0.tar.xz source-assets/
 git clone --no-checkout https://github.com/ArtifexSoftware/mupdf.git vendor/sources/mupdf
 git -C vendor/sources/mupdf checkout --detach 20061bd45183f5a2bff8f43675e4da91e5ac2901

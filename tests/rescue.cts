@@ -52,6 +52,7 @@ async function launch(dir: string, extra: NodeJS.ProcessEnv = {}) {
   page.on('pageerror', error => errors.push(error.message));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 const rescueOpen = () => page.locator('#dialog.rescue-dialog[open]').count();
 

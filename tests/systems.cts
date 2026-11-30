@@ -1,6 +1,6 @@
 // Phase 6 systems: a full editing session at human pace (autosaves land
 // between steps, as they do for real users) and automatic backups. (The update
-// check has its own suite, update-window.cjs.)
+// check has its own suite, update-window.cts.)
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
@@ -30,6 +30,7 @@ async function launch() {
   page = await app.firstWindow();
   page.on('pageerror', error => errors.push(error.message));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 const click = (action: string) => clickAction(page, action);
 const status = () => page.locator('#save-status').innerText();

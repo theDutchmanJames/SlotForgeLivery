@@ -15,6 +15,7 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
     const page = await app.firstWindow();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1600, 1000));
     await page.waitForSelector('#tools button');
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     await page.locator('[data-action="add-car"]:visible').first().click();
     await page.locator('#car-name').fill('Club GT · Demo car');
     await page.locator('#choose-svg').click({ noWaitAfter: true });

@@ -16,6 +16,7 @@ async function launch() {
   });
   page = await app.firstWindow();
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 (async () => {
   await fs.mkdir(profile, { recursive: true });

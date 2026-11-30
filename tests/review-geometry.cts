@@ -19,6 +19,7 @@ async function launch() {
   app = await electron.launch({ executablePath: require('electron') as string, args: [root], env });
   page = await app.firstWindow();
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 (async () => {
   await launch();

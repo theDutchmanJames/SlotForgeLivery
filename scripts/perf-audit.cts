@@ -1,7 +1,7 @@
 // Performance audit: builds a heavy library (8 projects × 3 views, a 2 MB
 // photo decal and ~40 layers each), restarts Livery on it and times startup,
 // saving, rendering, dragging, undo snapshots and opening projects.
-// Usage: node scripts/perf-audit.cjs [label]   → test-output/perf-<label>.json
+// Usage: node scripts/perf-audit.cts [label]   → test-output/perf-<label>.json
 // Opens real windows on screen while it runs.
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path');

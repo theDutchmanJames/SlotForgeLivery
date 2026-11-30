@@ -24,6 +24,7 @@ const { _electron: electron }: typeof import('playwright') = require(process.env
     page.on('pageerror', e => errors.push(e.message));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
     await page.waitForSelector('#tools button', { state: 'attached' });
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     await page.evaluate(() => {
       const v = V.importSVG(
         '<svg xmlns="http://www.w3.org/2000/svg"><path fill="white" d="M30 100H970V500H30Z"/></svg>'

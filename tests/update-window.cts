@@ -104,6 +104,7 @@ async function run() {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
   await page.waitForFunction(() => window.UpdateUI && performance.getEntriesByName('livery:rendered').length);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 1000));
 

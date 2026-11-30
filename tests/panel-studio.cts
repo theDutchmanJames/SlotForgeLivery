@@ -18,6 +18,7 @@ async function launch() {
   page = await app.firstWindow();
   page.on('pageerror', e => errors.push(e.message));
   await page.waitForSelector('#tools button', { state: 'attached' });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
 }
 async function add(file: Parameters<import('playwright').Locator['setInputFiles']>[0], name: string) {
   await click('add-car');

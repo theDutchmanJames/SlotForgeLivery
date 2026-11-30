@@ -39,6 +39,7 @@ async function launch(executablePath: string, label: string) {
   try {
     const page = await app.firstWindow();
     await page.waitForSelector('#tools button', { state: 'attached', timeout: 60000 });
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     assert.equal(await page.evaluate(() => typeof store), 'object');
   } finally {
     await app.close();

@@ -735,8 +735,8 @@ const VectorExports = (function () {
           scope = paint.gradient?.scope;
         const peers = scope === 'label' && r.partLabel ? bodies.filter(a => a.partLabel === r.partLabel) : [r];
         const bounds =
-          scope === 'view' && v.bounds
-            ? v.bounds
+          scope === 'view'
+            ? M.viewBounds(v)
             : M.boundsOfPoints(
                 peers.flatMap(a => [
                   { x: a.bounds.x, y: a.bounds.y },

@@ -5,9 +5,9 @@
 // crash, and window that does not close with Escape, plus buttons that never
 // did anything. At the end the copied library must still open and be valid.
 //
-//   node scripts/monkey.cjs                 20 minutes on a copy of your library
-//   MONKEY_MINUTES=60 MONKEY_SEED=7 node scripts/monkey.cjs
-//   MONKEY_LIBRARY=empty node scripts/monkey.cjs   start from an empty library
+//   node scripts/monkey.cts                 20 minutes on a copy of your library
+//   MONKEY_MINUTES=60 MONKEY_SEED=7 node scripts/monkey.cts
+//   MONKEY_LIBRARY=empty node scripts/monkey.cts   start from an empty library
 // Writes test-output/monkey/report.md and report.json. Opens a visible window.
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path');
@@ -120,6 +120,7 @@ async function launch() {
     if (w !== page) trail.push('new window ' + w.url());
   });
   await page.waitForSelector('#tools button', { state: 'attached', timeout: 60000 });
+  await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
   // Count DOM changes so a click that changes nothing can be told apart.
   await page.evaluate(() => {
     (window as unknown as MonkeyWindow).__monkeyChanges = 0;

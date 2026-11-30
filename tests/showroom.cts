@@ -108,7 +108,10 @@ async function run() {
   assert(await page.evaluate(() => !!project));
   await page.evaluate(() => flushSave());
   await app.close();
-  await launch().catch(async () => page.waitForSelector('#tools button', { state: 'attached' }));
+  await launch().catch(async () => {
+    await page.waitForSelector('#tools button', { state: 'attached' });
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
+  });
   assert.equal(await page.evaluate(() => store.projects.length), 3);
   assert.deepEqual(errors, []);
   console.log(

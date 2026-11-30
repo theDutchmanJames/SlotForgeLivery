@@ -49,6 +49,7 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
       errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.waitForSelector('#tools button', { state: 'attached' });
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     assert(page.url().includes('app.asar'), 'Launch packaged source');
     assert.equal(await page.evaluate(() => libraryClient.enabled), true, 'Packaged SQLite worker starts');
     assert.deepEqual(
@@ -92,6 +93,9 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
     app = await electron.launch({ executablePath, args: [], env, timeout: 60000 });
     const reopened = await app.firstWindow();
     await reopened.waitForSelector('#tools button', { state: 'attached' });
+    await reopened.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, {
+      timeout: 60000
+    });
     assert.equal(await reopened.evaluate(() => project!.template.name), 'Native release verification');
     assert.equal(await reopened.evaluate(() => store.assets[0].name), 'Preserved shape');
     console.log('PASS: packaged SQLite migration/worker/save/reopen, themes and bundled EPS import');

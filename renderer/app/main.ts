@@ -190,6 +190,9 @@ async function init() {
     saveStatus('paused', 'Library unreadable — saving paused');
     rescueWindow();
   }
+  // Startup is over (library and project loaded, or the rescue window shown): the
+  // tests wait for this before they use the page.
+  performance.mark('livery:ready');
 }
 init()
   .then(() => {

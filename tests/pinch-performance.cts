@@ -21,6 +21,7 @@ async function measure(old: boolean) {
   try {
     const p = await app.firstWindow();
     await p.waitForSelector('#tools button', { state: 'attached' });
+    await p.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     const errors: string[] = [];
     p.on('pageerror', e => errors.push(e.message));
     let copy;

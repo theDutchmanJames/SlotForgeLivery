@@ -30,6 +30,7 @@ const fontFile = process.env.TEST_FONT || 'C:/Windows/Fonts/AGENCYR.TTF';
     page.on('pageerror', e => errors.push(e.message));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
     await page.waitForSelector('#tools button', { state: 'attached' });
+    await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     const toast = (text: string) =>
       page.waitForFunction(t => document.body.innerText.includes(t), text, { timeout: 10000 });
     const use = async (tab: string, id: string) => {
