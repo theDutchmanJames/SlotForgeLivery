@@ -91,7 +91,7 @@ function repairTemplate() {
   };
   $('#repair-preview').onclick = ev => {
     if (restoring) {
-      const id = ev.target.closest('[data-filtered-area]')?.dataset.filteredArea;
+      const id = eventClosest(ev, '[data-filtered-area]')?.dataset.filteredArea;
       if (!id) return;
       try {
         const next = TemplateRepair.restoreFiltered(result.candidates, result.excluded, id, chosen);
@@ -107,7 +107,7 @@ function repairTemplate() {
       }
       return;
     }
-    const id = ev.target.closest('[data-repair-area]')?.dataset.repairArea;
+    const id = eventClosest(ev, '[data-repair-area]')?.dataset.repairArea;
     if (id) toggle(id);
   };
   if ($('#repair-add-filtered'))
@@ -118,17 +118,17 @@ function repairTemplate() {
   $('#repair-preview').onpointermove = ev =>
     highlight(
       restoring
-        ? ev.target.closest('[data-filtered-area]')?.dataset.filteredArea
-        : ev.target.closest('[data-repair-area]')?.dataset.repairArea
+        ? eventClosest(ev, '[data-filtered-area]')?.dataset.filteredArea
+        : eventClosest(ev, '[data-repair-area]')?.dataset.repairArea
     );
   $('#repair-preview').onpointerleave = () => highlight(null);
   $('#repair-choices').onchange = ev => {
-    const id = ev.target.dataset.repairCheck;
+    const id = eventField(ev).dataset.repairCheck;
     if (id) toggle(id);
   };
   $('#repair-choices').onmouseover = ev =>
-    highlight(ev.target.closest('label')?.querySelector('input')?.dataset.repairCheck);
-  $('#repair-choices').onfocusin = ev => highlight(ev.target.dataset.repairCheck);
+    highlight(eventClosest(ev, 'label')?.querySelector('input')?.dataset.repairCheck);
+  $('#repair-choices').addEventListener('focusin', ev => highlight(eventField(ev).dataset.repairCheck));
   $('#repair-choices').onmouseleave = () => highlight(null);
   $('#apply-repair').onclick = () => {
     if (!chosen.size) return;

@@ -194,7 +194,9 @@ function renderCanvas() {
   const stack = art.querySelector('[data-canvas-art]');
   stack.setAttribute('mask', canvasParts.artMask || 'none');
   stack.setAttribute('opacity', canvasParts.artOpacity || '1');
-  const existing = new Map([...stack.children].map(node => [node.dataset.canvasLayer, node]));
+  const existing = new Map(
+    /** @type {SVGElement[]} */ ([...stack.children]).map(node => [node.dataset.canvasLayer, node])
+  );
   for (const [index, item] of (canvasParts.artItems || []).entries()) {
     let node = existing.get(item.id);
     existing.delete(item.id);

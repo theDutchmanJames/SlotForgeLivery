@@ -312,10 +312,10 @@ function editLibraryDetails(id) {
   );
   libraryDetailsReturn = back;
   $('#library-details-cancel').onclick = closeDialog;
-  $('#library-detail-name').required = true;
+  /** @type {HTMLInputElement} */ ($('#library-detail-name')).required = true;
   $('#library-detail-name').focus();
   $('#library-details-save').onclick = () => {
-    const input = $('#library-detail-name'),
+    const input = /** @type {HTMLInputElement} */ ($('#library-detail-name')),
       name = input.value.trim();
     input.setCustomValidity(name ? '' : 'Enter a name.');
     if (!input.reportValidity()) return;
@@ -340,7 +340,8 @@ function editLibraryDetails(id) {
     closeDialog();
     toast('Library details saved.');
   };
-  $('#library-detail-name').oninput = () => $('#library-detail-name').setCustomValidity('');
+  $('#library-detail-name').oninput = () =>
+    /** @type {HTMLInputElement} */ ($('#library-detail-name')).setCustomValidity('');
 }
 function useLibrary(id) {
   const item = store[libraryTab].find(a => a.id === id);

@@ -1,6 +1,6 @@
 'use strict';
 // Interface preferences are independent of project paint and exported artwork.
-window.LiverySettings = function ({ read, save }) {
+const LiverySettingsExports = function ({ read, save }) {
   const page = document.querySelector('#settings-page');
   let draft = null;
   const palette = key => {
@@ -115,3 +115,4 @@ window.LiverySettings = function ({ read, save }) {
   });
   return { apply, render, cancel, choose };
 };
+globalThis.LiverySettings = LiverySettingsExports;

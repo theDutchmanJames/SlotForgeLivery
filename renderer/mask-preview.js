@@ -1,4 +1,5 @@
-(function () {
+// MaskPreviewExports is the same object as window.MaskPreview; it lets type checking see its shape.
+const MaskPreviewExports = (function () {
   'use strict';
   const entries = new Map(),
     width = 3000,
@@ -56,7 +57,7 @@
       }
     }
   }
-  window.MaskPreview = {
+  const MaskPreviewAPI = {
     render,
     revision: () => revision,
     stats: () => ({
@@ -65,4 +66,6 @@
       pixelsPerMask: width * height
     })
   };
+  globalThis.MaskPreview = MaskPreviewAPI;
+  return MaskPreviewAPI;
 })();

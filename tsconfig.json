@@ -10,7 +10,7 @@
     "moduleResolution": "nodenext",
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["node"],
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "strict": false
   },
   "include": ["types/livery.d.ts", "src/**/*.cjs"]

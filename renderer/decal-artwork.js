@@ -1,4 +1,5 @@
-(function () {
+// DecalArtworkExports is the same object as window.DecalArtwork; it lets type checking see its shape.
+const DecalArtworkExports = (function () {
   'use strict';
   const M = window.Model,
     A = window.DecalsArt,
@@ -180,5 +181,7 @@
     if (!entries.length) throw Error('This file contains no decals.');
     return entries;
   }
-  window.DecalArtwork = { sanitize, markup, layer, crop, dimensions, removePageBackground, readPackage };
+  const DecalArtworkAPI = { sanitize, markup, layer, crop, dimensions, removePageBackground, readPackage };
+  globalThis.DecalArtwork = DecalArtworkAPI;
+  return DecalArtworkAPI;
 })();

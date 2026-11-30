@@ -4,8 +4,8 @@
 'use strict';
 const M = window.Model,
   V = window.Vector,
-  // Untyped for now: the elements it finds are inputs, buttons, SVG and more.
-  $ = /** @type {(selector: string) => any} */ (s => document.querySelector(s)),
+  // An element of the page by CSS selector (see PageElement in types/window.d.ts).
+  $ = /** @type {(selector: string) => PageElement} */ (s => document.querySelector(s)),
   e = M.escape;
 const icons = {
   settings: 'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',
@@ -114,7 +114,7 @@ let store = M.emptyStore(),
   pendingAdd = null,
   pendingPackage = null;
 const libraryClient = new LibraryClient(window.desktop);
-const art = $('#artboard');
+const art = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($('#artboard')));
 let settingsOpen = false;
 const themeSettings = LiverySettings({
   read: () => store.settings || {},

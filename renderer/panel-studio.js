@@ -1,4 +1,5 @@
-(function () {
+// PanelStudioExports is the same object as window.PanelStudio; it lets type checking see its shape.
+const PanelStudioExports = (function () {
   'use strict';
   const M = window.Model,
     V = window.Vector;
@@ -454,7 +455,7 @@
     };
     $('#repair-choices').onmouseover = ev =>
       highlight(ev.target.closest('label')?.querySelector('input')?.dataset.repairCheck);
-    $('#repair-choices').onfocusin = ev => highlight(ev.target.dataset.repairCheck);
+    $('#repair-choices').addEventListener('focusin', ev => highlight(ev.target.dataset.repairCheck));
     $('#repair-choices').onmouseleave = () => highlight(null);
     $('#panel-undo').onclick = () => {
       if (history.length) {
@@ -507,5 +508,7 @@
     refresh();
     fit();
   }
-  window.PanelStudio = { open, LABELS };
+  const PanelStudioAPI = { open, LABELS };
+  globalThis.PanelStudio = PanelStudioAPI;
+  return PanelStudioAPI;
 })();

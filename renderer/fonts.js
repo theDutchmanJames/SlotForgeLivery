@@ -1,4 +1,5 @@
-(function () {
+// FontLibraryExports is the same object as window.FontLibrary; it lets type checking see its shape.
+const FontLibraryExports = (function () {
   'use strict';
   const M = window.Model,
     loaded = new Map();
@@ -87,5 +88,7 @@
     const data = M.validateFontData(value);
     return `<style>@font-face{font-family:'${data.family}';src:url('${data.src}');font-weight:normal;font-style:normal;}</style>`;
   }
-  window.FontLibrary = { importFile, load, loadAll, style };
+  const FontLibraryAPI = { importFile, load, loadAll, style };
+  globalThis.FontLibrary = FontLibraryAPI;
+  return FontLibraryAPI;
 })();

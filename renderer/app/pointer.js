@@ -70,20 +70,20 @@ art.addEventListener('pointerdown', ev => {
     return;
   }
   if (preparing) {
-    selectedRegion = ev.target.closest('[data-region]')?.dataset.region || null;
+    selectedRegion = eventClosest(ev, '[data-region]')?.dataset.region || null;
     renderCanvas();
     renderInspector();
     return;
   }
-  if (ev.shiftKey && ['select', 'nodes', 'paint'].includes(tool) && !ev.target.closest('[data-layer]')) {
-    const id = ev.target.closest('[data-paint-region]')?.dataset.paintRegion;
+  if (ev.shiftKey && ['select', 'nodes', 'paint'].includes(tool) && !eventClosest(ev, '[data-layer]')) {
+    const id = eventClosest(ev, '[data-paint-region]')?.dataset.paintRegion;
     if (id) {
       selectPaint('r:' + id, true);
       return;
     }
   }
   if (tool === 'paint') {
-    const id = ev.target.closest('[data-paint-region]')?.dataset.paintRegion;
+    const id = eventClosest(ev, '[data-paint-region]')?.dataset.paintRegion;
     if (id) {
       if (!paintRegions().some(r => r.id === id)) selectedPaint = 'r:' + id;
       selected = null;
@@ -114,21 +114,21 @@ art.addEventListener('pointerdown', ev => {
     renderInspector();
     return;
   }
-  if (ev.target.dataset.curveHandle !== undefined && selection()) {
-    selectedNode = Number(ev.target.dataset.curveHandle);
+  if (eventField(ev).dataset.curveHandle !== undefined && selection()) {
+    selectedNode = Number(eventField(ev).dataset.curveHandle);
     drag = {
       startClient: { x: ev.clientX, y: ev.clientY },
       kind: 'curve-handle',
       index: selectedNode,
-      side: ev.target.dataset.side
+      side: eventField(ev).dataset.side
     };
     drag.pointerId = ev.pointerId;
     art.setPointerCapture(ev.pointerId);
     renderInspector();
     return;
   }
-  if (ev.target.dataset.point !== undefined && selection()) {
-    selectedNode = Number(ev.target.dataset.point);
+  if (eventField(ev).dataset.point !== undefined && selection()) {
+    selectedNode = Number(eventField(ev).dataset.point);
     drag = {
       startClient: { x: ev.clientX, y: ev.clientY },
       kind: ev.altKey ? 'point-handles' : 'point',
@@ -139,7 +139,7 @@ art.addEventListener('pointerdown', ev => {
     art.setPointerCapture(ev.pointerId);
     return;
   }
-  if (ev.target.dataset.groupResize) {
+  if (eventField(ev).dataset.groupResize) {
     drag = {
       kind: 'group-resize',
       startClient: { x: ev.clientX, y: ev.clientY },
@@ -150,13 +150,13 @@ art.addEventListener('pointerdown', ev => {
     art.setPointerCapture(ev.pointerId);
     return;
   }
-  if (ev.target.dataset.handle && selection()) {
+  if (eventField(ev).dataset.handle && selection()) {
     drag = { startClient: { x: ev.clientX, y: ev.clientY }, kind: 'resize', start: p, original: M.clone(selection()) };
     drag.pointerId = ev.pointerId;
     art.setPointerCapture(ev.pointerId);
     return;
   }
-  const hit = layers().find(l => l.id === ev.target.closest('[data-layer]')?.dataset.layer);
+  const hit = layers().find(l => l.id === eventClosest(ev, '[data-layer]')?.dataset.layer);
   if (hit) {
     const key = hit.groupId && selected !== hit.id && !ev.altKey ? 'group:' + hit.groupId : hit.id;
     if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
@@ -180,7 +180,7 @@ art.addEventListener('pointerdown', ev => {
     drag.pointerId = ev.pointerId;
     art.setPointerCapture(ev.pointerId);
   } else {
-    const id = ev.target.closest('[data-paint-region]')?.dataset.paintRegion,
+    const id = eventClosest(ev, '[data-paint-region]')?.dataset.paintRegion,
       wasSelected = id && selectedPaint === 'r:' + id;
     selected = null;
     selectedPaint = null;

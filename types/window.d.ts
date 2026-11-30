@@ -59,29 +59,41 @@ interface ParentNode {
 }
 interface Element {
   closest(selectors: string): PageElement | null;
+  // Caches Livery keeps on its own elements to skip redrawing what did not change.
+  _html?: string;
+  _markup?: string;
+  _signature?: string;
+  _project?: string;
+  _pair?: any;
+  _picsKey?: string;
+  _packHtml?: string;
+  _packPaper?: string;
+  /** Set while Panel Studio is open in the dialog; tidies up before the dialog is reused. */
+  _cleanupPanelStudio?: () => void;
 }
 
 // Modules the window scripts put on the window (see the load order in renderer/index.html).
-declare var Model: any;
-declare var Vector: any;
-declare var StorageCodec: any;
-declare var LibraryClient: any;
-declare var DecalsModel: any;
-declare var DecalsArt: any;
-declare var DecalArtwork: any;
-declare var FontLibrary: any;
-declare var MaskPreview: any;
-declare var PerspectivePreview: any;
-declare var TemplateRepair: any;
-declare var PanelStudio: any;
-declare var Theme: any;
-declare var LiverySettings: any;
-declare var PaintCatalogue: any;
-declare var UpdateUI: any;
-declare var STOCK_CARS: any;
+declare var Model: typeof import('../renderer/model.js');
+declare var Vector: typeof VectorExports;
+declare var StorageCodec: typeof import('../renderer/storage-codec.js');
+declare var LibraryClient: typeof LibraryClientExports;
+declare var DecalsModel: typeof import('../renderer/decals/model.js');
+declare var DecalsArt: typeof DecalsArtExports;
+declare var DecalArtwork: typeof DecalArtworkExports;
+declare var FontLibrary: typeof FontLibraryExports;
+declare var MaskPreview: typeof MaskPreviewExports;
+declare var PerspectivePreview: typeof PerspectivePreviewExports;
+declare var TemplateRepair: typeof TemplateRepairExports;
+declare var PanelStudio: typeof PanelStudioExports;
+declare var Theme: typeof import('../renderer/theme.js');
+declare var LiverySettings: typeof LiverySettingsExports;
+declare var PaintCatalogue: typeof PaintCatalogueExports;
+declare var UpdateUI: typeof UpdateUIExports;
+/** The Showroom stock cars (renderer/stock-cars.js, loaded when the Showroom opens). */
+declare var STOCK_CARS: { key: string; kind: string; template: any }[];
 declare var SAMPLE_CAR_SVG: string;
 declare var EyeDropper: any;
-declare var DecalImport: { open(file: File): unknown };
+declare var DecalImport: typeof DecalImportExports;
 
 // Shared scripts end with `if (typeof module !== 'undefined') module.exports = …`
 // so the desktop side and the tests can require them too.

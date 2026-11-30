@@ -6,7 +6,7 @@
 // (cannot be undone) draws it as a Flag Dialog with a ? / i / ! badge (renderer/restyle.css).
 function openDialog(title, subtitle, body, foot = '', kind = '') {
   libraryDetailsReturn = null;
-  const dlg = $('#dialog');
+  const dlg = /** @type {HTMLDialogElement} */ ($('#dialog'));
   dlg._cleanupPanelStudio?.();
   dlg.classList.remove(
     'panel-studio',
@@ -37,7 +37,7 @@ function closeDialog() {
     back();
     return;
   }
-  $('#dialog').close();
+  /** @type {HTMLDialogElement} */ ($('#dialog')).close();
   pendingPackage = null;
   pendingAdd = null;
 }
@@ -55,7 +55,7 @@ function askName(title, initial, onSave) {
     onSave(n);
   };
   $('#name-input').focus();
-  $('#name-input').select();
+  /** @type {HTMLInputElement} */ ($('#name-input')).select();
   $('#name-input').onkeydown = ev => {
     if (ev.key === 'Enter') $('#name-save').click();
   };
@@ -97,7 +97,7 @@ function addCarDialog(view = null, replace = false) {
       startDropped = null;
       return importCar(file).catch(reportError);
     }
-    $('#car-file').accept =
+    /** @type {HTMLInputElement} */ ($('#car-file')).accept =
       kind === 'svg'
         ? '.svg,.eps,.pdf,image/svg+xml,application/pdf,application/postscript'
         : 'image/png,image/jpeg,image/webp';

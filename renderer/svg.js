@@ -1,4 +1,5 @@
-(function () {
+// VectorExports is the same object as window.Vector; it lets type checking see its shape.
+const VectorExports = (function () {
   'use strict';
   const M = window.Model,
     NS = 'http://www.w3.org/2000/svg';
@@ -877,7 +878,7 @@
     }
     return url;
   }
-  window.Vector = {
+  const API = {
     importSVG,
     sanitize,
     geometryMarkup,
@@ -887,4 +888,6 @@
     standalone,
     validateView
   };
+  globalThis.Vector = API;
+  return API;
 })();

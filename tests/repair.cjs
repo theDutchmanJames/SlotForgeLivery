@@ -35,6 +35,9 @@ async function run() {
   await click('repair-template');
   await require('./inspector-helpers.cjs').detailedEditor(page);
   assert.equal(await page.locator('[data-repair-check]').count(), 3, 'three holes found, outer ink excluded');
+  // Moving through the choices with the keyboard outlines each area on the drawing.
+  await page.locator('[data-repair-check]').first().focus();
+  assert(await page.locator('#repair-hover [data-geometry]').count(), 'a focused choice outlines its area');
   assert.equal(await page.evaluate(() => JSON.stringify(activeView())), before, 'preview leaves template untouched');
   await click('close-dialog');
   assert.equal(await page.evaluate(() => JSON.stringify(activeView())), before, 'cancel is non-destructive');

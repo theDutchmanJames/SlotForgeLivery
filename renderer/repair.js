@@ -1,4 +1,5 @@
-(function () {
+// TemplateRepairExports is the same object as window.TemplateRepair; it lets type checking see its shape.
+const TemplateRepairExports = (function () {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg',
     M = window.Model,
@@ -244,5 +245,7 @@
     }
     return next;
   }
-  window.TemplateRepair = { inspect, apply, simplify, summary, restoreFiltered };
+  const TemplateRepairAPI = { inspect, apply, simplify, summary, restoreFiltered };
+  globalThis.TemplateRepair = TemplateRepairAPI;
+  return TemplateRepairAPI;
 })();

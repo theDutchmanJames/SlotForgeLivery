@@ -11,7 +11,7 @@
     "moduleDetection": "legacy",
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": [],
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "strict": false
   },
   "include": ["types/**/*.d.ts", "renderer/**/*.js"]

@@ -4,7 +4,8 @@
 // disk image, AppImage or .deb) in the Downloads folder; people install it themselves.
 // Settings → Updates shows the versions, has Check now and turns the check at start off.
 // The browser edition has no update check, so this does nothing there.
-(function (root) {
+// UpdateUIExports is the same object as window.UpdateUI; it lets type checking see its shape.
+const UpdateUIExports = (function (root) {
   'use strict';
   const desktop = root.desktop; // Livery exposes its preload as window.desktop
   let state = null;
@@ -371,5 +372,7 @@
     load();
   }
 
-  root.UpdateUI = { start };
+  const UpdateUIAPI = { start };
+  root.UpdateUI = UpdateUIAPI;
+  return UpdateUIAPI;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

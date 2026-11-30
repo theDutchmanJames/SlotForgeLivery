@@ -1,4 +1,5 @@
-(function (root) {
+// LibraryClientExports is the same object as window.LibraryClient; it lets type checking see its shape.
+const LibraryClientExports = (function (root) {
   'use strict';
   const C = root.StorageCodec;
   // Copy object containers synchronously before any asynchronous work. Immutable
@@ -218,5 +219,7 @@
       return expand(captured);
     }
   }
-  root.LibraryClient = LibraryClient;
+  const LibraryClientAPI = LibraryClient;
+  root.LibraryClient = LibraryClientAPI;
+  return LibraryClientAPI;
 })(globalThis);

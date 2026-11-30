@@ -1,5 +1,6 @@
 // Adapted from SlotForge Decals (AGPL-3.0-or-later), November 2026.
-(function(){
+// DecalsArtExports is the same object as window.DecalsArt; it lets type checking see its shape.
+const DecalsArtExports = (function(){
  'use strict';const DM=window.DecalsModel;
  function arc(length,degrees){const angle=DM.number(degrees,-300,300,'Text bend');if(!angle)return null;length=DM.number(length,.001,1000000,'Text length');const a=Math.abs(angle)*Math.PI/180,r=length/a,x=r*Math.sin(a/2),y=Math.sign(angle)*r*(1-Math.cos(a/2));return `M ${-x} ${y} A ${r} ${r} 0 ${Math.abs(angle)>180?1:0} ${angle>0?1:0} ${x} ${y}`;}
  function data(contours,map=p=>p){return contours.map(c=>{if(!c.nodes.length)return '';const xy=p=>map(p).join(' '),nodes=c.nodes;let d='M '+xy(nodes[0].p);for(let n=1;n<nodes.length+(c.closed?1:0);n++){const prev=nodes[n-1],next=nodes[n%nodes.length];d+=' C '+xy(prev.o)+' '+xy(next.i)+' '+xy(next.p);}return d+(c.closed?' Z':'');}).join(' ');}
@@ -91,5 +92,6 @@
  function pinFonts(fonts){pinnedFonts=new Set(fonts.map(f=>f.family));trimFonts();}
  async function loadFonts(fonts){for(const f of fonts){const old=loadedFonts.get(f.family);if(old?.data===f.data){loadedFonts.delete(f.family);loadedFonts.set(f.family,old);continue;}const face=new FontFace(f.family,`url(${f.data})`);await face.load();if(old)document.fonts.delete(old.face);document.fonts.add(face);loadedFonts.set(f.family,{face,data:f.data});}trimFonts(new Set(fonts.map(f=>f.family)));}
  function inspectItems(items){for(const i of items){if(i.kind==='svg')i.svg=sanitize(i.svg).svg;if(['group','slice'].includes(i.kind))inspectItems(i.children);}return items;}
- window.DecalsArt={svgBody,sanitize,body,element,textBox,bendText,standalone,url,sheet,masks,printHTML,loadFonts,pinFonts,inspectItems};
+ const DecalsArtAPI = {svgBody,sanitize,body,element,textBox,bendText,standalone,url,sheet,masks,printHTML,loadFonts,pinFonts,inspectItems};
+ globalThis.DecalsArt=DecalsArtAPI;return DecalsArtAPI;
 })();

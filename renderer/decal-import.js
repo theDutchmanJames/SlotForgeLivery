@@ -1,4 +1,5 @@
-(function () {
+// DecalImportExports is the same object as window.DecalImport; it lets type checking see its shape.
+const DecalImportExports = (function () {
   'use strict';
   const A = window.DecalArtwork;
   let serial = 0;
@@ -81,7 +82,7 @@
       '<button data-action="close-dialog">Cancel</button><button class="primary" id="decal-review">Continue</button>'
     );
     $('#dialog').classList.add('decal-import-dialog');
-    const svg = $('#decal-sheet-preview'),
+    const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($('#decal-sheet-preview'))),
       vb = A.sanitize(clean).viewBox;
     let camera = [...vb];
     const point = ev => {
@@ -139,7 +140,7 @@
       const p = point(ev),
         b = rect(drag, p),
         node = $('#decal-drag-box');
-      for (const [k, v] of Object.entries({ x: b.x, y: b.y, width: b.w, height: b.h })) node.setAttribute(k, v);
+      for (const [k, v] of Object.entries({ x: b.x, y: b.y, width: b.w, height: b.h })) node.setAttribute(k, String(v));
     };
     svg.onpointerup = ev => {
       if (!drag) return;
@@ -232,22 +233,22 @@
       $('#decal-place').disabled = !chosenIds.size || !canPlace() || (batch && approvedBatch !== selectionKey());
     };
     $('#decal-import-items').onchange = ev => {
-      const index = Number(ev.target.dataset.decalChoice);
+      const index = Number(eventField(ev).dataset.decalChoice);
       if (!Number.isInteger(index)) return;
-      if (ev.target.checked && chosenIds.size >= 250) {
-        ev.target.checked = false;
+      if (eventField(ev).checked && chosenIds.size >= 250) {
+        eventField(ev).checked = false;
         toast('Import up to 250 decals at a time.');
         return;
       }
-      ev.target.checked ? chosenIds.add(index) : chosenIds.delete(index);
+      eventField(ev).checked ? chosenIds.add(index) : chosenIds.delete(index);
       refresh();
     };
     $('#decal-allow-batch').onchange = ev => {
-      approvedBatch = ev.target.checked ? selectionKey() : '';
+      approvedBatch = eventField(ev).checked ? selectionKey() : '';
       refresh();
     };
     $('#decal-search').oninput = ev => {
-      filter = ev.target.value.trim().toLowerCase();
+      filter = eventField(ev).value.trim().toLowerCase();
       page = 0;
       refresh();
     };
@@ -323,5 +324,7 @@
     };
     refresh();
   }
-  window.DecalImport = { open };
+  const DecalImportAPI = { open };
+  globalThis.DecalImport = DecalImportAPI;
+  return DecalImportAPI;
 })();

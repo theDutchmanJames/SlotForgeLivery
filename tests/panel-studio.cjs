@@ -43,6 +43,10 @@ async function run() {
     '</svg>';
   await add({ name: 'label-grid.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(grid) }, 'Batch labels');
   const before = await page.evaluate(() => JSON.stringify(activeView()));
+  // Moving through the list with the keyboard names and outlines each area.
+  await page.locator('[data-repair-check]').nth(2).focus();
+  assert.match(await page.locator('#panel-hover-status').textContent(), /^Area 3 /, 'a focused area is identified');
+  assert(await page.locator('#repair-hover [data-geometry]').count(), 'a focused area is outlined');
   for (let i = 0; i < 5; i++) await page.locator('[data-repair-check]').nth(i).check();
   await label('Bodywork');
   assert.equal(await page.locator('[data-repair-check]:checked').count(), 0, 'label clears selection');

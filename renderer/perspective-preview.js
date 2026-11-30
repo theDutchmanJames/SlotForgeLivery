@@ -1,4 +1,5 @@
-(function () {
+// PerspectivePreviewExports is the same object as window.PerspectivePreview; it lets type checking see its shape.
+const PerspectivePreviewExports = (function () {
   'use strict';
   const M = window.Model,
     canvas = document.createElement('canvas'),
@@ -221,7 +222,7 @@
       return null;
     }
   }
-  window.PerspectivePreview = {
+  const PerspectivePreviewAPI = {
     render,
     stats: () => ({
       sources: entries.size,
@@ -230,4 +231,6 @@
       available: !!gl && !failed
     })
   };
+  globalThis.PerspectivePreview = PerspectivePreviewAPI;
+  return PerspectivePreviewAPI;
 })();
