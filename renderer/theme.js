@@ -1,3 +1,4 @@
+// @ts-check
 // Colour themes: the list of themes, and the colours of the "Custom" theme that a person picks themselves.
 // Shared SlotForge theme behaviour, adapted from Paddock. Presets live in themes.css.
 (function (root) {

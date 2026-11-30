@@ -1,0 +1,18 @@
+// Type checking for the window scripts (renderer/**/*.js), run by `npm run typecheck`.
+// They are classic scripts that share top-level names, so they are checked together.
+// Only files starting with `// @ts-check` are checked; add it to a file once it passes.
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "target": "es2024",
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "include": ["types/**/*.d.ts", "renderer/**/*.js"]
+}

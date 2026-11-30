@@ -1,18 +1,21 @@
+// @ts-check
 // Livery renderer · Toasts, view/layer accessors, undo, saving, project and tool switching.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
 // Messages stay long enough to read (about 2–7 s by length) and clear when
 // the user moves to another section or project. They never block clicks.
+/** @type {ReturnType<typeof setTimeout>} */
+let toastTimer;
 function toast(message) {
   message = String(message);
   $('#toast').textContent = message;
   $('#toast').classList.add('show');
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(hideToast, Math.min(7000, 1800 + message.length * 45));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, Math.min(7000, 1800 + message.length * 45));
 }
 function hideToast() {
-  clearTimeout(toast.timer);
+  clearTimeout(toastTimer);
   $('#toast').classList.remove('show');
 }
 function reportError(error) {

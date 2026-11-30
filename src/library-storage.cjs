@@ -18,6 +18,7 @@ class LibraryStorage {
   constructor(target, io = fs) {
     this.target = target;
     this.io = io;
+    /** @type {Promise<unknown>} */
     this.queue = Promise.resolve();
     this.blocked = false;
   }

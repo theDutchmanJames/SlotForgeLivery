@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Canvas pointer interaction: drawing, dragging, editing.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -11,7 +12,8 @@ function canvasPoint(ev, snap = true) {
 art.addEventListener('pointerdown', ev => {
   // Finish a field being typed in (a name, a size) while its artwork is still
   // the selection; this click may select something else.
-  if (document.activeElement?.closest?.('#inspector, #layers-panel')) document.activeElement.blur();
+  if (document.activeElement?.closest?.('#inspector, #layers-panel'))
+    /** @type {HTMLElement} */ (document.activeElement).blur();
   if (zoomSurface) renderCanvas();
   if (!project) return;
   const temporaryPan = ev.button === 1 || (ev.button === 0 && ev.ctrlKey);

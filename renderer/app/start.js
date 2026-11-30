@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · The Start page: shown whenever no livery is open.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -196,7 +197,7 @@ function dropOnStart(file) {
 
 // ------------------------------------------------------------------------ Events
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('#start-page button');
+  const b = eventClosest(ev, '#start-page button');
   if (!b) return;
   if (b.dataset.startNew) {
     libraryClient
@@ -223,7 +224,7 @@ document.addEventListener('click', ev => {
   }
 });
 for (const type of ['dragenter', 'dragover'])
-  document.addEventListener(type, ev => {
+  document.addEventListener(type, (/** @type {DragEvent} */ ev) => {
     if (!startShown || !ev.dataTransfer?.types?.includes('Files')) return;
     ev.preventDefault();
     $('#start-drop')?.classList.add('over');

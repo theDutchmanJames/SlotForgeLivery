@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Notes, workshop PDF and PNG export.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -137,8 +138,8 @@ async function renderPNG(artwork, size) {
   const doc = new DOMParser().parseFromString(artwork.source, 'image/svg+xml'),
     svg = doc.documentElement;
   svg.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`);
-  svg.setAttribute('width', width);
-  svg.setAttribute('height', height);
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
   return rasterSVG(new XMLSerializer().serializeToString(svg), width, height);
 }
 function exportPNGDialog() {

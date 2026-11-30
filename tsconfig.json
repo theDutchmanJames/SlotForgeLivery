@@ -1,0 +1,17 @@
+// Type checking for the desktop side (src/*.cjs), run by `npm run typecheck`.
+// Livery stays plain JavaScript: TypeScript only reads it (noEmit) and reports mistakes.
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "include": ["types/livery.d.ts", "src/**/*.cjs"]
+}

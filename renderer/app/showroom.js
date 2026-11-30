@@ -171,7 +171,7 @@ async function startStockCar() {
 
 // ------------------------------------------------------------------------ Events
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('#show-page button');
+  const b = eventClosest(ev, '#show-page button');
   if (!b || !showOpen) return;
   if (b.dataset.showPick) {
     showPick = b.dataset.showPick;
@@ -191,6 +191,11 @@ document.addEventListener('click', ev => {
   }
 });
 document.addEventListener('keydown', ev => {
-  if (showOpen && ev.key === 'Escape' && !$('#dialog').open && !ev.target.matches?.('input,select,textarea'))
+  if (
+    showOpen &&
+    ev.key === 'Escape' &&
+    !$('#dialog').open &&
+    !(/** @type {Element} */ (ev.target).matches?.('input,select,textarea'))
+  )
     leaveShowroom();
 });

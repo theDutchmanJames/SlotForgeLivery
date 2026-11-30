@@ -12,6 +12,10 @@ const encoded = value => JSON.stringify(value);
 // Prepared statements are reused per connection instead of being compiled
 // again for every row of a commit or read.
 const statements = new WeakMap();
+/**
+ * @typedef {{ key: string, bucket: string, identity: string, position: number, root: string, summary: string, checksum: string }} ItemRow
+ * @typedef {{ key: string, owner: string, data: string, checksum: string }} NodeRow
+ */
 const itemDigest = x => digest(encoded([x.key, x.bucket, x.identity, x.position, x.root, x.summary]));
 class SQLiteLibrary {
   constructor(legacy, options = {}) {
@@ -225,28 +229,33 @@ class SQLiteLibrary {
   snapshot(previous = false) {
     if (!previous) {
       const data = this.get('$meta', true).value;
-      for (const row of this.db
+      const rows = this.db
         .prepare("SELECT key,bucket FROM items WHERE bucket<>'$meta' ORDER BY position,key")
-        .iterate())
+        .iterate();
+      for (const row of /** @type {Iterable<ItemRow>} */ (/** @type {unknown} */ (rows)))
         data[row.bucket].push(this.get(row.key, true).value);
       return C.validate(data);
     }
+    /** @type {Map<string, ItemRow>} */
     const items = new Map(
-      this.db
-        .prepare('SELECT * FROM items')
-        .all()
-        .map(x => [x.key, x])
+      /** @type {ItemRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM items').all())).map(x => [
+        x.key,
+        x
+      ])
     );
+    /** @type {Map<string, NodeRow>} */
     const nodes = new Map(
-      this.db
-        .prepare('SELECT * FROM nodes')
-        .all()
-        .map(x => [x.key, x])
+      /** @type {NodeRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM nodes').all())).map(x => [
+        x.key,
+        x
+      ])
     );
-    for (const [table, map] of [
+    /** @type {[string, Map<string, any>][]} */
+    const previousTables = [
       ['previous_items', items],
       ['previous_nodes', nodes]
-    ])
+    ];
+    for (const [table, map] of previousTables)
       for (const row of this.sql(`SELECT * FROM ${table}`).iterate()) {
         if (row.value === null) map.delete(row.key);
         else map.set(row.key, JSON.parse(row.value));

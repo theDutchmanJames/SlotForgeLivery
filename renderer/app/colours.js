@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Livery colours (remake 2026-11, "Livery colours", docs/ui-reference/colours-2026-11).
 // Each livery has up to 12 named colours (Gulf blue, Race white…), each with an optional real
 // paint. Everything painted in a colour's exact hex uses it: changing the colour repaints every
@@ -272,7 +273,7 @@ ${others.length ? `<div class="field"><label for="colour-merge">Merge into anoth
     };
 }
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('button');
+  const b = eventClosest(ev, 'button');
   if (!b || !project) return;
   const d = b.dataset;
   if (d.colourEdit) colourEditor(d.colourEdit);

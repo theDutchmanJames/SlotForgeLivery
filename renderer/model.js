@@ -1,3 +1,4 @@
+// @ts-check
 (function (root) {
   'use strict';
   const VIEWS = ['front', 'top', 'left', 'right', 'rear', 'angled'];
@@ -275,6 +276,11 @@
       updated: new Date().toISOString()
     };
   }
+  /**
+   * @param {Livery.LayerKind} kind
+   * @param {Partial<Livery.Layer>} [props]
+   * @returns {Livery.Layer}
+   */
   function layer(kind, props = {}) {
     return {
       id: uid(),

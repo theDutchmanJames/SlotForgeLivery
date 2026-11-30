@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · The rescue window: when the library cannot be read at start.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -22,6 +23,7 @@ const rescueWhen = iso =>
     minute: '2-digit'
   });
 
+/** @param {any} [data] what to show in the 'pick' view */
 async function rescueWindow(view = 'choose', data = {}) {
   if (!loadBlocked) return;
   if (view === 'choose') return rescueChoose();
@@ -105,7 +107,7 @@ function rescueList() {
   );
   $('#rescue-back').onclick = () => rescueChoose();
   $('#rescue-open-backup').onclick = async () => {
-    const name = document.querySelector('[name="rescue-backup"]:checked')?.value;
+    const name = /** @type {HTMLInputElement} */ (document.querySelector('[name="rescue-backup"]:checked'))?.value;
     if (!name) return;
     const button = $('#rescue-open-backup');
     button.disabled = true;

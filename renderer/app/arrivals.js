@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Arrivals: a shared package comes in straight away and the Garage shows it.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -185,7 +186,7 @@ function arrivalsDetailHTML() {
 
 // ------------------------------------------------------------------------ Events
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('#garage-page button');
+  const b = eventClosest(ev, '#garage-page button');
   if (!b || !garageOpen || garageSection !== 'arrivals') return;
   const d = b.dataset;
   if (d.arrivalPick) {

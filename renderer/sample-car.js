@@ -1,3 +1,4 @@
+// @ts-check
 // Original demonstration car (docs/demo-car.svg) for "Try a sample car".
 // Embedded because the renderer may not fetch local files (connect-src none).
 'use strict';

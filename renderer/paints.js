@@ -1,3 +1,4 @@
+// @ts-check
 // Paint catalogue for Livery. Codes and names identify real hobby paints so the
 // workshop PDF can say what to buy. Screen colours are approximations only:
 // check against the maker's colour chart or a painted test card.

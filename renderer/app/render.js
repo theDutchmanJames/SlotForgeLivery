@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Top-level render: toolbox, header, canvas and view strip.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -59,8 +60,8 @@ function renderHeader() {
     ? `${project.template.name} · ${project.template.scale || 'Scale not set'}`
     : '';
   document.body.classList.toggle('no-project', !project);
-  document.querySelectorAll('.project-only').forEach(el => (el.hidden = !project));
-  document.querySelectorAll('.welcome-only').forEach(el => (el.hidden = !!project));
+  document.querySelectorAll('.project-only').forEach((/** @type {HTMLElement} */ el) => (el.hidden = !project));
+  document.querySelectorAll('.welcome-only').forEach((/** @type {HTMLElement} */ el) => (el.hidden = !!project));
   $('#prepare-button').classList.toggle('active', preparing);
   $('#prepare-button').setAttribute('aria-pressed', String(preparing));
   $('#prepare-button').hidden = !activeView();

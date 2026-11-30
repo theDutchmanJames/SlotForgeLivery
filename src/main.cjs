@@ -271,7 +271,7 @@ ipcMain.handle('decals:save', async (_, { name, data }) => {
   const text = JSON.stringify(data);
   if (text.length > 160 * 1024 * 1024) throw new Error('The decal pack exceeds 160 MB.');
   const result = process.env.PAINTSHOP_TEST_DECALS
-    ? { filePath: process.env.PAINTSHOP_TEST_DECALS }
+    ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_DECALS }
     : await dialog.showSaveDialog(mainWindow, {
         title: 'Send decals to SlotForge Decals',
         defaultPath:
@@ -311,7 +311,7 @@ ipcMain.handle('png:save', async (_, { name, dataURL }) => {
 ipcMain.handle('pdf:save', async (_, { name, html }) => {
   if (typeof html !== 'string' || html.length > 100 * 1024 * 1024) throw new Error('Invalid report');
   const result = process.env.PAINTSHOP_TEST_PDF
-    ? { filePath: process.env.PAINTSHOP_TEST_PDF }
+    ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_PDF }
     : await dialog.showSaveDialog(mainWindow, {
         title: 'Export workshop PDF',
         defaultPath: name.replace(/[<>:"/\\|?*]/g, '-').slice(0, 100) + '.pdf',

@@ -1,10 +1,12 @@
+// @ts-check
 // Livery renderer · Shared globals, icons, library store, settings page and selection state.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
 const M = window.Model,
   V = window.Vector,
-  $ = s => document.querySelector(s),
+  // Untyped for now: the elements it finds are inputs, buttons, SVG and more.
+  $ = /** @type {(selector: string) => any} */ (s => document.querySelector(s)),
   e = M.escape;
 const icons = {
   settings: 'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',
@@ -63,13 +65,23 @@ const icons = {
   target: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
   keyboard: 'M3 6h18v12H3z M7 10h.01 M11 10h.01 M15 10h.01 M7 14h10'
 };
+/**
+ * The element an event started in that matches a selector, or null. Safe when
+ * the event started on a text node, which has no closest().
+ * @param {Event} ev
+ * @param {string} selector
+ * @returns {HTMLElement | null}
+ */
+function eventClosest(ev, selector) {
+  return ev.target instanceof Element ? /** @type {HTMLElement | null} */ (ev.target.closest(selector)) : null;
+}
 function icon(n) {
   if (n === 'livery')
     return '<svg class="icon livery-icon" viewBox="0 0 256 256" aria-hidden="true"><g style="stroke-width:12"><path d="M101 59L74 139C64 166 80 190 109 190H181"/><path d="M124 59L97 140C92 155 99 167 114 167H181"/><path d="M147 59L119 144H181"/></g></svg>';
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[n] || icons.rect}"/></svg>`;
 }
 function fillIcons() {
-  document.querySelectorAll('[data-icon]').forEach(el => {
+  document.querySelectorAll('[data-icon]').forEach((/** @type {HTMLElement} */ el) => {
     el.innerHTML = icon(el.dataset.icon);
     el.removeAttribute('data-icon');
   });

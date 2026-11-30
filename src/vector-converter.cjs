@@ -67,7 +67,7 @@ async function convertVector({ bytes, format, page = null, purpose = 'template' 
           } catch {}
         }, 200);
         child.stderr.on('data', () => {});
-        child.once('error', error => {
+        child.once('error', (/** @type {NodeJS.ErrnoException} */ error) => {
           clearTimeout(timeout);
           clearInterval(sizeCheck);
           reject(
@@ -84,7 +84,7 @@ async function convertVector({ bytes, format, page = null, purpose = 'template' 
           if (failure) reject(failure);
           else if (code !== 0)
             reject(new Error('This EPS could not be converted. Re-export it as a standard EPS or SVG.'));
-          else resolve();
+          else resolve(undefined);
         });
       });
       if ((await fs.stat(output)).size > 50 * 1024 * 1024) throw new Error('Converted EPS is too large.');

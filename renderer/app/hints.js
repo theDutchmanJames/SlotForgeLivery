@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Step-by-step tips in the corner of the canvas.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -48,7 +49,7 @@ function renderStepHint() {
   box.innerHTML = `<span class="step-count">Step ${hint.number} of ${HINT_STEPS.length}</span><strong>${hint.title}</strong><p>${hint.text}</p><div class="step-actions"><button data-hint-dismiss="${hint.id}">Got it</button><button data-hint-off="true" class="quiet">Hide tips</button></div>`;
 }
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('button');
+  const b = eventClosest(ev, 'button');
   if (!b) return;
   if (b.dataset.hintDismiss) {
     setPreference('hintsDismissed', [...new Set([...(pref('hintsDismissed', []) || []), b.dataset.hintDismiss])]);

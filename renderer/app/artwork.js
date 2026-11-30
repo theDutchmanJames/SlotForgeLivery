@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Artwork selection, grouping, scaling, fonts and asset previews.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Rulers, guides and smart snapping.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -149,14 +150,14 @@ function overRuler(ev, axis) {
 }
 document.addEventListener('pointerdown', ev => {
   if (!rulersOn() || ev.button !== 0) return;
-  if (ev.target.closest('#ruler-top')) startGuideDrag(ev, 'y', null);
-  else if (ev.target.closest('#ruler-left')) startGuideDrag(ev, 'x', null);
+  if (eventClosest(ev, '#ruler-top')) startGuideDrag(ev, 'y', null);
+  else if (eventClosest(ev, '#ruler-left')) startGuideDrag(ev, 'x', null);
 });
 // Capture phase on the artboard, so a guide is dragged instead of the artwork below it.
 art.addEventListener(
   'pointerdown',
   ev => {
-    const guide = ev.target.closest('[data-guide]');
+    const guide = eventClosest(ev, '[data-guide]');
     if (!guide || !rulersOn() || ev.button !== 0) return;
     const [axis, index] = guide.dataset.guide.split(':');
     startGuideDrag(ev, axis, Number(index));

@@ -1,3 +1,4 @@
+// @ts-check
 // Livery renderer · Keyboard shortcuts, close handling and startup.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -7,7 +8,13 @@ document.addEventListener('keydown', ev => {
   const elsewhere = ['garage-open', 'setup-open', 'pack-open', 'start-open', 'show-open'].some(c =>
     document.body.classList.contains(c)
   );
-  if (settingsOpen || elsewhere || ev.target.matches('input,textarea,select') || $('#dialog').open) return;
+  if (
+    settingsOpen ||
+    elsewhere ||
+    /** @type {Element} */ (ev.target).matches('input,textarea,select') ||
+    $('#dialog').open
+  )
+    return;
   const mod = ev.ctrlKey || ev.metaKey,
     k = ev.key.toLowerCase();
   if (mod && k === 's') {
