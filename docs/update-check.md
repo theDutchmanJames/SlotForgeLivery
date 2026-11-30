@@ -12,19 +12,22 @@ switch for the check at start.
 
 ## The files
 
+Livery's copies are TypeScript (compiled to `.cjs`/`.js` by `npm run build`); Circuit's stay JavaScript,
+so when Circuit's check changes, carry the change over by hand and keep the types.
+
 | File                            | Copied from Circuit                      | Livery's change                                                    |
 | ------------------------------- | ---------------------------------------- | ------------------------------------------------------------------ |
-| `src/update-check.cjs`          | `desktop/update-check.cjs`               | the `fileNames` option (below); Circuit's names stay the default   |
-| `renderer/update-ui.js`         | `app/update-ui.js`                       | `const desktop = root.desktop;` (Livery's preload is `window.desktop`) |
+| `src/update-check.cts`          | `desktop/update-check.cjs`               | the `fileNames` option (below); Circuit's names stay the default; in TypeScript |
+| `renderer/update-ui.ts`         | `app/update-ui.js`                       | `const desktop = root.desktop;` (Livery's preload is `window.desktop`); in TypeScript |
 | `renderer/update-window.css`    | `app/update-window.css`                  | none                                                               |
 | `tests/update-check.test.cts`   | `desktop/update-check.test.cts`          | the `require` path                                                 |
-| `src/update-names.cjs`          | (Livery's own)                           | Livery's names and release file names                              |
+| `src/update-names.cts`          | (Livery's own)                           | Livery's names and release file names                              |
 | `tests/update-livery.test.cts`  | (Livery's own)                           | every kind of copy finds its file among real Livery release names  |
 | `tests/update-window.cts`       | Circuit's interface test, as a Playwright suite | the window, Download, Settings, Check now, Skip                |
 
-The wiring is in `src/main.cjs` (`startUpdateCheck()`, the `update:action` handler, which answers only
-Livery's own `index.html`), `src/preload.cjs` (`updateCheck`, `onUpdateChange`) and
-`renderer/app/maintenance.js` (`startUpdates()`). The Settings section is drawn by `update-ui.js` into a
+The wiring is in `src/main.cts` (`startUpdateCheck()`, the `update:action` handler, which answers only
+Livery's own `index.html`), `src/preload.cts` (`updateCheck`, `onUpdateChange`) and
+`renderer/app/maintenance.ts` (`startUpdates()`). The Settings section is drawn by `update-ui.ts` into a
 holder and moved into the Settings page by `settingsSheet()` (`placeUpdateCard()`); the side list shows its
 newest-version pill as the status. The Restyle basics the window relies on (`.dialog-heading`,
 `.dialog-actions`, `.ss-t`, `.ss-ctl`, `.ss-pill`, `input.ss-switch`, `--ui-focus`, `--font-numbers`, …) are at
@@ -32,7 +35,7 @@ the end of `renderer/restyle.css`.
 
 ## Livery's release file names
 
-Livery's electron-builder `artifactName`s differ from Circuit's, so `update-names.cjs` passes its own:
+Livery's electron-builder `artifactName`s differ from Circuit's, so `update-names.cts` passes its own:
 
 | This copy            | File it downloads                                                   |
 | -------------------- | ------------------------------------------------------------------- |
@@ -42,7 +45,7 @@ Livery's electron-builder `artifactName`s differ from Circuit's, so `update-name
 | Linux AppImage       | `SlotForgeLivery-X.Y.Z-linux-x86_64.AppImage` (`-linux-arm64.AppImage`) |
 | Linux .deb           | `SlotForgeLivery-X.Y.Z-linux-amd64.deb` (`-linux-arm64.deb`)        |
 
-If `artifactName` in `package.json` changes, change `update-names.cjs` too; `tests/update-livery.test.cts`
+If `artifactName` in `package.json` changes, change `update-names.cts` too; `tests/update-livery.test.cts`
 fails until both agree.
 
 ## Checks at start
