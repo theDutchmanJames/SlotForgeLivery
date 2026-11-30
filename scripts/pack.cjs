@@ -37,7 +37,11 @@ const { execFileSync } = require('node:child_process');
     'THIRD-PARTY-NOTICES.txt',
     'node_modules/mupdf'
   ])
-    await fs.cp(path.resolve(file), path.join(app, file), { recursive: true });
+    await fs.cp(path.resolve(file), path.join(app, file), {
+      recursive: true,
+      // The app runs the compiled JavaScript; its TypeScript sources stay out.
+      filter: source => !/\.c?ts$/.test(source)
+    });
   for (const file of ['bin/gswin64c.exe', 'bin/gsdll64.dll', 'doc/COPYING']) {
     const target = path.join(app, 'vendor/ghostscript', file);
     await fs.mkdir(path.dirname(target), { recursive: true });

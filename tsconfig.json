@@ -1,13 +1,15 @@
-// Type checking for the desktop side (src/*.cjs), run by `npm run typecheck`.
-// Livery stays plain JavaScript: TypeScript only reads it (noEmit) and reports mistakes.
+// The desktop side: src/*.cts compiles to src/*.cjs next to it (npm run build).
+// renderer/model.ts and renderer/storage-codec.ts also run here, under Node.
 {
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
-    "noEmit": true,
+            // npm run build writes the .js next to each .ts; npm run typecheck only checks.
+    "noEmit": false,
+    // Fields without a value are only types, as in the JavaScript Livery had before.
+    "useDefineForClassFields": false,
     "target": "es2024",
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "moduleDetection": "legacy",
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["node"],
     "skipLibCheck": false,
@@ -19,5 +21,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["types/livery.d.ts", "types/library.d.ts", "src/**/*.cjs", "renderer/storage-codec.js", "renderer/model.js"]
+  "include": ["types/livery.d.ts", "types/library.d.ts", "src/**/*.cts", "renderer/storage-codec.ts", "renderer/model.ts"]
 }

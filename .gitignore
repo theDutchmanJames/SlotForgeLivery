@@ -10,3 +10,8 @@ vendor/build/
 concepts/
 source-assets/
 release-assets/
+
+# JavaScript compiled from the TypeScript sources (npm run build)
+src/*.cjs
+renderer/**/*.js
+!renderer/stock-cars.js

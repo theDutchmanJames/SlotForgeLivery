@@ -183,7 +183,7 @@ declare namespace Livery {
     changedItems?: number;
   }
 
-  /** A request to the library worker (src/library-worker.cjs). */
+  /** A request to the library worker (src/library-worker.cts). */
   type LibraryJob = { id: number } & (
     | { op: 'load' | 'snapshot'; data?: undefined }
     | { op: 'get' | 'preview'; data: ItemKey }
@@ -196,7 +196,7 @@ declare namespace Livery {
   /** The worker's answer to a LibraryJob with the same id. */
   type LibraryReply = { id: number; value?: unknown; error?: string };
 
-  /** An EPS or PDF to turn into SVG (src/vector-converter.cjs). Checked before use. */
+  /** An EPS or PDF to turn into SVG (src/vector-converter.cts). Checked before use. */
   interface VectorRequest {
     bytes: unknown;
     format: string;

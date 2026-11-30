@@ -6,24 +6,34 @@
   "private": true,
   "main": "src/main.cjs",
   "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.renderer.json",
+    "prestart": "npm run build",
     "start": "electron .",
+    "precheck": "npm run build",
     "check": "node scripts/check.cjs && npm run typecheck",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.renderer.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "pretest": "npm run build",
     "test": "node --test tests/model.test.cjs tests/storage.test.cjs tests/sqlite-library.test.cjs tests/library-client.test.cjs tests/save-fuzz.test.cjs tests/crash-recovery.test.cjs tests/maintenance.test.cjs tests/update-check.test.cjs tests/update-livery.test.cjs",
+    "precoverage": "npm run build",
     "coverage": "node scripts/coverage.cjs",
+    "pretest:integration": "npm run build",
     "test:integration": "node scripts/test-integration.cjs",
     "benchmark:library": "node scripts/benchmark-library.cjs",
     "perf:audit": "node scripts/perf-audit.cjs",
     "perf:db": "node scripts/perf-db.cjs",
+    "prepack": "npm run build",
     "pack": "node scripts/pack.cjs",
     "build:icons": "node scripts/build-icon.cjs",
     "setup:converter": "node scripts/setup-converter.cjs",
+    "predist:win": "npm run build",
     "dist:win": "electron-builder --win",
+    "predist:mac": "npm run build",
     "dist:mac": "electron-builder --mac",
+    "predist:linux": "npm run build",
     "dist:linux": "electron-builder --linux",
     "build:win": "node scripts/build-desktop.cjs windows",
-    "format": "prettier --write renderer src tests scripts",
-    "format:check": "prettier --check renderer src tests scripts"
+    "format": "prettier --write renderer src tests scripts types",
+    "format:check": "prettier --check renderer src tests scripts types"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
@@ -103,7 +113,9 @@
       "package.json",
       "LICENSE",
       "THIRD-PARTY-NOTICES.txt",
-      "NOTICE"
+      "NOTICE",
+      "!**/*.ts",
+      "!**/*.cts"
     ],
     "appId": "nl.slotforge.livery",
     "directories": {

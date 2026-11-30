@@ -1,11 +1,12 @@
-// Type checking for the window scripts (renderer/**/*.js), run by `npm run typecheck`.
-// They are classic scripts that share top-level names, so they are checked together.
-// Every window script is checked; shared types are in types/.
+// The window scripts: renderer/**/*.ts compiles to a .js next to each (npm run build).
+// They are classic scripts that share top-level names, so they are compiled together.
+// Shared types are in types/. renderer/stock-cars.js is generated data and stays JavaScript.
 {
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
-    "noEmit": true,
+            // npm run build writes the .js next to each .ts; npm run typecheck only checks.
+    "noEmit": false,
+    // Fields without a value are only types, as in the JavaScript Livery had before.
+    "useDefineForClassFields": false,
     "target": "es2024",
     "module": "preserve",
     "moduleDetection": "legacy",
@@ -20,5 +21,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["types/**/*.d.ts", "renderer/**/*.js"]
+  "include": ["types/**/*.d.ts", "renderer/**/*.ts"]
 }

@@ -1,9 +1,9 @@
 // What the window scripts (renderer/**/*.js) share: the desktop bridge from
-// src/preload.cjs and the modules each script puts on the window. Modules not
+// src/preload.cts and the modules each script puts on the window. Modules not
 // yet described here are `any`; give one a real type when its file is checked.
 
 declare namespace Livery {
-  /** The bridge src/preload.cjs exposes as window.desktop. */
+  /** The bridge src/preload.cts exposes as window.desktop. */
   interface Desktop {
     load(): Promise<any>;
     version(): Promise<string>;
@@ -73,11 +73,11 @@ interface Element {
 }
 
 // Modules the window scripts put on the window (see the load order in renderer/index.html).
-declare var Model: typeof import('../renderer/model.js');
+declare var Model: typeof ModelExports;
 declare var Vector: typeof VectorExports;
-declare var StorageCodec: typeof import('../renderer/storage-codec.js');
+declare var StorageCodec: typeof StorageCodecExports;
 declare var LibraryClient: typeof LibraryClientExports;
-declare var DecalsModel: typeof import('../renderer/decals/model.js');
+declare var DecalsModel: typeof DecalsModelExports;
 declare var DecalsArt: typeof DecalsArtExports;
 declare var DecalArtwork: typeof DecalArtworkExports;
 declare var FontLibrary: typeof FontLibraryExports;
@@ -85,7 +85,7 @@ declare var MaskPreview: typeof MaskPreviewExports;
 declare var PerspectivePreview: typeof PerspectivePreviewExports;
 declare var TemplateRepair: typeof TemplateRepairExports;
 declare var PanelStudio: typeof PanelStudioExports;
-declare var Theme: typeof import('../renderer/theme.js');
+declare var Theme: typeof ThemeExports;
 declare var LiverySettings: typeof LiverySettingsExports;
 declare var PaintCatalogue: typeof PaintCatalogueExports;
 declare var UpdateUI: typeof UpdateUIExports;

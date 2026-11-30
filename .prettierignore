@@ -12,3 +12,7 @@ package-lock.json
 *.yml
 *.json
 renderer/stock-cars.js
+
+# Compiled from the TypeScript sources
+src/*.cjs
+renderer/**/*.js
