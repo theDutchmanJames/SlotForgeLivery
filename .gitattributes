@@ -5,3 +5,6 @@
 *.png binary
 *.ico binary
 *.eps binary
+
+# Generated car data (scripts/build-stock-cars.cts): left out of GitHub's language bar.
+renderer/stock-cars.js linguist-generated
