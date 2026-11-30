@@ -6,23 +6,40 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/** A text field of an entry that a text layer can show. @typedef {'number' | 'driver' | 'team'} EntriesField */
+/**
+ * A project, with the id of the entry the canvas shows.
+ * @typedef {Livery.Project & { activeEntry?: string }} EntriesProject
+ */
+/** @type {Record<string, string>} */
 const ENTRY_FIELDS = { number: 'Race number', driver: 'Driver', team: 'Team' };
-const entryList = (p = project) => (Array.isArray(p?.entries) ? p.entries : []);
+const entryList = (/** @type {Livery.Design | null | undefined} */ p = project) =>
+  Array.isArray(p?.entries) ? p.entries : [];
+/**
+ * @param {EntriesProject} [p]
+ * @returns {Livery.Entry | null}
+ */
 function activeEntry(p = project) {
   const list = entryList(p);
   return list.find(x => x.id === p.activeEntry) || list[0] || null;
 }
+/** @param {Livery.Project} [p] */
 function fieldLayers(p = project) {
   return Object.values(p.views)
     .flat()
     .filter(l => l.kind === 'text' && M.TEXT_FIELDS.includes(l.textFrom));
 }
-const entryLabel = x => (x.number ? '#' + x.number : 'No number') + (x.driver ? ' · ' + x.driver : '');
+const entryLabel = (/** @type {Livery.Entry} */ x) =>
+  (x.number ? '#' + x.number : 'No number') + (x.driver ? ' · ' + x.driver : '');
 // Writes an entry's values into the text layers that show them.
+/**
+ * @param {EntriesProject} p
+ * @param {Livery.Entry | null} entry
+ */
 function applyEntryTo(p, entry) {
   if (!entry) return p;
   for (const l of fieldLayers(p)) {
-    l.text = entry[l.textFrom] || '—';
+    l.text = entry[/** @type {EntriesField} */ (l.textFrom)] || '—';
     if (l.textFrom === 'number') {
       if (entry.numberColour) {
         if (!l.fieldFill) l.fieldFill = l.fill;
@@ -36,19 +53,24 @@ function applyEntryTo(p, entry) {
   p.activeEntry = entry.id;
   return p;
 }
-const withEntry = (p, entry) => applyEntryTo(M.snapshotCopy(p), entry);
+const withEntry = (/** @type {Livery.Project} */ p, /** @type {Livery.Entry} */ entry) =>
+  applyEntryTo(M.snapshotCopy(p), entry);
+/** @param {string} id */
 function showEntry(id) {
   const entry = entryList().find(x => x.id === id);
   if (!entry || !project) return;
   mutate(() => applyEntryTo(project, entry));
 }
+/** @param {Partial<Livery.Entry>[]} list Checked by M.validateEntries. */
 function setEntries(list) {
   project.entries = M.validateEntries(list);
-  if (!project.entries.some(x => x.id === project.activeEntry)) project.activeEntry = project.entries[0]?.id;
+  if (!project.entries.some(x => x.id === /** @type {EntriesProject} */ (project).activeEntry))
+    /** @type {EntriesProject} */ (project).activeEntry = project.entries[0]?.id;
   applyEntryTo(project, activeEntry());
 }
 
 // --------------------------------------------------------- Text comes from
+/** @param {Livery.Layer} l */
 function textFromField(l) {
   const from = l.textFrom || 'typed';
   // text-style-controls puts it in the Text & numbers folder (organiseInspector).
@@ -65,6 +87,7 @@ function textFromField(l) {
       : `<p class="note">Shows each entry's ${ENTRY_FIELDS[from].toLowerCase()}. ${entryList().length} ${entryList().length === 1 ? 'entry' : 'entries'}: <button class="link-button" data-action="entries">edit the entries</button>.</p>`
   }</div>`;
 }
+/** @param {string} field 'typed' or an EntriesField. */
 function setTextFrom(field) {
   const l = selection();
   if (!l || l.kind !== 'text') return;
@@ -87,7 +110,8 @@ function setTextFrom(field) {
       ]);
     l.textFrom = field;
     const entry = activeEntry();
-    if (!entry[field] && l.text && l.text !== '—') entry[field] = l.text.slice(0, field === 'number' ? 12 : 80);
+    if (!entry[/** @type {EntriesField} */ (field)] && l.text && l.text !== '—')
+      entry[/** @type {EntriesField} */ (field)] = l.text.slice(0, field === 'number' ? 12 : 80);
     applyEntryTo(project, entry);
   });
 }
@@ -110,7 +134,7 @@ document.addEventListener(
     ev.stopImmediatePropagation();
     const value = eventField(ev).value.trim();
     mutate(() => {
-      activeEntry()[l.textFrom] = value.slice(0, l.textFrom === 'number' ? 12 : 80);
+      activeEntry()[/** @type {EntriesField} */ (l.textFrom)] = value.slice(0, l.textFrom === 'number' ? 12 : 80);
       applyEntryTo(project, activeEntry());
     });
   },
@@ -161,7 +185,7 @@ function renderEntriesDialog() {
   const list = entryList(),
     shown = activeEntry(),
     fields = fieldLayers(),
-    count = f => fields.filter(l => l.textFrom === f).length;
+    count = (/** @type {string} */ f) => fields.filter(l => l.textFrom === f).length;
   body.innerHTML = list.length
     ? `<table class="en-table"><thead><tr><th></th><th>No.</th><th>Driver</th><th>Team</th><th>Number colour</th><th></th></tr></thead><tbody>${list
         .map(
@@ -186,6 +210,7 @@ function renderEntriesDialog() {
     )}</p><p class="note">Choose "Text comes from" on a text layer to add a field.</p><h4>Print and decals</h4><p class="note">The Print pack can print every entry (All entries in its settings). Decals for SlotForge Decals can go as one set per entry.</p><button data-entries-decals ${list.length && fields.length ? '' : 'disabled'}>${icon('share')}Decals for all entries</button><button data-action="print-pack">${icon('print')}Open the Print pack</button>`;
 }
 // One entry per line: number, driver, team (commas, semicolons or tabs).
+/** @param {string} text */
 function parseEntries(text) {
   return String(text || '')
     .split(/\r?\n/)
@@ -251,7 +276,7 @@ document.addEventListener('change', ev => {
   const list = entryList().map(x => ({ ...x })),
     entry = list.find(x => x.id === id);
   if (!entry) return;
-  if (t.dataset.entryField) entry[t.dataset.entryField] = t.value;
+  if (t.dataset.entryField) entry[/** @type {EntriesField} */ (t.dataset.entryField)] = t.value;
   else if (t.dataset.entryColour) entry.numberColour = t.value;
   else if (t.dataset.entryColourOn) {
     if (t.checked)
@@ -270,7 +295,7 @@ document.addEventListener('change', ev => {
 async function sendDecalsForAllEntries() {
   const list = entryList();
   if (!list.length) return;
-  const keep = project.activeEntry,
+  const keep = /** @type {EntriesProject} */ (project).activeEntry,
     items = [];
   try {
     for (const entry of list) {

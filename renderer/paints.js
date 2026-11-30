@@ -4,6 +4,10 @@
 // Revell and Zero Paints are listed as brands for "My paints" entries; add the
 // exact products you use (brand, code, name, colour) from the catalogue dialog.
 'use strict';
+/**
+ * A paint in the catalogue: brand, range, code, name, screen colour and finish.
+ * @typedef {{ brand: string, range: string, code: string, name: string, hex: string, finish: string }} PaintCatalogueEntry
+ */
 // PaintCatalogueExports is the same object as window.PaintCatalogue; it lets type checking see its shape.
 const PaintCatalogueExports = (function (root) {
   const tamiyaTS = [
@@ -87,6 +91,7 @@ const PaintCatalogueExports = (function (root) {
     ['60', 'Scarlet', '#b3262a', 'Matte'],
     ['69', 'Yellow', '#f2c40f', 'Gloss']
   ];
+  /** @type {(brand: string, range: string) => (row: string[]) => PaintCatalogueEntry} */
   const entry = (brand, range) => (/** @type {string[]} */ row) => {
     const [code, name, hex, finish] = row;
     return { brand, range, code, name, hex, finish };
@@ -99,7 +104,8 @@ const PaintCatalogueExports = (function (root) {
       ...humbrol.map(entry('Humbrol', 'Enamel'))
     ],
     // "Tamiya TS-8 Italian Red", "Humbrol 19 Bright Red".
-    label: p => [p.brand, p.code, p.name].filter(Boolean).join(' ')
+    label: (/** @type {{ brand?: string, code?: string, name?: string }} */ p) =>
+      [p.brand, p.code, p.name].filter(Boolean).join(' ')
   };
   root.PaintCatalogue = PaintCatalogueAPI;
   return PaintCatalogueAPI;

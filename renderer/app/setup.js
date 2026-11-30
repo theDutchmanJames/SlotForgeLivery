@@ -8,7 +8,8 @@
 'use strict';
 const SETUP_COLOURS = ['#4c9aff', '#3ecf8e', '#f2b705', '#a855f7', '#f06b6f', '#2dd4bf', '#e879f9', '#fb923c'],
   SETUP_SUGGESTIONS = ['Body', 'Bonnet', 'Roof', 'Doors', 'Wings', 'Sills', 'Bumpers', 'Number panel', 'Spoiler'],
-  SCALE_FACTOR = { '1:32': 32, '1:24': 24, '1:43': 43, HO: 87 },
+  /** How many times smaller the model is than the real car, by scale name. */
+  SCALE_FACTOR = /** @type {Record<string, number>} */ ({ '1:32': 32, '1:24': 24, '1:43': 43, HO: 87 }),
   SETUP_STEPS = [
     ['The car', 'Name and scale'],
     ['Drawing', 'The file and its view'],
@@ -16,10 +17,50 @@ const SETUP_COLOURS = ['#4c9aff', '#3ecf8e', '#f2b705', '#a855f7', '#f06b6f', '#
     ['Parts', 'Name them'],
     ['Size', 'Real size, then save']
   ];
+/**
+ * What TemplateRepair.inspect finds in a drawing that the setup page uses.
+ * @typedef {object} SetupInspection
+ * @property {Livery.Region[]} candidates The panels offered, one per contour.
+ * @property {string[]} backgrounds Ids of drawing regions that are only a white background.
+ */
+/**
+ * One panel offered on the setup page.
+ * @typedef {object} SetupEntry
+ * @property {Livery.Region} region The panel as found in the drawing.
+ * @property {number} index Its number in the list, from 1.
+ * @property {Livery.Region} [existing] The prepared region already made from it, if any.
+ * @property {boolean} paint Whether it gets paint.
+ * @property {string} label Its part name ('' for none yet).
+ */
+/**
+ * The guided car setup while its page is open (null when it is closed).
+ * @typedef {object} SetupState
+ * @property {Livery.ViewName} key The view being prepared.
+ * @property {number} step The step shown: 3 Panels, 4 Parts or 5 Size.
+ * @property {Livery.CarView} view The view as it was when the page opened.
+ * @property {SetupInspection} result
+ * @property {SetupEntry[]} entries
+ * @property {string[]} parts Part names, in order.
+ * @property {string} part The part that clicked panels join.
+ * @property {boolean} fresh True for a car just added, not one already in the library.
+ * @property {string} saveAs 'update' or 'new'.
+ * @property {string} newName Name for the copy when saving as a new car.
+ * @property {string} scale
+ * @property {number | ''} modelMm Model width in mm, or '' when unknown.
+ * @property {number | ''} realMm Real car width in mm, or '' when unknown.
+ * @property {null} hover Not used yet.
+ * @property {Livery.Box | null} vb The drawing's view box.
+ */
+/** @type {SetupState | null} */
 let setup = null;
+/** @param {Pick<Livery.Region, 'sourceRegionId' | 'contourIndex'>} r */
 const setupKey = r => r.sourceRegionId + ':' + r.contourIndex;
 
 // The steps on top of the Add a car window (steps 1 and 2) and of the setup page.
+/**
+ * @param {number} active The step on show.
+ * @param {boolean} [clickable] Whether steps 3 to 5 can be clicked.
+ */
 function setupStepper(active, clickable = false) {
   return `<div class="setup-stepper" role="group" aria-label="Steps">${SETUP_STEPS.map(([title, sub], i) => {
     const n = i + 1,
@@ -30,6 +71,10 @@ function setupStepper(active, clickable = false) {
 }
 
 // ------------------------------------------------------------------ Opening
+/**
+ * @param {Livery.ViewName} [key]
+ * @param {{ fresh?: boolean }} [options] fresh: a car just added, not yet in the library.
+ */
 function openSetup(key = currentView, { fresh = false } = {}) {
   const view = project?.template.views[key];
   if (!view) return;
@@ -38,6 +83,7 @@ function openSetup(key = currentView, { fresh = false } = {}) {
     render();
     return toast('Photos are prepared by tracing: use Trace with points on the right.');
   }
+  /** @type {SetupInspection} */
   let result;
   try {
     result = TemplateRepair.inspect(view.vectorSource, true, {
@@ -136,7 +182,12 @@ function setupBuild() {
     if (a.paint || a.existing) {
       const r = a.existing
         ? M.clone(a.existing)
-        : { ...M.clone(a.region), role: 'body', colour: undefined, name: `${a.label || 'Panel'} ${a.index}` };
+        : /** @type {Livery.Region} */ ({
+            ...M.clone(a.region),
+            role: 'body',
+            colour: undefined,
+            name: `${a.label || 'Panel'} ${a.index}`
+          });
       r.role = a.paint ? 'body' : 'protected';
       r.partLabel = (a.paint ? a.label : a.existing?.partLabel) || undefined;
       next.regions.push(r);
@@ -154,6 +205,7 @@ function setupBuild() {
   ];
   return next;
 }
+/** @param {string} name */
 const partColour = name => SETUP_COLOURS[Math.max(0, setup.parts.indexOf(name)) % SETUP_COLOURS.length];
 const painted = () => setup.entries.filter(a => a.paint);
 
@@ -168,6 +220,7 @@ function setupCanvasHTML() {
   const sorted = [...setup.entries].sort(
     (a, b) => b.region.bounds.w * b.region.bounds.h - a.region.bounds.w * a.region.bounds.h
   );
+  /** @param {SetupEntry} a */
   const overlay = a => {
     const fill = a.paint ? (setup.step === 3 ? '#4c9aff' : partColour(a.label || 'Body')) : '#4c9aff',
       opacity = a.paint ? (setup.step === 3 ? 0.42 : 0.7) : 0,
@@ -176,8 +229,9 @@ function setupCanvasHTML() {
   };
   return `<svg id="setup-canvas" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" aria-label="The car drawing: click panels">${V.renderView(preview, setup.key, { id: 'setup' })}${setup.step === 5 ? '' : sorted.map(overlay).join('')}<g id="setup-hover" pointer-events="none"></g></svg>`;
 }
+/** @param {number} step */
 function stepHeadHTML(step) {
-  const head = {
+  const head = /** @type {Record<number, string[]>} */ ({
     3: [
       'Click everything you will paint',
       'Click a panel to add it, click again to leave it as drawn. Windows, lights and wheels usually stay as drawn.'
@@ -190,7 +244,7 @@ function stepHeadHTML(step) {
       'How big is the real car?',
       'With the size, rulers read millimetres, and masks and decals print at the size of your model.'
     ]
-  }[step];
+  })[step];
   return `<div class="setup-q"><div><span class="setup-eyebrow">Step ${step} of 5</span><h2>${head[0]}</h2><p>${head[1]}</p></div>${
     step === 3
       ? `<div class="setup-q-actions"><button data-setup-all>Paint every panel</button><button data-setup-none>Clear</button></div>`
@@ -211,6 +265,7 @@ function sideHTML() {
       )}</div></section><section class="setup-sec"><h4>Is a panel missing?</h4><p class="note">Some drawings keep the body as one outline, or hide small panels. The detailed editor can bring back filtered areas, and you can trace a panel by hand.</p><div class="setup-row-buttons"><button data-setup-detailed>${icon('nodes')}Detailed editor</button><button data-setup-trace>${icon('pen')}Trace by hand</button></div></section>`;
   }
   if (s.step === 4) {
+    /** @param {string} name */
     const count = name => painted().filter(a => (a.label || 'Body') === name).length;
     return `<section class="setup-sec"><h4>Parts <span>click one, then its panels</span></h4><div class="setup-parts">${s.parts
       .map(
@@ -244,7 +299,11 @@ function sideHTML() {
 }
 function footHTML() {
   const s = setup,
-    next = { 3: 'Next: name the parts', 4: 'Next: size', 5: 'Save the car and start painting' }[s.step];
+    next = /** @type {Record<number, string>} */ ({
+      3: 'Next: name the parts',
+      4: 'Next: size',
+      5: 'Save the car and start painting'
+    })[s.step];
   return `<div class="setup-foot">${s.step > 3 ? `<button data-setup-back>${icon('back')}Back</button>` : `<button data-setup-cancel>Cancel</button>`}<span class="setup-grow"></span>${
     s.step === 4 ? '<button class="ghost" data-setup-skip>Skip: one Body is fine</button>' : ''
   }<span class="setup-foot-note">${s.step === 5 ? '' : 'Cancel keeps the car, so you can finish it later.'}</span><button class="primary setup-next" data-setup-next ${s.step === 3 && !painted().length ? 'disabled title="Choose at least one panel"' : ''}>${s.step === 5 ? icon('brush') : ''}${next}${s.step < 5 ? icon('chev') : ''}</button></div>`;
@@ -272,7 +331,8 @@ function finishSetup() {
   if (!painted().length) return toast('Choose at least one panel to paint.');
   record();
   const next = setupBuild();
-  if (s.modelMm > 0) next.realWidthMm = M.number(s.modelMm, 0, 1, 3000);
+  // '' compares as 0, so an empty size is skipped.
+  if (/** @type {number} */ (s.modelMm) > 0) next.realWidthMm = M.number(s.modelMm, 0, 1, 3000);
   project.template.views[s.key] = next;
   project.template.scale = s.scale;
   if (s.saveAs === 'new' && !s.fresh) {
@@ -291,6 +351,11 @@ function finishSetup() {
 }
 
 // ----------------------------------------------------------------- Events
+/**
+ * Clicks a panel: adds or removes paint (step 3) or moves it to the chosen part (step 4).
+ * @param {string} id The panel's region id.
+ * @param {boolean} [value] Paint on or off; toggles when left out.
+ */
 function setupToggle(id, value) {
   const a = setup.entries.find(x => x.region.id === id);
   if (!a) return;
@@ -304,6 +369,7 @@ function setupToggle(id, value) {
   }
   renderSetup();
 }
+/** @param {string} name */
 function setupAddPart(name) {
   const label = M.partLabel(name);
   if (!label) return;

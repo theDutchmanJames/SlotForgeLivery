@@ -1,3 +1,20 @@
+/**
+ * How a crowded drawing was cut down to the largest areas.
+ * @typedef {{ total: number, kept: number, ignored: number, minArea: number }} RepairSimplification
+ */
+/**
+ * The areas offered for selection, and those filtered out (smaller ones).
+ * @typedef {{ candidates: Livery.Region[], excluded: Livery.Region[], simplification: RepairSimplification | null }} RepairSelection
+ */
+/**
+ * What TemplateRepair.inspect finds: the areas, the white background regions
+ * to hide, and the drawing regions the recovered areas came from.
+ * @typedef {RepairSelection & { backgrounds: string[], sources: string[] }} RepairResult
+ */
+/**
+ * Where an area came from: a drawing region and the contour within it.
+ * @typedef {{ sourceRegionId?: string, contourIndex?: number }} RepairAreaSource
+ */
 // TemplateRepairExports is the same object as window.TemplateRepair; it lets type checking see its shape.
 const TemplateRepairExports = (function () {
   'use strict';
@@ -7,12 +24,19 @@ const TemplateRepairExports = (function () {
   // Recover the unfilled contours of compound paths. Keep their original Bezier
   // curves and transforms; the preview never modifies the user's template.
   const MAX_AREAS = 250;
+  /** @type {(r: RepairAreaSource) => string} */
   const areaKey = r => r.sourceRegionId + ':' + r.contourIndex;
+  /**
+   * @param {Livery.Region[]} candidates
+   * @param {Livery.Box} bounds the view's bounds
+   * @param {RepairAreaSource[]} [preserve] areas already prepared, always kept
+   * @returns {RepairSelection}
+   */
   function simplify(candidates, bounds, preserve = []) {
     const total = candidates.length;
     if (total <= MAX_AREAS) return { candidates, excluded: [], simplification: null };
     const pinned = new Set(preserve.map(areaKey)),
-      area = r => r.bounds.w * r.bounds.h;
+      area = (/** @type {Livery.Region} */ r) => r.bounds.w * r.bounds.h;
     const required = candidates.filter(r => pinned.has(areaKey(r)));
     if (required.length > MAX_AREAS)
       throw new Error(
@@ -32,9 +56,17 @@ const TemplateRepairExports = (function () {
       simplification: { total, kept: selected.length, ignored: total - selected.length, minArea }
     };
   }
+  /**
+   * Brings a filtered area back, dropping the smallest unprotected one if the list is full.
+   * @param {Livery.Region[]} candidates
+   * @param {Livery.Region[]} excluded
+   * @param {string} id the filtered area to bring back
+   * @param {Set<string>} [protectedIds] areas that must not be dropped (the selection)
+   */
   function restoreFiltered(candidates, excluded, id, protectedIds = new Set()) {
     const added = excluded.find(r => r.id === id);
     if (!added) return null;
+    /** @type {Livery.Region | undefined} */
     let removed;
     if (candidates.length >= MAX_AREAS) {
       removed = candidates
@@ -52,18 +84,27 @@ const TemplateRepairExports = (function () {
       excluded: [...excluded.filter(r => r !== added), ...(removed ? [removed] : [])]
     };
   }
+  /** @param {RepairSelection} result */
   function summary(result) {
     const s = result.simplification;
     return s
       ? `Simplified selection: ${result.candidates.length} of ${s.total} areas available. ${result.excluded.length} smaller areas remain in the drawing. Use Add filtered areas to bring back a detail. Existing prepared areas are kept.`
       : '';
   }
+  /**
+   * @param {Livery.CarView} view
+   * @param {boolean} [includeSolids] also offer every filled shape as a panel
+   * @param {{ preserve?: RepairAreaSource[] }} [options] preserve: areas already prepared
+   * @returns {RepairResult}
+   */
   function inspect(view, includeSolids = false, { preserve = [] } = {}) {
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 1000 600');
     svg.style.cssText = 'position:fixed;left:-20000px;width:1000px;height:600px;visibility:hidden';
     document.body.append(svg);
+    /** @type {Livery.Region[]} */
     const candidates = [],
+      /** @type {string[]} */
       backgrounds = [];
     try {
       for (const region of view.regions) {
@@ -78,6 +119,7 @@ const TemplateRepairExports = (function () {
             box = original.getBBox();
           if (style.fill === 'none' || !box.width || !box.height) continue;
           const mat = svg.getCTM().inverse().multiply(original.getCTM());
+          /** @type {(b: DOMRect) => Livery.Box} */
           const transformedBounds = b =>
             M.boundsOfPoints(
               [
@@ -226,6 +268,13 @@ const TemplateRepairExports = (function () {
       svg.remove();
     }
   }
+  /**
+   * The view with the chosen areas made paintable; the view itself is not changed.
+   * @param {Livery.CarView} view
+   * @param {RepairResult} result
+   * @param {Set<string>} selected ids of the areas to paint
+   * @returns {Livery.CarView}
+   */
   function apply(view, result, selected) {
     const next = M.clone(view);
     for (const region of next.regions) {

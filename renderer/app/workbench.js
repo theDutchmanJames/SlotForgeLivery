@@ -6,7 +6,7 @@
 'use strict';
 let layersPlaced = false,
   inspectorTab = 'selection',
-  lastSelectionKey = null;
+  lastSelectionKey = /** @type {string | null} */ (null);
 
 // ------------------------------------------------------------------ Menus
 // A menu is a .pop-menu with data-opener naming its button. The right-click
@@ -19,9 +19,11 @@ function closeMenus() {
   }
   $('#context-menu')?.remove();
 }
+/** @param {Element} menu */
 function focusFirst(menu) {
   menu.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
 }
+/** @param {string} id The menu's element id. */
 function toggleMenu(id) {
   const menu = document.getElementById(id),
     open = menu.hidden;
@@ -80,6 +82,7 @@ addEventListener('blur', closeMenus);
 function inspectorTabsUsable() {
   return !!project && !!activeView() && !preparing;
 }
+/** @param {string} tab 'selection' or 'workshop'. */
 function showInspectorTab(tab) {
   inspectorTab = tab;
   syncInspectorTabs();
@@ -135,6 +138,7 @@ function standaloneLayers() {
   return dock;
 }
 let layerScroll = 0;
+/** @param {HTMLElement} dock The Layers part of the inspector. */
 function placeLayers(dock) {
   layersPlaced = true;
   const panel = $('#layers-panel'),
@@ -162,8 +166,14 @@ function placeLayers(dock) {
 }
 
 // -------------------------------------------------------- Workshop tab
-const ORDINAL = n =>
+const ORDINAL = (/** @type {number} */ n) =>
   n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+/**
+ * @param {string} action
+ * @param {string} ic An icon name.
+ * @param {string} title HTML.
+ * @param {string} text HTML.
+ */
 function workshopRow(action, ic, title, text) {
   return `<button class="ws-row" data-action="${action}"><span class="ws-icon">${icon(ic)}</span><span class="ws-text"><b>${title}</b><small>${text}</small></span>${icon('chev')}</button>`;
 }
@@ -228,7 +238,7 @@ function renderQuickBar() {
   const one = items.length === 1 ? items[0] : null,
     paintable = items.find(l => !['image', 'vector'].includes(l.kind)),
     name = selected?.startsWith('group:') ? items[0].groupName || 'Group' : one ? one.name : items.length + ' selected',
-    same = action => reordered(action).every((l, i) => l.id === layers()[i]?.id),
+    same = (/** @type {string} */ action) => reordered(action).every((l, i) => l.id === layers()[i]?.id),
     html = `${paintable ? `<span class="qb-chip" style="background:${paintChip(M.paintOf(paintable))}"></span>` : ''}<span class="qb-name">${e(name)}</span><span class="qb-div"></span><button data-action="duplicate" title="Duplicate (Ctrl+D)" aria-label="Duplicate">${icon('copy')}</button><button data-action="layer-up" title="Bring forward" aria-label="Bring forward" ${same('forward') ? 'disabled' : ''}>${icon('up')}</button><button data-action="layer-down" title="Send backward" aria-label="Send backward" ${same('backward') ? 'disabled' : ''}>${icon('down')}</button>${one ? `<button data-action="copy-view" title="Copy to another view" aria-label="Copy to another view">${icon('mirror')}</button>` : ''}<button data-action="delete" title="Delete (Del)" aria-label="Delete">${icon('trash')}</button><span class="qb-div"></span><button data-quick-more title="More (or right-click the artwork)" aria-label="More actions">${icon('more')}</button>`;
   if (bar._html !== html) {
     bar.innerHTML = html;
@@ -238,7 +248,7 @@ function renderQuickBar() {
   const ctm = art.getScreenCTM();
   if (!ctm) return;
   const b = M.artworkBounds(items),
-    point = (x, y) => new DOMPoint(x, y).matrixTransform(ctm),
+    point = (/** @type {number} */ x, /** @type {number} */ y) => new DOMPoint(x, y).matrixTransform(ctm),
     a = point(b.x, b.y),
     z = point(b.x + b.w, b.y + b.h),
     wrap = $('#canvas-wrap').getBoundingClientRect(),
@@ -253,17 +263,31 @@ function renderQuickBar() {
 }
 
 // ------------------------------------------------------- Right-click menu
+/**
+ * @param {number} x
+ * @param {number} y
+ */
 function openContextMenu(x, y) {
   closeMenus();
   if (!project || !activeView()) return;
   const items = artworkSelection(),
     one = items.length === 1 ? items[0] : null,
-    rows = [],
-    add = (attrs, ic, label, { key = '', disabled = false, danger = false } = {}) =>
+    rows = /** @type {string[]} */ ([]),
+    // attrs: the button's attributes; ic: an icon name; label: HTML.
+    add = (
+      /** @type {string} */ attrs,
+      /** @type {string} */ ic,
+      /** @type {string} */ label,
+      /** @type {{ key?: string, disabled?: boolean, danger?: boolean }} */ {
+        key = '',
+        disabled = false,
+        danger = false
+      } = {}
+    ) =>
       rows.push(
         `<button role="menuitem" ${attrs} ${disabled ? 'disabled' : ''} class="${danger ? 'danger' : ''}">${icon(ic)}<span>${label}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`
       ),
-    act = name => `data-action="${name}"`;
+    act = (/** @type {string} */ name) => `data-action="${name}"`;
   add(act('copy-appearance'), 'copy', 'Copy appearance', { disabled: !copyableAppearance() });
   add(act('paste-appearance'), 'paste', 'Paste appearance', { disabled: !canPasteAppearance() });
   rows.push('<hr>');

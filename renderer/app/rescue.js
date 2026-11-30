@@ -8,12 +8,22 @@
 // wrong and where the files are, with Show the files, Copy the details and Try again.
 'use strict';
 let loadError = '',
+  /** @type {string | null} The backups folder being looked in. */
   rescueFolder = null,
+  /** @type {GarageFileInfo[] | null} */
   rescueBackups = null,
+  /** @type {string | null} */
   rescuePick = null;
-const EMPTY_ADDITIONS = () => ({ templates: [], liveries: [], assets: [], fonts: [], projects: [] });
-const rescueSize = n => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
-const rescueWhen = iso =>
+const EMPTY_ADDITIONS = /** @returns {SharingAdditions} */ () => ({
+  templates: [],
+  liveries: [],
+  assets: [],
+  fonts: [],
+  projects: []
+});
+const rescueSize = (/** @type {number} */ n) =>
+  n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const rescueWhen = (/** @type {string} */ iso) =>
   new Date(iso).toLocaleString([], {
     weekday: 'long',
     day: 'numeric',
@@ -29,6 +39,11 @@ async function rescueWindow(view = 'choose', data = {}) {
   if (view === 'list') return rescueList();
   if (view === 'pick') return rescueShow(data);
 }
+/**
+ * @param {string} title
+ * @param {string} subtitle
+ * @param {string} body
+ */
 function rescueOpen(title, subtitle, body, foot = '') {
   openDialog(title, subtitle, body, foot, 'danger');
   $('#dialog').classList.add('rescue-dialog');
@@ -58,14 +73,16 @@ async function rescueChoose() {
   }
   window.desktop
     .libraryFiles()
-    .then(files => {
+    .then((/** @type {GarageFileInfo[]} */ files) => {
       const pre = $('#rescue-details');
       if (pre && files.length)
         pre.textContent = `${loadError}\n${files.map(f => `${f.name} · ${rescueSize(f.size)} · last saved ${rescueWhen(f.modified)}`).join('\n')}`;
     })
     .catch(() => {});
-  rescueFolder = await window.desktop.knownBackupFolder().catch(() => null);
-  rescueBackups = rescueFolder ? await window.desktop.listBackups(rescueFolder).catch(() => []) : null;
+  rescueFolder = await window.desktop.knownBackupFolder().catch(/** @returns {null} */ () => null);
+  rescueBackups = rescueFolder
+    ? await window.desktop.listBackups(rescueFolder).catch(/** @returns {GarageFileInfo[]} */ () => [])
+    : null;
   const note = $('#rescue-backups-note'),
     button = $('#rescue-backups');
   if (!note) return;
@@ -84,10 +101,10 @@ async function rescueChoose() {
   }
 }
 async function rescueFindFolder() {
-  const folder = await window.desktop.chooseBackupFolder().catch(() => null);
+  const folder = await window.desktop.chooseBackupFolder().catch(/** @returns {null} */ () => null);
   if (!folder) return;
   rescueFolder = folder;
-  rescueBackups = await window.desktop.listBackups(folder).catch(() => []);
+  rescueBackups = await window.desktop.listBackups(folder).catch(/** @returns {GarageFileInfo[]} */ () => []);
   if (!rescueBackups.length) return toast('No Livery backups in that folder.');
   rescueList();
 }
@@ -122,15 +139,19 @@ function rescueList() {
   };
 }
 // What a backup holds, then "Bring back this backup".
+/**
+ * @param {{ name: string, exported?: string, additions: SharingAdditions, back?: string }} shown
+ * back: 'list' goes back to the backups list, otherwise to the first choice
+ */
 function rescueShow({ name, exported, additions, back = 'choose' }) {
-  const n = k => additions[k]?.length || 0,
-    parts = [
+  const n = (/** @type {Livery.Bucket} */ k) => additions[k]?.length || 0,
+    parts = /** @type {[Livery.Bucket, string, string][]} */ ([
       ['templates', 'car', 'cars'],
       ['projects', 'livery', 'liveries'],
       ['liveries', 'saved design', 'saved designs'],
       ['assets', 'artwork', 'artwork'],
       ['fonts', 'font', 'fonts']
-    ].filter(([k]) => n(k));
+    ]).filter(([k]) => n(k));
   rescueOpen(
     'Bring back this backup?',
     name,

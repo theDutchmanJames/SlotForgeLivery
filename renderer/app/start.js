@@ -8,7 +8,9 @@
 'use strict';
 let startShown = false,
   startSignature = '',
+  /** @type {Livery.Project | null} The last livery, fully loaded. */
   startLast = null,
+  /** @type {File | null} A drawing dropped on the page, for the Add a car window. */
   startDropped = null;
 
 const startOpen = () =>
@@ -99,13 +101,21 @@ function startFirstHTML() {
 
 // ------------------------------------------------------------------------ Coming back
 // What is left to do on a livery, most useful first; at most three.
+/**
+ * @param {Livery.Project | null} p
+ * @returns {[id: string, text: string, label: string][]}
+ */
 function startTodo(p) {
   if (!p?.template) return [];
+  /** @type {[string, string, string][]} */
   const list = [],
     colours = liveryColours(p),
     unpainted = colours.filter(c => !c.ref),
-    sizeless = Object.keys(p.template.views).filter(k => !p.template.views[k].realWidthMm),
-    names = xs => (xs.length > 2 ? `${xs.slice(0, 2).join(', ')} and ${xs.length - 2} more` : xs.join(' and '));
+    sizeless = /** @type {Livery.ViewName[]} */ (Object.keys(p.template.views)).filter(
+      k => !p.template.views[k].realWidthMm
+    ),
+    names = (/** @type {string[]} */ xs) =>
+      xs.length > 2 ? `${xs.slice(0, 2).join(', ')} and ${xs.length - 2} more` : xs.join(' and ');
   if (!colours.length) list.push(['colours', 'Name the colours of this livery', 'Colours']);
   else if (unpainted.length)
     list.push(['paints', `Choose real paints for ${names(unpainted.map(c => c.name))}`, 'Paints']);
@@ -114,6 +124,7 @@ function startTodo(p) {
   if (p.status !== 'finished') list.push(['pack', 'Make the Print pack', 'Print pack']);
   return list.slice(0, 3);
 }
+/** @param {Livery.Project[]} recent the liveries not in the Trash, last edited first */
 function startBackHTML(recent) {
   const last = recent[0],
     full = startLast?.id === last.id ? startLast : null,
@@ -165,6 +176,10 @@ function startBackHTML(recent) {
   }</div>`;
 }
 // Opens a livery, then does one thing in it.
+/**
+ * @param {string} id
+ * @param {() => void} then
+ */
 async function openThen(id, then) {
   const p = await libraryClient.hydrate(store, 'projects', id);
   if (!p) return;
@@ -175,6 +190,7 @@ async function openThen(id, then) {
 
 // ------------------------------------------------------------------------ Dropping a file
 const CAR_FILES = /\.(svg|eps|pdf|png|jpe?g|webp)$/i;
+/** @param {File} file */
 function dropOnStart(file) {
   if (/\.(sfpaint|json)$/i.test(file.name)) return readPackage(file);
   if (/\.(sfsheet|sfdecal)$/i.test(file.name))
@@ -214,7 +230,7 @@ document.addEventListener('click', ev => {
     openThen(id, () => {
       if (todo === 'pack') return actions['print-pack']();
       if (todo.startsWith('size:')) {
-        currentView = todo.slice(5);
+        currentView = /** @type {Livery.ViewName} */ (todo.slice(5));
         resetViewSelection();
         render();
       }

@@ -2,6 +2,7 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/** @param {() => void} fn A change to the project, kept as one undo step. */
 function mutate(fn) {
   record();
   try {
@@ -11,6 +12,7 @@ function mutate(fn) {
     render();
   }
 }
+/** @param {Livery.Layer} l */
 function addLayer(l) {
   if (!activeView()?.regions.some(r => r.role === 'body'))
     return toast('Prepare at least one paintable body region first.');
@@ -23,6 +25,10 @@ function addLayer(l) {
 }
 // A paint product reference travels with the colour when chosen from the
 // catalogue; any other colour change clears it, as it no longer matches.
+/**
+ * @param {string} c
+ * @param {string | null} [ref] The paint product the colour was chosen as.
+ */
 function applyColour(c, ref = null) {
   c = M.colour(c, colour);
   // A livery colour brings its real paint along.
@@ -33,7 +39,7 @@ function applyColour(c, ref = null) {
   mutate(() => {
     const items = artworkSelection(),
       parts = paintRegions();
-    const setRef = item => {
+    const setRef = (/** @type {{ paintRef?: string }} */ item) => {
       if (ref) item.paintRef = ref;
       else delete item.paintRef;
     };
@@ -58,7 +64,9 @@ function applyColour(c, ref = null) {
 }
 // Eyedropper: the system picker samples any pixel on screen. Without it, the
 // next canvas click takes the exact paint colour of the shape or panel hit.
+/** @type {string | null} What the next canvas click picks a colour for ('fill' or 'outline'). */
 let colourPick = null;
+/** @param {string} value */
 function hexFromPicker(value) {
   const rgb = String(value).match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
   return rgb
@@ -69,6 +77,10 @@ function hexFromPicker(value) {
           .join('')
     : M.colour(String(value).toLowerCase(), null);
 }
+/**
+ * @param {string} target 'fill' or 'outline'.
+ * @param {string} value
+ */
 function usePickedColour(target, value) {
   const c = hexFromPicker(value);
   if (!c) return toast('That colour could not be read.');
@@ -81,6 +93,7 @@ function usePickedColour(target, value) {
   } else applyColour(c);
   toast('Picked ' + c.toUpperCase() + '.');
 }
+/** @param {string} target 'fill' or 'outline'. */
 async function pickColour(target) {
   if (window.EyeDropper) {
     try {
@@ -93,10 +106,11 @@ async function pickColour(target) {
   colourPick = target;
   toast('Click a shape or panel on the canvas to pick its colour. Esc cancels.');
 }
+/** @param {MouseEvent} ev A click on the canvas. */
 function canvasColourAt(ev) {
-  const hit = layers().find(l => l.id === ev.target.closest('[data-layer]')?.dataset.layer);
+  const hit = layers().find(l => l.id === /** @type {Element} */ (ev.target).closest('[data-layer]')?.dataset.layer);
   if (hit) return ['image', 'vector'].includes(hit.kind) ? null : hit.fill;
-  const id = ev.target.closest('[data-paint-region]')?.dataset.paintRegion,
+  const id = /** @type {Element} */ (ev.target).closest('[data-paint-region]')?.dataset.paintRegion,
     r = id && activeView()?.regions.find(r => r.id === id);
   return r ? M.paintOf(project, r).fill : project.base;
 }
@@ -114,7 +128,7 @@ function finishDrawing() {
           (traceRole === 'body' ? 'Body' : traceRole === 'protected' ? 'Protected area' : 'Detail') +
           ' ' +
           (activeView().regions.length + 1),
-        role: traceRole,
+        role: /** @type {Livery.Region['role']} */ (traceRole),
         markup: `<path data-geometry="true" d="${M.pathData(pts)}"/>`,
         bounds: b
       };
@@ -135,21 +149,30 @@ function finishDrawing() {
   changed();
   render();
 }
+/**
+ * Artboard units that look `px` screen pixels long at the current zoom.
+ * @param {number} px
+ */
 function screenUnits(px) {
   const m = art.getScreenCTM();
   return px / Math.max(0.001, Math.hypot(m.a, m.b));
 }
+/** @param {MouseEvent} ev */
 function nearStart(ev) {
   if (drawPoints.length < 3) return false;
   const p = new DOMPoint(drawPoints[0].x, drawPoints[0].y).matrixTransform(art.getScreenCTM());
   return Math.hypot(p.x - ev.clientX, p.y - ev.clientY) <= 12;
 }
+/**
+ * @param {Livery.ShapePoint[]} points
+ * @param {boolean} editable
+ */
 function pathControls(points, editable) {
   const r = screenUnits(4.5);
   return points
     .map((p, i) => {
       let markup = '';
-      for (const side of ['in', 'out'])
+      for (const side of /** @type {('in' | 'out')[]} */ (['in', 'out']))
         if (p[side]) {
           const h = p[side];
           markup += `<line class="curve-arm" x1="${p.x}" y1="${p.y}" x2="${h.x}" y2="${h.y}"/><circle ${editable ? `data-curve-handle="${i}" data-side="${side}"` : ''} class="curve-handle" cx="${h.x}" cy="${h.y}" r="${r}"/>`;
@@ -161,6 +184,7 @@ function pathControls(points, editable) {
     })
     .join('');
 }
+/** @param {boolean} smooth */
 function changePointType(smooth) {
   const l = selection(),
     i = selectedNode;
@@ -218,6 +242,10 @@ function shapesDialog() {
   );
 }
 // Grouped presets are placed at the centre of the car as one editable group.
+/**
+ * @param {string} name
+ * @param {Livery.Layer[]} parts
+ */
 function addPresetGroup(name, parts) {
   if (!activeView()?.regions.some(r => r.role === 'body'))
     return toast('Prepare at least one paintable body region first.');
@@ -244,9 +272,10 @@ const STAR_POINTS = Array.from({ length: 10 }, (_, i) => {
     r = i % 2 ? 0.2 : 0.5;
   return { x: 0.5 + r * Math.cos(a), y: 0.52 + r * Math.sin(a) };
 });
+/** @param {string} kind A preset id from the shapes dialog. */
 function addPreset(kind) {
   closeDialog();
-  const number = (box, fill) =>
+  const number = (/** @type {Livery.Box} */ box, /** @type {string} */ fill) =>
     M.layer('text', { name: 'Race number', text: '27', fill, x: box.x, y: box.y, w: box.w, h: box.h });
   if (kind === 'number-board')
     return addPresetGroup('Number board', [

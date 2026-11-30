@@ -7,6 +7,7 @@ const M = window.Model,
   // An element of the page by CSS selector (see PageElement in types/window.d.ts).
   $ = /** @type {(selector: string) => PageElement} */ (s => document.querySelector(s)),
   e = M.escape;
+/** @type {Record<string, string>} */
 const icons = {
   settings: 'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6',
   brush:
@@ -82,6 +83,7 @@ function eventClosest(ev, selector) {
 function eventField(ev) {
   return /** @type {PageElement} */ (ev.target);
 }
+/** @param {string} n */
 function icon(n) {
   if (n === 'livery')
     return '<svg class="icon livery-icon" viewBox="0 0 256 256" aria-hidden="true"><g style="stroke-width:12"><path d="M101 59L74 139C64 166 80 190 109 190H181"/><path d="M124 59L97 140C92 155 99 167 114 167H181"/><path d="M147 59L119 144H181"/></g></svg>';
@@ -93,32 +95,50 @@ function fillIcons() {
     el.removeAttribute('data-icon');
   });
 }
-let store = M.emptyStore(),
+/**
+ * What a pointer drag is doing: kind says which (move, resize, rotate, draw, pan,
+ * marquee and so on); each kind keeps its own fields.
+ * @typedef {{ kind: string, start?: Livery.Point, last?: Livery.Point, [field: string]: any }} Drag
+ */
+/** The whole library as the window holds it. */
+let store = /** @type {Livery.Store} */ (M.emptyStore()),
+  /** @type {Livery.Project | null} The open project. */
   project = null,
+  /** @type {Livery.ViewName} */
   currentView = 'left',
   tool = 'select',
+  /** @type {string | null} The id of the selected layer. */
   selected = null,
+  /** @type {string | null} The id of the selected template region. */
   selectedRegion = null,
   preparing = false,
   traceRole = 'body',
+  /** @type {Livery.Point[]} Points of an outline being drawn. */
   drawPoints = [],
+  /** @type {Drag | null} */
   drag = null,
   viewBox = { x: 0, y: 0, w: 1000, h: 600 },
   colour = '#f28a35',
+  /** @type {Livery.Project[]} Snapshots of the project for Undo and Redo. */
   undo = [],
+  /** @type {Livery.Project[]} */
   redo = [],
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   saveTimer,
+  /** @type {Promise<unknown>} */
   savePromise = Promise.resolve(),
   loadBlocked = false,
   libraryTab = 'templates',
+  /** @type {any} The car being added, while its dialog is open. */
   pendingAdd = null,
+  /** @type {any} A package's additions waiting to be confirmed. */
   pendingPackage = null;
 const libraryClient = new LibraryClient(window.desktop);
 const art = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($('#artboard')));
 let settingsOpen = false;
 const themeSettings = LiverySettings({
   read: () => store.settings || {},
-  save: patch => {
+  save: (/** @type {Livery.Settings} */ patch) => {
     store.settings = { ...store.settings, ...patch };
     scheduleSave();
   }
@@ -146,6 +166,7 @@ function showSettings(open = true) {
   } else render();
 }
 
+/** @type {{ box: { x: number, y: number, w: number, h: number }, width: number, height: number } | null} While zooming: the view box and screen size the zoom started from. */
 let zoomSurface = null,
   zoomTimer = 0;
 function clearZoomSurface() {
@@ -155,14 +176,20 @@ function clearZoomSurface() {
   art.classList.remove('zooming');
   art.style.transformOrigin = '';
 }
-let penCursor = null,
+let /** @type {Livery.Point | null} */ penCursor = null,
   closeSnap = false,
+  /** @type {number | null} The index of the selected point of a shape. */
   selectedNode = null;
-let selectedPaint = null,
+let /** @type {string | null} 'g:' a part label, 'r:' a region id, or 'multi'. */ selectedPaint = null,
+  /** @type {Livery.Appearance | null} The copied style (Copy style / Paste style). */
   appearanceClipboard = null,
+  /** @type {(() => void) | null} Where closing the library details dialog returns to. */
   libraryDetailsReturn = null;
+/** @type {Set<string>} */
 const multiSelected = new Set(),
+  /** @type {Set<string>} */
   expandedArtworkGroups = new Set();
+/** @type {Set<string>} */
 const multiPaintSelected = new Set();
 let fitPanelOpen = false,
   fitDraft = false;

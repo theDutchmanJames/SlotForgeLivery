@@ -74,6 +74,28 @@ test('ordinary edits to a loaded item still save only changed records', async t 
   assert(client.lastSave.transferredNodes < total, `sent ${client.lastSave.transferredNodes} of ${total} records`);
   assert.equal(lib.snapshot().projects[0].notes, 'Edited');
 });
+test('opening an item and saving without a change does not rewrite its row', async t => {
+  const template = { id: 'car', name: 'Car', views: { left: view([region('panel')]) } };
+  const { client, store } = await setup(t, {
+    ...empty(),
+    projects: [
+      { id: 'other', name: 'Other', template, views: { left: [] } },
+      { id: 'project', name: 'Design', template, views: { left: [] } }
+    ],
+    current: 'other'
+  });
+  await client.hydrate(store, 'projects', 'project');
+  const sent = [],
+    save = client.desktop.save;
+  client.desktop.save = p => (sent.push(p), save(p));
+  await client.save(store);
+  const key = globalThis.StorageCodec.keyOf('projects', 'project');
+  assert.deepEqual(
+    sent[0].items.map(i => i.key).filter(k => k === key),
+    [],
+    'the loaded item keeps its place, so its row is not sent again'
+  );
+});
 test('a save with two items under one id is refused instead of merging them', async t => {
   const { lib, client, store } = await setup(t, empty());
   store.assets.push({ id: 'same', name: 'One', type: 'shape' }, { id: 'same', name: 'Two', type: 'shape' });

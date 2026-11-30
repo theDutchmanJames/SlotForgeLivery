@@ -133,6 +133,14 @@ async function run() {
   now = await counts();
   assert(now.projects.includes('Martini red') && now.templates === before.templates + 1);
   assert.equal(await page.evaluate(() => garageArrival), null, 'Arrivals is for this session only');
+  // An arrived font's card shows its sample in the font itself (its family is in fontData).
+  const fontCard = await page.evaluate(() =>
+    arrivalPicture({
+      bucket: 'fonts',
+      item: { id: 'f', name: 'Team font', fontData: { name: 'Team font', family: 'sf-font-abc', src: '' } }
+    })
+  );
+  assert.match(fontCard, /font-family:'sf-font-abc'/, 'the font card uses the embedded font');
   assert.deepEqual(errors, []);
   console.log(
     'PASS: arrivals: straight in, yours kept, name in use, send back one or all, done, car, artwork, livery, restart.'

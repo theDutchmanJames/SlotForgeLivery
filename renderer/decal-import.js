@@ -1,8 +1,15 @@
 // DecalImportExports is the same object as window.DecalImport; it lets type checking see its shape.
+/**
+ * @typedef {object} DecalImportContext Where an import started, so it only lands on that car and view.
+ * @property {string | undefined} owner The id of the open project.
+ * @property {Livery.ViewName} view
+ * @property {string} name A name for the decals, from the file name.
+ */
 const DecalImportExports = (function () {
   'use strict';
   const A = window.DecalArtwork;
   let serial = 0;
+  /** @param {File} file An SVG, EPS, PDF, .sfsheet or .sfdecal file. */
   async function open(file) {
     const ticket = ++serial,
       owner = project?.id,
@@ -70,10 +77,16 @@ const DecalImportExports = (function () {
       }
     }
   }
+  /**
+   * @param {string} source
+   * @param {DecalImportContext} context
+   */
   function sheet(source, context) {
     const original = A.sanitize(source).svg;
     let clean = original,
+      /** @type {Livery.Box[]} */
       boxes = [],
+      /** @type {Livery.Point | null} */
       drag = null;
     openDialog(
       'Prepare decal artwork',
@@ -85,6 +98,7 @@ const DecalImportExports = (function () {
     const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($('#decal-sheet-preview'))),
       vb = A.sanitize(clean).viewBox;
     let camera = [...vb];
+    /** @param {MouseEvent} ev */
     const point = ev => {
       const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
       return { x: Math.max(vb[0], Math.min(vb[0] + vb[2], p.x)), y: Math.max(vb[1], Math.min(vb[1] + vb[3], p.y)) };
@@ -106,6 +120,7 @@ const DecalImportExports = (function () {
       $('#decal-remove-box').disabled = !boxes.length;
       $('#decal-review').disabled = $('#decal-split').checked && !boxes.length;
     };
+    /** @param {number} f */
     const zoom = f => {
       const w = camera[2] * f,
         h = camera[3] * f;
@@ -185,9 +200,18 @@ const DecalImportExports = (function () {
     };
     paint();
   }
+  /**
+   * @param {Livery.Point} a
+   * @param {Livery.Point} b
+   * @returns {Livery.Box}
+   */
   function rect(a, b) {
     return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
   }
+  /**
+   * @param {DecalImportEntry[]} entries
+   * @param {DecalImportContext} context
+   */
   function review(entries, context) {
     let page = 0,
       filter = '',
@@ -268,6 +292,7 @@ const DecalImportExports = (function () {
       for (const { index } of shown()) if (chosenIds.size < 250) chosenIds.add(index);
       refresh();
     };
+    /** @param {boolean} place On the car as well as in the library. */
     const apply = place => {
       if (!chosenIds.size || (place && (!canPlace() || (chosenIds.size > 1 && approvedBatch !== selectionKey()))))
         return;

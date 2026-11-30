@@ -75,6 +75,8 @@ function repairTemplate() {
       ? `Use ${chosen.size} selected ${chosen.size === 1 ? 'area' : 'areas'}`
       : 'Use selected areas';
   };
+  // outlines the area with this id; none clears the outline
+  /** @type {(id: string | null | undefined) => void} */
   const highlight = id => {
     const r = [...result.candidates, ...result.excluded].find(c => c.id === id),
       target = $('#repair-hover');
@@ -85,6 +87,7 @@ function repairTemplate() {
       shape.setAttribute('stroke-width', '2.5');
     }
   };
+  /** @type {(id: string) => void} */
   const toggle = id => {
     chosen.has(id) ? chosen.delete(id) : chosen.add(id);
     refresh();

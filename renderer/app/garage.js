@@ -5,23 +5,36 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * A file as the desktop side lists it (a backup, or one of the library's files).
+ * @typedef {{ name: string, size: number, modified: string }} GarageFileInfo
+ */
+/**
+ * The backup being looked at in Backups: being read, unreadable, or what it would bring back.
+ * @typedef {{ name: string, loading?: boolean, error?: string, items?: [Livery.Bucket, LibraryListEntry][] }} GarageRestore
+ */
 const TRASH_DAYS = 30,
   LIBRARY_SECTIONS = ['templates', 'liveries', 'assets', 'fonts'];
 let garageOpen = false,
   garageSection = 'recent',
+  /** @type {string | null} The id of the chosen livery. */
   garageSelected = null,
   garageFilter = 'all',
   garageQuery = '',
+  /** @type {(GarageFileInfo[] & { error?: string }) | null} The backups folder, or why it could not be read. */
   garageBackups = null,
+  /** @type {GarageRestore | null} */
   garageBackup = null;
 
 // ------------------------------------------------------------- Liveries and cars
 const liveProjects = () => store.projects.filter(p => !p.trashedAt);
 const trashedProjects = () => store.projects.filter(p => p.trashedAt);
+/** @param {Livery.Project} p */
 function projectCarName(p) {
   return p.template?.name || p.storageSummary?.templateName || 'Unknown car';
 }
 // A livery belongs to the library car it was started from (by id, or by name for older ones).
+/** @param {Livery.Project} p */
 function projectCarKey(p) {
   const id = p.template?.id || p.storageSummary?.templateId;
   if (id && store.templates.some(t => t.id === id)) return id;
@@ -40,11 +53,16 @@ function garageCars() {
     .map(c => ({ ...c, projects: live.filter(p => projectCarKey(p) === c.key) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-const projectViews = p =>
-  Object.keys(p.template?.views || {}).length ? Object.keys(p.template.views) : p.storageSummary?.views || [];
-const projectColoursOf = p =>
-  p.storageSummary?.colours || StorageCodec.summary('projects', p).storageSummary.colours || [];
-const isFinished = p => p.status === 'finished';
+const projectViews = (/** @type {Livery.Project} */ p) =>
+  /** @type {Livery.ViewName[]} */ (
+    Object.keys(p.template?.views || {}).length ? Object.keys(p.template.views) : p.storageSummary?.views || []
+  );
+const projectColoursOf = (/** @type {Livery.Project} */ p) =>
+  p.storageSummary?.colours ||
+  StorageCodec.summary('projects', /** @type {Livery.LibraryItem} */ (p)).storageSummary.colours ||
+  [];
+const isFinished = (/** @type {Livery.Project} */ p) => p.status === 'finished';
+/** @param {string} [iso] */
 function ago(iso) {
   const t = Date.parse(iso || '');
   if (!t) return '';
@@ -62,13 +80,14 @@ function ago(iso) {
     year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric'
   });
 }
+/** @param {Livery.Project} p */
 function colourDots(p) {
   const colours = projectColoursOf(p);
   return colours.length
     ? `<span class="gr-dots" aria-hidden="true">${colours.map(c => `<i style="background:${c}"></i>`).join('')}</span>`
     : '';
 }
-const statusPill = p =>
+const statusPill = (/** @type {Livery.Project} */ p) =>
   isFinished(p) ? '<span class="gr-pill good">Finished</span>' : '<span class="gr-pill warn">Being painted</span>';
 
 // ------------------------------------------------------------------ Show and hide
@@ -112,9 +131,17 @@ function hideGarage() {
 }
 
 // ----------------------------------------------------------------------- Drawing
+/**
+ * @param {string} attrs
+ * @param {string} iconName
+ * @param {string} label
+ * @param {number | null} count null shows no count
+ * @param {boolean} active
+ */
 function railItem(attrs, iconName, label, count, active) {
   return `<button class="gr-item ${active ? 'on' : ''}" ${attrs} ${active ? 'aria-current="page"' : ''}>${icon(iconName)}<span class="gr-text">${label}</span>${count === null ? '' : `<span class="gr-n">${count}</span>`}</button>`;
 }
+/** @param {ReturnType<typeof garageCars>} cars */
 function railHTML(cars) {
   const s = garageSection,
     b = backupSettings(),
@@ -132,14 +159,21 @@ function railHTML(cars) {
 <span class="gr-label">Safe keeping</span>${railItem('data-garage-section="backups"', 'save', 'Backups', null, s === 'backups')}${railItem('data-garage-section="trash"', 'trash', 'Trash', trashedProjects().length, s === 'trash')}
 <span class="gr-grow"></span><p class="gr-foot">${b.folder ? `Last backup <b class="${store.settings?.lastBackupError ? 'bad' : 'good'}">${last ? ago(last) : 'never'}</b>${b.every !== 'off' ? ' · ' + (b.every === 'daily' ? 'daily' : 'weekly') : ''}` : 'No backups set up yet'}</p>`;
 }
+/**
+ * @param {string} eyebrow
+ * @param {string} title
+ * @param {string} meta
+ */
 function headHTML(eyebrow, title, meta, buttons = '') {
   return `<header class="gr-head"><div class="gr-title"><span class="gr-eyebrow">${eyebrow}</span><h1>${title}</h1>${meta ? `<div class="gr-meta">${meta}</div>` : ''}</div><div class="gr-head-actions">${buttons}</div></header>`;
 }
 const garageImportButtons = () =>
   `<button data-action="import" title="Open a shared .sfpaint package or a backup">${icon('import')}Import…</button><button data-action="sharing" title="Share several items, or back up the whole library">${icon('share')}Share…</button>`;
+/** @param {Livery.Project} p */
 function cardHTML(p, withCar = false) {
   return `<button class="gr-card ${p.id === garageSelected ? 'on' : ''}" data-garage-select="${e(p.id)}" aria-pressed="${p.id === garageSelected}" title="Double-click to open">${cardPreview(p, 'projects')}<span class="gr-card-body"><strong>${e(p.name)}</strong>${withCar ? `<small class="gr-card-car">${e(projectCarName(p))}</small>` : ''}<span class="gr-card-row">${colourDots(p)}<span>${e(ago(p.updated))}</span><span class="gr-grow"></span>${statusPill(p)}</span></span></button>`;
 }
+/** @param {Livery.Project[]} list */
 function filteredProjects(list) {
   const q = garageQuery.trim().toLowerCase();
   return list
@@ -151,8 +185,10 @@ function filteredProjects(list) {
         : String(b.updated || '').localeCompare(String(a.updated || ''))
     );
 }
+/** @param {Livery.Project[]} list */
 function toolsHTML(list) {
-  const count = f => list.filter(p => f === 'all' || (f === 'finished') === isFinished(p)).length,
+  const count = (/** @type {string} */ f) =>
+      list.filter(p => f === 'all' || (f === 'finished') === isFinished(p)).length,
     sort = store.settings?.garageSort || 'recent';
   return `<div class="gr-tools">${[
     ['all', 'All'],
@@ -167,6 +203,10 @@ function toolsHTML(list) {
       ''
     )}<span class="gr-grow"></span><span class="catalogue-field">${icon('search')}<input id="garage-search" type="search" placeholder="Search liveries…" aria-label="Search liveries" value="${e(garageQuery)}"></span><select id="garage-sort" aria-label="Sort liveries"><option value="recent" ${sort === 'recent' ? 'selected' : ''}>Last edited</option><option value="az" ${sort === 'az' ? 'selected' : ''}>Name A–Z</option></select></div>`;
 }
+/**
+ * @param {Livery.Project[]} list
+ * @param {{ withCar?: boolean, newCar?: string | null }} [options] newCar: the car key of a New livery card
+ */
 function gridHTML(list, { withCar = false, newCar = null } = {}) {
   const shown = filteredProjects(list);
   return `<div class="gr-grid" id="garage-grid">${shown.map(p => cardHTML(p, withCar)).join('')}${
@@ -175,6 +215,7 @@ function gridHTML(list, { withCar = false, newCar = null } = {}) {
       : ''
   }${!shown.length && !newCar ? `<div class="gr-empty">${icon(garageQuery ? 'search' : 'projects')}<h3>${garageQuery || garageFilter !== 'all' ? 'No matching liveries' : 'No liveries yet'}</h3><p>${garageQuery || garageFilter !== 'all' ? 'Try another word or filter.' : 'Add a car, then start a livery on it.'}</p></div>` : ''}</div>`;
 }
+/** @param {ReturnType<typeof garageCars>} cars */
 function mainHTML(cars) {
   const s = garageSection;
   if (s === 'arrivals') return arrivalsMainHTML();
@@ -191,7 +232,9 @@ function mainHTML(cars) {
     );
   if (s.startsWith('car:')) {
     const car = cars.find(c => 'car:' + c.key === s),
-      views = car.template ? car.template.storageSummary?.views || Object.keys(car.template.views || {}) : [];
+      views = /** @type {Livery.ViewName[]} */ (
+        car.template ? car.template.storageSummary?.views || Object.keys(car.template.views || {}) : []
+      );
     return (
       headHTML(
         `Car${car.scale ? ' · ' + e(car.scale) : ''}${views.length ? ' · ' + views.map(k => M.LABELS[k]).join(', ') : ''}`,
@@ -267,6 +310,7 @@ function backupRowsHTML() {
     )
     .join('')}`;
 }
+/** @param {ReturnType<typeof garageCars>} cars */
 function detailHTML(cars) {
   if (garageSection === 'arrivals') return arrivalsDetailHTML();
   const s = garageSection,
@@ -335,10 +379,15 @@ function renderGarage() {
 
 // ----------------------------------------------------------------- Changing liveries
 // Lazy liveries are loaded before they change, so the change is saved with the whole livery.
+/**
+ * @param {string} id
+ * @returns {Promise<Livery.Project | undefined>}
+ */
 async function loadedProject(id) {
   if (project?.id === id) return project;
   return libraryClient.hydrate(store, 'projects', id);
 }
+/** @param {string} id */
 function closeOpenProject(id) {
   if (project?.id !== id) return;
   project = null;
@@ -348,6 +397,7 @@ function closeOpenProject(id) {
   preparing = false;
   selected = null;
 }
+/** @param {string} id */
 async function trashProject(id) {
   const p = await loadedProject(id);
   if (!p) return;
@@ -368,6 +418,7 @@ function emptyOldTrash(now = Date.now()) {
   scheduleSave();
   return removed;
 }
+/** @param {Livery.Project} p */
 function chooseCarDialog(p) {
   const cars = store.templates.filter(t => t.id !== projectCarKey(p));
   if (!cars.length) return toast('Add another car first.');
@@ -405,12 +456,12 @@ async function loadGarageBackups() {
   try {
     garageBackups = await window.desktop.listBackups(b.folder);
   } catch (error) {
-    garageBackups = { error: String(error.message || error) };
+    garageBackups = /** @type {GarageFileInfo[] & { error: string }} */ ({ error: String(error.message || error) });
   }
   const box = $('#garage-backups');
   if (box && garageSection === 'backups') box.innerHTML = backupRowsHTML();
 }
-/** @type {[string, () => (raw: any) => any][]} */
+/** @type {[Livery.Bucket, () => (raw: any) => LibraryListEntry][]} */
 const RESTORE_BUCKETS = [
   ['templates', () => validateTemplate],
   ['liveries', () => validateLivery],
@@ -418,11 +469,13 @@ const RESTORE_BUCKETS = [
   ['fonts', () => validateFontAsset],
   ['projects', () => validateProject]
 ];
+/** @param {string} name */
 async function openGarageBackup(name) {
   garageBackup = { name, loading: true };
   renderGarage();
   try {
     const pkg = await window.desktop.readBackup({ folder: backupSettings().folder, name });
+    /** @type {[Livery.Bucket, LibraryListEntry][]} */
     const items = [];
     for (const [bucket, validator] of RESTORE_BUCKETS) {
       const have = new Set(store[bucket].map(x => x.id));
@@ -430,7 +483,8 @@ async function openGarageBackup(name) {
         if (!raw || have.has(raw.id) || raw.trashedAt) continue;
         const item = validator()(raw);
         if (typeof raw.id === 'string' && raw.id) item.id = raw.id;
-        if (bucket === 'projects' && raw.status === 'finished') item.status = 'finished';
+        if (bucket === 'projects' && raw.status === 'finished')
+          /** @type {Livery.Project} */ (item).status = 'finished';
         items.push([bucket, item]);
       }
     }
@@ -443,10 +497,13 @@ async function openGarageBackup(name) {
 async function restoreGarageBackup() {
   const r = garageBackup;
   if (!r?.items?.length) return;
+  /** @type {SharingAdditions} */
   const additions = { templates: [], liveries: [], assets: [], fonts: [], projects: [] };
-  for (const [bucket, item] of r.items) additions[bucket].push(item);
+  for (const [bucket, item] of r.items) /** @type {LibraryListEntry[]} */ (additions[bucket]).push(item);
   await FontLibrary.loadAll(additions);
-  for (const [bucket, list] of Object.entries(additions)) store[bucket].push(...list);
+  for (const [bucket, list] of Object.entries(additions)) {
+    /** @type {LibraryListEntry[]} */ (store[bucket]).push(...list);
+  }
   scheduleSave();
   await flushSave();
   garageBackup = null;

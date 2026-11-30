@@ -13,6 +13,7 @@ let lineSettings = M.layer('line');
 function lineTarget() {
   return tool === 'line' ? lineSettings : selection()?.kind === 'line' ? selection() : null;
 }
+/** @param {(style: Livery.LineStyle) => void} fn Changes the stripes of the line being edited or drawn. */
 function editLine(fn) {
   const target = lineTarget();
   if (!target) return;
@@ -30,6 +31,7 @@ function editLine(fn) {
   } else mutate(apply);
   ($('#inspector .property-scroll') || $('#inspector')).scrollTop = scroll;
 }
+/** @param {Livery.Layer} l A line layer, or the settings of the line being drawn. */
 function lineFields(l) {
   const style = M.lineStyle(l);
   return `<section class="line-controls"><h3>Line & stripes</h3><div class="line-presets">${LINE_PRESETS.map(p => {
@@ -54,6 +56,7 @@ const FIT_PRESETS = [
   { id: 'bonnet-left', name: 'Bonnet left', skewX: -28, skewY: 0, scaleX: 1, scaleY: 0.55 },
   { id: 'bonnet-right', name: 'Bonnet right', skewX: 28, skewY: 0, scaleX: 1, scaleY: 0.55 }
 ];
+/** @param {() => void} fn */
 function mutateFit(fn) {
   const scroll = $('#inspector .property-scroll')?.scrollTop || 0;
   mutate(fn);
@@ -63,17 +66,21 @@ function mutateFit(fn) {
 function fitTarget() {
   return selected?.startsWith('group:') ? artworkSelection()[0]?.groupPose || {} : selection() || {};
 }
+/** @param {Partial<Livery.FitValues & Livery.PinchValues>} values */
 function applyFit(values) {
   const items = artworkSelection();
   if (!items.length) return;
   const fit = { ...M.fitValues(values), ...M.pinchValues({ ...fitTarget(), ...values }) };
   if (selected?.startsWith('group:')) {
-    const b = M.artworkBounds(items.map(l => ({ ...l, groupPose: undefined }))),
+    const b = M.artworkBounds(
+        items.map(l => ({ ...l, groupPose: /** @type {Livery.GroupPose | undefined} */ (undefined) }))
+      ),
       old = items[0].groupPose,
       pose = { ...fit, x: old?.x ?? b.x + b.w / 2, y: old?.y ?? b.y + b.h / 2, w: old?.w ?? b.w, h: old?.h ?? b.h };
     items.forEach(l => (l.groupPose = { ...pose }));
   } else if (items.length === 1) Object.assign(items[0], fit);
 }
+/** @param {Partial<Livery.FitValues>} p */
 function fitPreview(p) {
   const m = M.fitMatrix(p);
   m[4] = 44 - m[0] * 22 - m[2] * 12;
@@ -82,19 +89,19 @@ function fitPreview(p) {
 }
 function fitFields() {
   const f = { ...M.fitValues(fitTarget()), ...M.pinchValues(fitTarget()) };
-  return `<details class="fit-controls" ${fitPanelOpen ? 'open' : ''}><summary>Fit to angled view</summary><p class="note">Choose a starting angle, then adjust it to follow the car panel.</p><div class="fit-presets">${FIT_PRESETS.map(p => `<button data-fit-preset="${p.id}" title="${p.name}: skew ${p.skewX || p.skewY}°, width ${Math.round(p.scaleX * 100)}%, height ${Math.round(p.scaleY * 100)}%">${fitPreview(p)}<span>${p.name}</span></button>`).join('')}</div>${[
-    ['skewX', 'Horizontal skew', -60, 60, 1, '°'],
-    ['skewY', 'Vertical skew', -60, 60, 1, '°'],
-    ['scaleX', 'Width compression', 25, 150, 1, '%'],
-    ['scaleY', 'Height compression', 25, 150, 1, '%']
-  ]
-    .map(([key, label, min, max, step, unit]) => {
-      const value = Math.round(f[key] * (unit === '%' ? 100 : 1));
-      return `<div class="fit-field"><label for="fit-${key}">${label}</label><div class="row"><input id="fit-${key}" data-fit-key="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><input data-fit-key="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label} ${unit}"><span>${unit}</span></div></div>`;
-    })
-    .join(
-      ''
-    )}<div class="pinch-section"><h3>Pinch the far end</h3><p class="note">Narrow one end to make the artwork recede. 0% keeps both ends equal.</p><div class="pinch-presets">${
+  return `<details class="fit-controls" ${fitPanelOpen ? 'open' : ''}><summary>Fit to angled view</summary><p class="note">Choose a starting angle, then adjust it to follow the car panel.</p><div class="fit-presets">${FIT_PRESETS.map(p => `<button data-fit-preset="${p.id}" title="${p.name}: skew ${p.skewX || p.skewY}°, width ${Math.round(p.scaleX * 100)}%, height ${Math.round(p.scaleY * 100)}%">${fitPreview(p)}<span>${p.name}</span></button>`).join('')}</div>${
+    /** @type {[keyof Livery.FitValues, string, number, number, number, string][]} */ ([
+      ['skewX', 'Horizontal skew', -60, 60, 1, '°'],
+      ['skewY', 'Vertical skew', -60, 60, 1, '°'],
+      ['scaleX', 'Width compression', 25, 150, 1, '%'],
+      ['scaleY', 'Height compression', 25, 150, 1, '%']
+    ])
+      .map(([key, label, min, max, step, unit]) => {
+        const value = Math.round(f[key] * (unit === '%' ? 100 : 1));
+        return `<div class="fit-field"><label for="fit-${key}">${label}</label><div class="row"><input id="fit-${key}" data-fit-key="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><input data-fit-key="${key}" type="number" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label} ${unit}"><span>${unit}</span></div></div>`;
+      })
+      .join('')
+  }<div class="pinch-section"><h3>Pinch the far end</h3><p class="note">Narrow one end to make the artwork recede. 0% keeps both ends equal.</p><div class="pinch-presets">${
     /** @type {[string, string, number, number][]} */ ([
       ['left', 'Left', -0.35, 0],
       ['right', 'Right', 0.35, 0],
@@ -112,17 +119,17 @@ function fitFields() {
         return `<button data-pinch-preset="${id}" title="Pinch ${label.toLowerCase()} end"><svg viewBox="0 0 64 38" aria-hidden="true"><polygon class="fit-surface" points="${points.map(p => p.x + ',' + p.y).join(' ')}"/></svg>${label}</button>`;
       })
       .join('')
-  }</div>${[
-    ['pinchX', 'Left (−) / Right (+)'],
-    ['pinchY', 'Top (−) / Bottom (+)']
-  ]
-    .map(
-      ([key, label]) =>
-        `<div class="fit-field"><label for="fit-${key}">${label}</label><div class="row"><input id="fit-${key}" data-fit-key="${key}" type="range" min="-80" max="80" value="${Math.round(f[key] * 100)}"><input data-fit-key="${key}" type="number" min="-80" max="80" value="${Math.round(f[key] * 100)}" aria-label="${label} pinch %"><span>%</span></div></div>`
-    )
-    .join(
-      ''
-    )}<button class="wide quiet" data-action="reset-pinch">Reset pinch</button></div><button class="wide" data-action="reset-fit">Reset all fitting</button><p class="note">100% keeps the original proportions. These are 2D fitting guides; adjust placement to match your view.</p></details>`;
+  }</div>${
+    /** @type {[keyof Livery.PinchValues, string][]} */ ([
+      ['pinchX', 'Left (−) / Right (+)'],
+      ['pinchY', 'Top (−) / Bottom (+)']
+    ])
+      .map(
+        ([key, label]) =>
+          `<div class="fit-field"><label for="fit-${key}">${label}</label><div class="row"><input id="fit-${key}" data-fit-key="${key}" type="range" min="-80" max="80" value="${Math.round(f[key] * 100)}"><input data-fit-key="${key}" type="number" min="-80" max="80" value="${Math.round(f[key] * 100)}" aria-label="${label} pinch %"><span>%</span></div></div>`
+      )
+      .join('')
+  }<button class="wide quiet" data-action="reset-pinch">Reset pinch</button></div><button class="wide" data-action="reset-fit">Reset all fitting</button><p class="note">100% keeps the original proportions. These are 2D fitting guides; adjust placement to match your view.</p></details>`;
 }
 let fitFrame = 0;
 function scheduleFitCanvas() {
@@ -137,8 +144,9 @@ window.addEventListener('perspective-ready', () => {
   if (!fitDraft) renderViews();
 });
 window.addEventListener('mask-preview-ready', () => scheduleFitCanvas());
+/** @param {PageElement} el A fitting slider or number field. */
 function updateFitInput(el) {
-  const key = el.dataset.fitKey,
+  const key = /** @type {keyof Livery.FitValues | keyof Livery.PinchValues} */ (el.dataset.fitKey),
     values = { ...M.fitValues(fitTarget()), ...M.pinchValues(fitTarget()) };
   values[key] = Number(el.value) / (key.startsWith('scale') || key.startsWith('pinch') ? 100 : 1);
   applyFit(values);

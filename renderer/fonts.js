@@ -2,14 +2,24 @@
 const FontLibraryExports = (function () {
   'use strict';
   const M = window.Model,
+    /** @type {Map<string, { src: string, promise: Promise<Livery.FontData> }>} fonts loaded or loading, by family */
     loaded = new Map();
+  /** @param {Livery.FontData} data */
   function bytes(data) {
     return Uint8Array.from(atob(data.src.split(',')[1]), c => c.charCodeAt(0));
   }
+  /**
+   * The family name a font's bytes are saved under: a hash, so each font is loaded once.
+   * @param {BufferSource} buffer
+   */
   async function family(buffer) {
     const hash = await crypto.subtle.digest('SHA-256', buffer);
     return 'sf-font-' + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
   }
+  /**
+   * @param {unknown} value an embedded font from a file or the library, checked here
+   * @returns {Promise<Livery.FontData>}
+   */
   async function load(value) {
     const data = M.validateFontData(value);
     let entry = loaded.get(data.family);
@@ -38,6 +48,7 @@ const FontLibraryExports = (function () {
       throw error;
     }
   }
+  /** @param {File} file a font file the user chose */
   async function importFile(file) {
     const ext = file.name.split('.').pop().toLowerCase();
     if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) throw new Error('Choose a TTF, OTF, WOFF or WOFF2 font.');
@@ -66,13 +77,20 @@ const FontLibraryExports = (function () {
     await load(data);
     return data;
   }
+  /**
+   * Loads every embedded font found anywhere in a value.
+   * @param {unknown} value an item, project or list of them
+   */
   async function loadAll(value) {
+    /** @type {Map<string, Livery.FontData>} */
     const fonts = new Map();
+    /** @param {Livery.FontData} data */
     function add(data) {
       const existing = fonts.get(data.family);
       if (existing && existing.src !== data.src) throw new Error('Conflicting embedded font data.');
       fonts.set(data.family, data);
     }
+    /** @param {any} item any part of the value; its shape is checked as it is walked */
     function visit(item) {
       if (!item || typeof item !== 'object') return;
       if (item.fontData) add(item.fontData);
@@ -84,6 +102,7 @@ const FontLibraryExports = (function () {
     await Promise.all([...fonts.values()].map(load));
   }
   // Embedded CSS also works in isolated SVG images, PNGs and perspective textures.
+  /** @param {unknown} value an embedded font, checked here */
   function style(value) {
     const data = M.validateFontData(value);
     return `<style>@font-face{font-family:'${data.family}';src:url('${data.src}');font-weight:normal;font-style:normal;}</style>`;

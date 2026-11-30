@@ -2,6 +2,12 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * Where a pointer is on the artboard, snapped to the 10-unit grid while Snap is on.
+ * @param {MouseEvent} ev
+ * @param {boolean} [snap]
+ * @returns {Livery.Point}
+ */
 function canvasPoint(ev, snap = true) {
   const m = art.getScreenCTM().inverse(),
     p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m);
@@ -206,7 +212,8 @@ art.addEventListener('pointermove', ev => {
   if (drag.kind === 'pen') {
     if (Math.hypot(ev.clientX - drag.startClient.x, ev.clientY - drag.startClient.y) >= 3) {
       const q = canvasPoint(ev),
-        p = drawPoints[drag.index];
+        // The pen tool gives the points it draws curve handles.
+        p = /** @type {Livery.ShapePoint} */ (drawPoints[drag.index]);
       if (p) {
         p.out = { x: q.x, y: q.y };
         p.in = { x: 2 * p.x - q.x, y: 2 * p.y - q.y };
@@ -284,13 +291,14 @@ art.addEventListener('pointermove', ev => {
       node.in = { x: 2 * node.x - pos.x, y: 2 * node.y - pos.y };
       node.smooth = true;
     } else {
-      node[drag.side] = pos;
+      node[/** @type {'in' | 'out'} */ (drag.side)] = pos;
       if (ev.altKey) node.smooth = false;
       if (node.smooth) node[drag.side === 'in' ? 'out' : 'in'] = { x: 2 * node.x - pos.x, y: 2 * node.y - pos.y };
     }
   }
   scheduleFitCanvas();
 });
+/** @param {Pick<PointerEvent, 'type' | 'pointerId'>} ev A pointer event, or a stand-in when a drag is cancelled. */
 function endDrag(ev) {
   if (!drag) return;
   snapLines = null;

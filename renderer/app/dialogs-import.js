@@ -2,8 +2,27 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * The car being added while its dialog is open (pendingAdd). view is set when a view is added
+ * to the open project's car; name, scale, key and kind once a drawing or photo is chosen.
+ * @typedef {object} ImportPendingCar
+ * @property {Livery.ViewName | null} view
+ * @property {boolean} replace
+ * @property {string} [owner] The id of the project the dialog was opened for.
+ * @property {string} [name]
+ * @property {string} [scale]
+ * @property {Livery.ViewName} [key]
+ * @property {'svg' | 'photo'} [kind]
+ */
 // kind: '' for an ordinary window; 'confirm' (a question), 'alert' (a message) or 'danger'
 // (cannot be undone) draws it as a Flag Dialog with a ? / i / ! badge (renderer/restyle.css).
+/**
+ * @param {string} title
+ * @param {string} subtitle
+ * @param {string} body HTML.
+ * @param {string} [foot] HTML.
+ * @param {'' | 'confirm' | 'alert' | 'danger'} [kind]
+ */
 function openDialog(title, subtitle, body, foot = '', kind = '') {
   libraryDetailsReturn = null;
   const dlg = /** @type {HTMLDialogElement} */ ($('#dialog'));
@@ -41,6 +60,11 @@ function closeDialog() {
   pendingPackage = null;
   pendingAdd = null;
 }
+/**
+ * @param {string} title
+ * @param {string} initial
+ * @param {(name: string) => void} onSave Gets the trimmed name, never empty.
+ */
 function askName(title, initial, onSave) {
   openDialog(
     title,
@@ -60,6 +84,13 @@ function askName(title, initial, onSave) {
     if (ev.key === 'Enter') $('#name-save').click();
   };
 }
+/**
+ * @param {string} title
+ * @param {string} description
+ * @param {() => void} fn
+ * @param {string} [label]
+ * @param {'' | 'confirm' | 'alert' | 'danger'} [kind]
+ */
 function confirmAction(title, description, fn, label = 'Continue', kind = 'confirm') {
   openDialog(
     title,
@@ -73,6 +104,10 @@ function confirmAction(title, description, fn, label = 'Continue', kind = 'confi
     fn();
   };
 }
+/**
+ * @param {Livery.ViewName | null} [view] A view to add to the open project's car; none for a new car.
+ * @param {boolean} [replace] Replace that view's drawing and clear its artwork.
+ */
 function addCarDialog(view = null, replace = false) {
   startDropped = null;
   pendingAdd = { view, replace, owner: project?.id };
@@ -81,10 +116,10 @@ function addCarDialog(view = null, replace = false) {
     view
       ? 'Choose the drawing or photo of this view. Next you choose what gets paint.'
       : 'Name the car and choose its drawing. Next you choose what gets paint.',
-    `${setupStepper(1)}<div class="row"><div class="field" style="flex:2"><label for="car-name">Car / template name</label><input id="car-name" value="${view ? e(project.template.name) : ''}" placeholder="e.g. My Porsche 911" maxlength="180" ${view ? 'readonly' : ''}></div><div class="field" style="flex:1"><label for="car-scale">Scale</label><select id="car-scale">${CAR_SCALES.map(s => `<option ${(view ? project?.template.scale : store.settings?.defaultScale || project?.template.scale) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div><div class="field"><label for="car-view">View in this image</label><select id="car-view" ${view ? 'disabled' : ''}>${M.VIEWS.map(k => `<option value="${k}" ${k === (view || 'left') ? 'selected' : ''}>${M.LABELS[k]}</option>`).join('')}</select></div><div class="choice-grid"><button class="choice-card" id="choose-svg">${icon('nodes')}<strong>Import vector artwork</strong><small>SVG, EPS or PDF. Click the panels you want to paint. Create all vector regions only if you need them.</small></button><button class="choice-card" id="choose-photo">${icon('image')}<strong>Trace a photograph</strong><small>PNG, JPG or WebP. Trace the silhouette and important features with points to create a flat template.</small></button>${view ? '' : `<button class="choice-card choice-stock" data-action="showroom">${icon('car')}<strong>A stock car</strong><small>No drawing to hand? Nine ready race cars with four views, already prepared.</small></button>`}</div>${view ? '' : `<p class="note sample-note">No artwork to hand? <button class="link-button" data-action="sample-car">Try the sample car</button></p>`}<p class="note">SVG, EPS and PDF drawings are converted on this computer. A scan or photo is traced by hand.</p>`
+    `${setupStepper(1)}<div class="row"><div class="field" style="flex:2"><label for="car-name">Car / template name</label><input id="car-name" value="${view ? e(project.template.name) : ''}" placeholder="e.g. My Porsche 911" maxlength="180" ${view ? 'readonly' : ''}></div><div class="field" style="flex:1"><label for="car-scale">Scale</label><select id="car-scale">${CAR_SCALES.map(s => `<option ${(view ? project?.template.scale : store.settings?.defaultScale || project?.template.scale) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div><div class="field"><label for="car-view">View in this image</label><select id="car-view" ${view ? 'disabled' : ''}>${M.VIEWS.map(k => `<option value="${k}" ${k === (view || 'left') ? 'selected' : ''}>${M.LABELS[/** @type {Livery.ViewName} */ (k)]}</option>`).join('')}</select></div><div class="choice-grid"><button class="choice-card" id="choose-svg">${icon('nodes')}<strong>Import vector artwork</strong><small>SVG, EPS or PDF. Click the panels you want to paint. Create all vector regions only if you need them.</small></button><button class="choice-card" id="choose-photo">${icon('image')}<strong>Trace a photograph</strong><small>PNG, JPG or WebP. Trace the silhouette and important features with points to create a flat template.</small></button>${view ? '' : `<button class="choice-card choice-stock" data-action="showroom">${icon('car')}<strong>A stock car</strong><small>No drawing to hand? Nine ready race cars with four views, already prepared.</small></button>`}</div>${view ? '' : `<p class="note sample-note">No artwork to hand? <button class="link-button" data-action="sample-car">Try the sample car</button></p>`}<p class="note">SVG, EPS and PDF drawings are converted on this computer. A scan or photo is traced by hand.</p>`
   );
   $('#dialog').classList.add('setup-dialog');
-  const choose = kind => {
+  const choose = (/** @type {'svg' | 'photo'} */ kind) => {
     const n = $('#car-name').value.trim();
     if (!n) {
       $('#car-name').focus();
@@ -117,11 +152,15 @@ async function trySampleCar() {
   pendingAdd = { ...pendingAdd, name, scale: pref('defaultScale', '1:32'), key: 'left', kind: 'svg' };
   await importCar(new File([window.SAMPLE_CAR_SVG], 'sample-car.svg', { type: 'image/svg+xml' }));
 }
+/**
+ * @param {File} file
+ * @returns {Promise<{ src: string, width: number, height: number }>}
+ */
 async function fileData(file) {
   if (file.size > 10 * 1024 * 1024) throw new Error('Please use an image smaller than 10 MB.');
-  const data = await new Promise((resolve, reject) => {
+  const data = await new Promise((/** @type {(value: string) => void} */ resolve, reject) => {
     const r = new FileReader();
-    r.onload = () => resolve(r.result);
+    r.onload = () => resolve(/** @type {string} */ (r.result)); // readAsDataURL gives a string
     r.onerror = reject;
     r.readAsDataURL(file);
   });
@@ -131,12 +170,16 @@ async function fileData(file) {
   await img.decode();
   return { src: data, width: img.naturalWidth, height: img.naturalHeight };
 }
+/** @param {ImportPendingCar} p */
 function importIsCurrent(p) {
   return pendingAdd === p && $('#dialog').open && p.owner === project?.id;
 }
+/** @param {File} file */
 async function importCar(file) {
   if (!pendingAdd) return;
+  /** @type {ImportPendingCar} */
   const p = pendingAdd;
+  /** @type {Livery.CarView} */
   let view;
   if (p.kind === 'svg') {
     const ext = file.name.split('.').pop().toLowerCase();
@@ -148,7 +191,7 @@ async function importCar(file) {
     if (file.size > 5e6) throw new Error('Use an SVG smaller than 5 MB.');
     const text = await file.text();
     if (!importIsCurrent(p)) return;
-    view = V.importSVG(text);
+    view = /** @type {Livery.CarView} */ (V.importSVG(text));
   } else {
     const im = await fileData(file);
     if (!importIsCurrent(p)) return;
@@ -169,6 +212,11 @@ async function importCar(file) {
   }
   finishCarImport(p, view);
 }
+/**
+ * @param {File} file
+ * @param {ImportPendingCar} p
+ * @param {number | null} [page] 1-based; none asks how many pages there are first.
+ */
 async function importVectorDocument(file, p, page = null) {
   try {
     if (file.size > 25 * 1024 * 1024) throw new Error('Choose an EPS or PDF smaller than 25 MB.');
@@ -199,7 +247,7 @@ async function importVectorDocument(file, p, page = null) {
       };
       return;
     }
-    finishCarImport(p, V.importSVG(result.svg));
+    finishCarImport(p, /** @type {Livery.CarView} */ (V.importSVG(result.svg)));
   } catch (error) {
     if (importIsCurrent(p)) {
       addCarDialog(p.view, p.replace);
@@ -210,6 +258,10 @@ async function importVectorDocument(file, p, page = null) {
     throw error;
   }
 }
+/**
+ * @param {ImportPendingCar} p
+ * @param {Livery.CarView} view
+ */
 function finishCarImport(p, view) {
   if (!importIsCurrent(p)) return;
   if (p.kind === 'svg') view = { ...view, regions: [], vectorSource: M.clone(view) };
@@ -252,6 +304,7 @@ function finishCarImport(p, view) {
   if (p.kind === 'svg') openSetup(p.key, { fresh: !p.view });
   else toast('Photograph added. Trace a body outline to begin.');
 }
+/** @param {File} file */
 async function addImage(file) {
   if (/\.(svg|eps|pdf|sfsheet|sfdecal)$/i.test(file.name)) return window.DecalImport.open(file);
   const im = await fileData(file),
@@ -275,7 +328,11 @@ async function addImage(file) {
     openLibrary('assets');
   }
 }
+/**
+ * @param {Livery.Template} t
+ * @param {string} [id]
+ */
 function previewTemplate(t, id) {
   const p = M.newProject(t);
-  return V.standalone(p, Object.keys(t.views)[0], id);
+  return V.standalone(p, /** @type {Livery.ViewName} */ (Object.keys(t.views)[0]), id);
 }

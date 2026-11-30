@@ -12,8 +12,11 @@
 // same. The spine between the sides has a dot at the height of each linked layer; a dot, or the
 // ⇄ in Layers, chooses how a layer goes onto the other side.
 'use strict';
+/** @type {Partial<Record<Livery.ViewName, Livery.ViewName>>} */
 const OPPOSITE_SIDE = { left: 'right', right: 'left' };
+/** @type {Partial<Record<Livery.ViewName, Livery.ViewName>>} */
 const PAIR_OPPOSITE = { left: 'right', right: 'left', front: 'rear', rear: 'front' };
+/** How a layer goes onto the other side: id, label and a note. */
 const PAIR_MODES = [
   ['mirror', 'Mirrored, in step', 'A mirrored copy that follows every change. Text and decals stay readable.'],
   ['same', 'Same, in step', 'Not mirrored: the same place and shape, and it follows every change.'],
@@ -22,20 +25,33 @@ const PAIR_MODES = [
 ];
 let pairSignature = '',
   pairMarksQueued = false,
+  /** @type {{ to: Livery.ViewName } | null} The side the open pair pop-up is for. */
   pairPopFor = null;
 
-const pairHas = k => !!project?.template.views[k];
+// A view name, or any text from the page (which then is not a view of this car).
+const pairHas = (/** @type {string} */ k) => !!project?.template.views[/** @type {Livery.ViewName} */ (k)];
 const pairOn = () => store.settings?.compareOn === true && !!project && !!activeView() && !preparing && !!compareView();
-const pairLabel = k => M.LABELS[k] || k;
+const pairLabel = (/** @type {string} */ k) => M.LABELS[/** @type {Livery.ViewName} */ (k)] || k;
 // The other side of the pair: the one chosen with the current side, else its natural opposite.
+/** @returns {Livery.ViewName | null} */
 function compareView() {
   if (!project) return null;
   const [a, b] = store.settings?.pairViews || [],
     saved = store.settings?.compareView,
-    tries = [currentView === a ? b : currentView === b ? a : null, saved, PAIR_OPPOSITE[currentView], ...M.VIEWS];
+    // Saved settings are checked by pairHas() before one is used.
+    tries = /** @type {Livery.ViewName[]} */ ([
+      currentView === a ? b : currentView === b ? a : null,
+      saved,
+      PAIR_OPPOSITE[currentView],
+      ...M.VIEWS
+    ]);
   return tries.find(k => k && k !== currentView && pairHas(k)) || null;
 }
 const compareChoices = () => (project ? M.VIEWS.filter(k => k !== currentView && pairHas(k)) : []);
+/**
+ * @param {boolean} on
+ * @param {Livery.ViewName | null} [partner]
+ */
 function choosePair(on, partner = compareView()) {
   setPreference('compareOn', on);
   if (on && partner) {
@@ -47,18 +63,31 @@ function choosePair(on, partner = compareView()) {
   window.dispatchEvent(new Event('resize'));
 }
 // Mirror when the two are opposite sides; the same placement otherwise.
-const pairMirrors = (from, to) => PAIR_OPPOSITE[from] === to;
+const pairMirrors = (/** @type {Livery.ViewName} */ from, /** @type {Livery.ViewName} */ to) =>
+  PAIR_OPPOSITE[from] === to;
 
 // ------------------------------------------------------------------------ Kept in step
 // Copies `items` (of the current view) onto view `to`; returns the copies, in order.
+/**
+ * @param {Livery.Layer[]} items
+ * @param {Livery.ViewName} from
+ * @param {Livery.ViewName} to
+ * @param {boolean} mirror
+ */
 function pairCopies(items, from, to, mirror) {
   return M.mirrorView(items, project.template.views[from].bounds, project.template.views[to].bounds, mirror);
 }
 // Puts the items of the current side on side `to`. Call inside mutate().
+/**
+ * @param {Livery.Layer[]} items
+ * @param {Livery.ViewName} to
+ * @param {string} mode 'mirror', 'same', 'copy' or 'only' (see PAIR_MODES).
+ * @returns {number} How many layers were put on (or taken off) that side.
+ */
 function putOnSide(items, to, mode) {
   if (!items.length || !pairHas(to) || to === currentView) return 0;
   const list = (project.views[to] ||= []),
-    partnerOf = l => (l.pairLink ? list.find(x => x.pairLink === l.pairLink) : null);
+    partnerOf = (/** @type {Livery.Layer} */ l) => (l.pairLink ? list.find(x => x.pairLink === l.pairLink) : null);
   if (mode === 'only') {
     const gone = new Set(items.map(partnerOf).filter(Boolean));
     project.views[to] = list.filter(x => !gone.has(x));
@@ -90,7 +119,7 @@ function putOnSide(items, to, mode) {
 }
 // A link lives once per side and on at least two sides; anything else is let go.
 function pairTidy() {
-  const sides = new Map();
+  const sides = /** @type {Map<string, Set<string>>} */ (new Map());
   for (const [k, list] of Object.entries(project.views || {})) {
     const seen = new Set();
     for (const l of list || []) {
@@ -133,10 +162,10 @@ function syncPairs() {
       const made = pairCopies(
           pairs.map(([l]) => l),
           currentView,
-          k,
+          /** @type {Livery.ViewName} */ (k),
           mode === 'mirror'
         ),
-        groups = new Map();
+        groups = /** @type {Map<string, string>} */ (new Map());
       for (const [l, p] of pairs)
         if (l.groupId && p.groupId && !groups.has(l.groupId)) groups.set(l.groupId, p.groupId);
       pairs.forEach(([l, p], i) => {
@@ -156,15 +185,23 @@ function syncPairs() {
   pairSignature = JSON.stringify([currentView, layers().filter(l => l.pairLink), outlines]);
 }
 // The sides a layer is on, besides this one.
-const pairSidesOf = l =>
+const pairSidesOf = (/** @type {Livery.Layer | null | undefined} */ l) =>
   l?.pairLink
     ? Object.entries(project.views)
         .filter(([k, list]) => k !== currentView && (list || []).some(x => x.pairLink === l.pairLink))
         .map(([k]) => k)
     : [];
+/**
+ * How a layer is on side `to`: 'mirror', 'same' or 'only' (not there).
+ * @param {Livery.Layer | null | undefined} l
+ * @param {string} to
+ * @returns {string}
+ */
 const pairModeOf = (l, to) => {
   if (!l?.pairLink) return 'only';
-  return (project.views[to] || []).some(x => x.pairLink === l.pairLink) ? l.pairMode || 'mirror' : 'only';
+  return (project.views[/** @type {Livery.ViewName} */ (to)] || []).some(x => x.pairLink === l.pairLink)
+    ? l.pairMode || 'mirror'
+    : 'only';
 };
 
 // ------------------------------------------------------------------------ The pair on screen
@@ -196,8 +233,8 @@ function renderCompare() {
     `<b>${e(pairLabel(currentView))}</b><span>you are working here</span>${here ? `<small>${formatMm(here)} mm</small>` : ''}`;
   // The other side is drawn again only when something on it changed (long strings such as
   // photos are compared by reference, not copied into the key).
-  const heavy = [],
-    light = (_key, v) =>
+  const heavy = /** @type {string[]} */ ([]),
+    light = (/** @type {string} */ _key, /** @type {unknown} */ v) =>
       typeof v === 'string' && v.length > 4096 ? (heavy.push(v), '\u0000' + (heavy.length - 1)) : v,
     signature = JSON.stringify(
       [
@@ -215,7 +252,7 @@ function renderCompare() {
     last &&
     last.signature === signature &&
     last.heavy.length === heavy.length &&
-    last.heavy.every((h, i) => h === heavy[i])
+    last.heavy.every((/** @type {string} */ h, /** @type {number} */ i) => h === heavy[i])
   )
     return queuePairMarks();
   pane._pair = { signature, heavy };
@@ -235,7 +272,7 @@ function renderPairSwitch() {
       ['left', 'right'],
       ['front', 'rear']
     ]).filter(([a, b]) => pairHas(a) && pairHas(b)),
-    isPair = ([a, b]) => on && [a, b].includes(currentView) && [a, b].includes(partner),
+    isPair = (/** @type {[string, string]} */ [a, b]) => on && [a, b].includes(currentView) && [a, b].includes(partner),
     natural = pairs.some(isPair),
     others = compareChoices();
   box.hidden = false;
@@ -274,13 +311,13 @@ function drawPairMarks() {
   const rowBox = $('.canvas-row').getBoundingClientRect(),
     spineBox = spine.getBoundingClientRect(),
     // Each side's layers are looked up once, not once per layer.
-    nodes = new Map(),
-    nodesOf = svg => {
+    nodes = /** @type {Map<Element, Map<string, Element>>} */ (new Map()),
+    nodesOf = (/** @type {Element} */ svg) => {
       if (!nodes.has(svg))
         nodes.set(svg, new Map([...svg.querySelectorAll('[data-layer]')].map(n => [n.dataset.layer, n])));
       return nodes.get(svg);
     },
-    centre = (svg, id) => {
+    centre = (/** @type {Element} */ svg, /** @type {string | null | undefined} */ id) => {
       const r = id && nodesOf(svg).get(id)?.getBoundingClientRect();
       return r && r.height ? r.top + r.height / 2 : null;
     },
@@ -316,7 +353,7 @@ function drawPairMarks() {
     mmPer = viewMm(),
     b = M.artworkBounds(chosen),
     up = mmPer ? `${formatMm((activeView().bounds.y + activeView().bounds.h - (b.y + b.h / 2)) * mmPer)} mm up` : '',
-    line = (box, top, label) => {
+    line = (/** @type {DOMRect} */ box, /** @type {number} */ top, /** @type {string} */ label) => {
       const g = document.createElement('div');
       g.className = 'pair-guide';
       g.style.cssText = `left:${box.left - rowBox.left}px;width:${box.width}px;top:${top - rowBox.top}px`;
@@ -328,6 +365,10 @@ function drawPairMarks() {
 }
 
 // ------------------------------------------------------------------------ Choosing per layer
+/**
+ * @param {Element} anchor What the pop-up opens next to.
+ * @param {Livery.ViewName | null} [to]
+ */
 function openPairPop(anchor, to = compareView()) {
   const items = artworkSelection();
   if (!items.length || !to) return;
@@ -377,10 +418,14 @@ function applyPairPop() {
   );
 }
 // Clicking the other side makes it the side you work on, with what was clicked selected.
+/**
+ * @param {string} k A view name from the page; checked by pairHas().
+ * @param {string | null} [layerId]
+ */
 function workOnSide(k, layerId) {
   if (!pairHas(k)) return;
   closePairPop();
-  currentView = k;
+  currentView = /** @type {Livery.ViewName} */ (k);
   resetViewSelection();
   const l = layerId && layers().find(x => x.id === layerId);
   if (l && !l.locked) chooseArtwork(l.id);
@@ -421,8 +466,12 @@ function copyToViewDialog() {
     first = (pairOn() && compareView()) || PAIR_OPPOSITE[currentView],
     to = targets.includes(first) ? first : targets[0];
   if (!to) return toast('Add another view first.');
-  const choice = k =>
-    pairModeOf(items[0], k) === 'only' ? (pairMirrors(currentView, k) ? 'mirror' : 'same') : pairModeOf(items[0], k);
+  const choice = (/** @type {string} */ k) =>
+    pairModeOf(items[0], k) === 'only'
+      ? pairMirrors(currentView, /** @type {Livery.ViewName} */ (k))
+        ? 'mirror'
+        : 'same'
+      : pairModeOf(items[0], k);
   openDialog(
     'Put it on another side',
     'Placement is fitted to the other side’s bodywork. Check it there.',
@@ -437,7 +486,7 @@ function copyToViewDialog() {
     document.querySelectorAll('[name="copy-mode"]').forEach(r => (r.checked = r.value === pick));
   };
   $('#copy-apply').onclick = () => {
-    const k = $('#copy-target').value,
+    const k = /** @type {Livery.ViewName} */ ($('#copy-target').value),
       mode = document.querySelector('[name="copy-mode"]:checked').value;
     mutate(() => putOnSide(items, k, mode));
     closeDialog();
@@ -453,7 +502,7 @@ document.addEventListener('click', ev => {
   const b = eventClosest(ev, 'button');
   if (b?.dataset.pair) {
     if (b.dataset.pair === 'off') return choosePair(false);
-    const [a, c] = b.dataset.pair.split(':');
+    const [a, c] = /** @type {Livery.ViewName[]} */ (b.dataset.pair.split(':'));
     if (![a, c].includes(currentView)) workOnSide(a);
     return choosePair(true, currentView === a ? c : a);
   }
@@ -479,7 +528,8 @@ document.addEventListener('click', ev => {
   if (side) workOnSide(side.dataset.pairView, eventClosest(ev, '[data-layer]')?.dataset.layer);
 });
 document.addEventListener('change', ev => {
-  if (eventField(ev).id === 'compare-view' && eventField(ev).value) choosePair(true, eventField(ev).value);
+  if (eventField(ev).id === 'compare-view' && eventField(ev).value)
+    choosePair(true, /** @type {Livery.ViewName} */ (eventField(ev).value));
   if (eventField(ev).name === 'pair-mode')
     document
       .querySelectorAll('#pair-pop .pair-modes label')

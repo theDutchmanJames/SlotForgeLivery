@@ -321,6 +321,57 @@ declare namespace Livery {
     fontData: FontData;
   }
 
+  /** Automatic backups (Settings → Backups). */
+  interface BackupSettings {
+    folder?: string;
+    /** 'off', 'daily' or 'weekly'. */
+    every?: string;
+    keep?: number;
+    [key: string]: unknown;
+  }
+  /** Preferences saved with the library as store.settings. */
+  interface Settings {
+    theme?: string;
+    customColors?: Record<string, string>;
+    defaultScale?: string;
+    undoSteps?: number;
+    paintPreview?: boolean;
+    snapDefault?: boolean;
+    gridDefault?: boolean;
+    showRulers?: boolean;
+    showHints?: boolean;
+    hintsDismissed?: string[];
+    hintsDone?: string[];
+    helpOpen?: boolean;
+    libraryView?: string;
+    garageSort?: string;
+    compareOn?: boolean;
+    compareView?: string;
+    /** The two views the pair edits together. */
+    pairViews?: string[];
+    recentColours?: string[];
+    ownedPaints?: string[];
+    customPaints?: any[];
+    inspectorFolders?: Record<string, boolean>;
+    backup?: BackupSettings;
+    lastBackup?: string;
+    lastBackupError?: string;
+    [key: string]: unknown;
+  }
+  /** Everything the window keeps in the library (the global `store`). */
+  interface Store {
+    schema: number;
+    templates: Template[];
+    liveries: SavedLivery[];
+    assets: Asset[];
+    fonts: FontAsset[];
+    projects: Project[];
+    /** The id of the open project. */
+    current: string | null;
+    settings?: Settings;
+    [field: string]: unknown;
+  }
+
   /** The parts of the vector decal module (renderer/decal-artwork.js) that model.js uses. */
   interface DecalArtworkApi {
     sanitize(source: string): { svg: string };

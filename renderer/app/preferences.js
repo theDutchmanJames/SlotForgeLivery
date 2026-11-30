@@ -4,14 +4,32 @@
 'use strict';
 const CAR_SCALES = ['1:32', '1:24', '1:43', 'HO', 'Other'],
   UNDO_CHOICES = [30, 60, 120, 200];
+/**
+ * A saved preference, or the fallback when it was never set.
+ * @template {keyof Livery.Settings} K
+ * @param {K} key
+ * @param {Livery.Settings[K]} [fallback]
+ * @returns {Livery.Settings[K]}
+ */
 const pref = (key, fallback) => store.settings?.[key] ?? fallback;
 function undoLimit() {
   return UNDO_CHOICES.includes(pref('undoSteps')) ? pref('undoSteps') : 60;
 }
+/**
+ * @template {keyof Livery.Settings} K
+ * @param {K} key
+ * @param {Livery.Settings[K]} value
+ */
 function setPreference(key, value) {
   store.settings = { ...store.settings, [key]: value };
   scheduleSave();
 }
+/**
+ * @param {string} id
+ * @param {string} label HTML.
+ * @param {string} note HTML.
+ * @param {boolean} checked
+ */
 function preferenceToggle(id, label, note, checked) {
   return `<label class="pref-row" for="${id}"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}><span><strong>${label}</strong><small>${note}</small></span></label>`;
 }
@@ -70,6 +88,7 @@ const SETTINGS_SECTIONS = [
   ['backup-settings', 'Automatic backups', 'save'],
   ['update-settings', 'Updates', 'import']
 ];
+/** @param {string} id A section's id (SETTINGS_SECTIONS). */
 function settingsStatus(id) {
   if (id === 'theme-settings') {
     const key = store.settings?.theme || 'dark';
@@ -103,6 +122,7 @@ function refreshSettingsRail() {
   });
 }
 // A list of up to five short options becomes a segmented choice; the list stays, hidden.
+/** @param {HTMLSelectElement} select */
 function segmentSelect(select) {
   const seg = document.createElement('span');
   seg.className = 'ss-seg';
@@ -185,7 +205,8 @@ function settingsSheet() {
   settingsRailEntries();
   refreshSettingsRail();
   const tabs = [...rail.querySelectorAll('[data-settings-section]')];
-  const mark = id => tabs.forEach(t => t.classList.toggle('active', t.dataset.settingsSection === id));
+  const mark = (/** @type {string} */ id) =>
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.settingsSection === id));
   tabs.forEach(
     t =>
       (t.onclick = () => {

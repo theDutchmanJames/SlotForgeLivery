@@ -6,6 +6,7 @@
 // the user moves to another section or project. They never block clicks.
 /** @type {ReturnType<typeof setTimeout>} */
 let toastTimer;
+/** @param {any} message Shown as text. */
 function toast(message) {
   message = String(message);
   $('#toast').textContent = message;
@@ -17,6 +18,7 @@ function hideToast() {
   clearTimeout(toastTimer);
   $('#toast').classList.remove('show');
 }
+/** @param {any} error An Error, or whatever was thrown. */
 function reportError(error) {
   console.error(error);
   toast(error.message || String(error));
@@ -28,7 +30,7 @@ function layers() {
   return project?.views[currentView] || [];
 }
 function selection() {
-  if (multiSelected.size > 1 && multiSelected.has(selected)) return;
+  if (multiSelected.size > 1 && multiSelected.has(selected)) return undefined;
   return layers().find(l => l.id === selected);
 }
 function region() {
@@ -56,6 +58,10 @@ function changed() {
   scheduleSave();
 }
 // The saved state beside Undo / Redo in the Pit Board: local, saving, saved, failed or paused.
+/**
+ * @param {string} state
+ * @param {string} text
+ */
 function saveStatus(state, text) {
   const el = $('#save-status');
   el.dataset.state = state;
@@ -72,7 +78,7 @@ function scheduleSave() {
 }
 async function flushSave() {
   clearTimeout(saveTimer);
-  if (loadBlocked) return;
+  if (loadBlocked) return undefined;
   savePromise = savePromise
     .catch(() => {})
     .then(async () => {
@@ -88,16 +94,18 @@ async function flushSave() {
     });
   return savePromise;
 }
+/** @param {Livery.CarView | undefined} view */
 function needsPreparation(view) {
   return !!view && !view.regions.some(r => r.role === 'body');
 }
+/** @param {Livery.Project} p */
 function setProject(p) {
   hideToast();
   hideGarage();
   leavePack();
   project = p;
   store.current = p.id;
-  currentView = Object.keys(p.template.views)[0] || 'left';
+  currentView = /** @type {Livery.ViewName} */ (Object.keys(p.template.views)[0] || 'left');
   selected = null;
   selectedRegion = null;
   preparing = needsPreparation(p.template.views[currentView]);
@@ -113,6 +121,7 @@ function fit() {
   viewBox = { x: 0, y: 0, w: 1000, h: 600 };
   renderCanvas();
 }
+/** @param {string} t */
 function setTool(t) {
   if (!project && t !== 'select') return toast('Add your own car first.');
   if (['rect', 'ellipse', 'polygon', 'line'].includes(t)) {

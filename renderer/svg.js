@@ -1,4 +1,19 @@
 // VectorExports is the same object as window.Vector; it lets type checking see its shape.
+/**
+ * @typedef {object} VectorRenderOptions How a view or layer is drawn.
+ * @property {string} [id] Keeps mask and clip ids apart between drawings on one page.
+ * @property {boolean} [interactive] Tag layers and paint areas so they can be clicked.
+ * @property {boolean} [prepare] Draw for the car preparation tools: every area can be picked.
+ * @property {boolean} [preview] Allow cached and rasterised previews.
+ * @property {boolean} [live] On screen: large images use shared blob: URLs.
+ * @property {boolean} [effects] Draw finish and effect overlays.
+ * @property {boolean} [parts] Return the under, art and over parts instead of one string.
+ * @property {boolean} [staticOnly] Leave out the artwork layers.
+ * @property {number} [mesh] Tiles per side of a perspective warp.
+ */
+/** @typedef {{ under: string, over: string, art: string }} VectorViewParts */
+/** @typedef {'display' | 'mask' | 'outline' | 'original'} VectorGeometryMode */
+/** @typedef {{ markup: string, role: string, colour?: string }} VectorGeometry A drawn area (a template region or one like it). */
 const VectorExports = (function () {
   'use strict';
   const M = window.Model,
@@ -63,11 +78,20 @@ const VectorExports = (function () {
     'font-weight',
     'text-anchor'
   ];
+  /**
+   * @param {string} _key
+   * @param {string} value
+   * @returns {string | null} The value, or null when it is unsafe.
+   */
   function safeValue(_key, value) {
     if (/url\s*\(|[<>]|javascript:|data:|expression|@import|\\/i.test(value)) return null;
     if (value.length > 350000) return null;
     return value;
   }
+  /**
+   * @param {string} text SVG markup.
+   * @returns {SVGSVGElement} A clean copy with only the allowed elements and attributes.
+   */
   function sanitize(text) {
     if (typeof text !== 'string' || text.length > 5e6) throw new Error('Use an SVG smaller than 5 MB.');
     const source = new DOMParser().parseFromString(text, 'image/svg+xml');
@@ -78,6 +102,11 @@ const VectorExports = (function () {
     const ids = new Map([...source.querySelectorAll('[id]')].map(n => [n.id, n]));
     const prefix = 'v' + M.uid().replace(/[^a-zA-Z0-9]/g, '') + '-',
       mapped = new Map([...ids.keys()].map((id, i) => [id, prefix + i]));
+    /**
+     * @param {Element} el
+     * @param {Element} parent
+     * @param {Element[]} [trail] The symbols being expanded, to catch loops.
+     */
     function copy(el, parent, trail = []) {
       if (trail.length > 30) throw new Error('This SVG has too many nested references. Expand its symbols first.');
       if (el.localName === 'use') {
@@ -134,7 +163,7 @@ const VectorExports = (function () {
       if (el.localName === 'text' || el.localName === 'tspan') {
         for (const child of el.childNodes) {
           if (child.nodeType === 3) n.appendChild(document.createTextNode(child.textContent));
-          else if (child.nodeType === 1) copy(child, n, trail);
+          else if (child.nodeType === 1) copy(/** @type {Element} */ (child), n, trail);
         }
       } else for (const child of el.children) copy(child, n, trail);
       parent.appendChild(n);
@@ -147,6 +176,10 @@ const VectorExports = (function () {
       }
     return out;
   }
+  /**
+   * @param {string} text SVG markup of a car drawing.
+   * @returns {Livery.CarView}
+   */
   function importSVG(text) {
     const svg = sanitize(text);
     svg.style.cssText = 'position:fixed;left:-20000px;top:0;width:1000px;height:600px;visibility:hidden';
@@ -164,6 +197,7 @@ const VectorExports = (function () {
         throw new Error(
           'No editable vector shapes found. Embedded photographs and SVG references are not car geometry.'
         );
+      /** @type {{ id: string, name: string, role: Livery.Region['role'], markup: string, bounds: Livery.Box, area: number, closed: boolean, fill: string }[]} */
       const raw = [];
       const rootCTM = svg.getCTM();
       for (const [i, el] of shapes.entries()) {
@@ -216,6 +250,10 @@ const VectorExports = (function () {
           branch = wrap;
         }
         const dependencies = new Map();
+        /**
+         * @param {Element} node
+         * @param {number} [depth]
+         */
         function collectClips(node, depth = 0) {
           if (depth > 20) throw new Error('SVG clipping is too complex.');
           for (const item of [node, ...node.querySelectorAll('[clip-path]')]) {
@@ -230,7 +268,7 @@ const VectorExports = (function () {
           }
         }
         collectClips(branch);
-        const serialize = n => new XMLSerializer().serializeToString(n);
+        const serialize = (/** @type {Node} */ n) => new XMLSerializer().serializeToString(n);
         const markup =
           (dependencies.size ? `<defs>${[...dependencies.values()].map(serialize).join('')}</defs>` : '') +
           serialize(branch);
@@ -279,9 +317,16 @@ const VectorExports = (function () {
       svg.remove();
     }
   }
+  /** @type {Map<string, string>} */
   const geometryCache = new Map(),
     geometryToken = 'geometry-' + M.uid() + '-';
   let geometryBytes = 0;
+  /**
+   * @param {VectorGeometry} region
+   * @param {VectorGeometryMode} [mode]
+   * @param {string} [base] The car's base colour.
+   * @returns {string}
+   */
   function geometryMarkup(region, mode = 'display', base = '#fff') {
     const key = JSON.stringify([
       region.markup,
@@ -302,6 +347,12 @@ const VectorExports = (function () {
     }
     return markup.replaceAll(geometryToken, 'clip-' + ++renderId + '-');
   }
+  /**
+   * @param {VectorGeometry} region
+   * @param {VectorGeometryMode} mode
+   * @param {string} base
+   * @returns {string}
+   */
   function buildGeometryMarkup(region, mode, base) {
     const doc = new DOMParser().parseFromString(`<svg xmlns="${NS}">${region.markup}</svg>`, 'image/svg+xml');
     // A region appears in masks, outlines and library previews. Give each copy its own IDs.
@@ -344,11 +395,18 @@ const VectorExports = (function () {
       .replace(/<\/svg>$/, '');
   }
   // Paint is generated in the displayed coordinate system, outside imported transforms.
+  /**
+   * @param {Livery.Paint} p
+   * @param {Livery.Box} b The area the paint spans.
+   * @param {boolean} [effects]
+   * @returns {{ defs: string, fill: string, overlays: string[] }}
+   */
   function paintServer(p, b, effects = false) {
     const id = 'paint-' + ++renderId,
       g = p.gradient;
     let defs = '',
       fill = M.colour(p.fill),
+      /** @type {string[]} */
       overlays = [];
     if (p.fillType === 'gradient' && g) {
       const a = (g.angle * Math.PI) / 180,
@@ -378,9 +436,16 @@ const VectorExports = (function () {
     }
     return { defs, fill, overlays };
   }
+  /**
+   * @param {Livery.Layer} l
+   * @param {boolean} interactive
+   * @param {VectorRenderOptions} opts
+   * @param {Livery.Matrix} m A perspective matrix (9 numbers).
+   * @returns {string}
+   */
   function warpedLayer(l, interactive, opts, m) {
     if (opts.preview && window.PerspectivePreview) {
-      const cached = window.PerspectivePreview.render(l, m, opts, plain =>
+      const cached = window.PerspectivePreview.render(l, m, opts, (/** @type {Livery.Layer} */ plain) =>
         layerMarkup(plain, false, { effects: opts.effects })
       );
       if (cached) {
@@ -390,6 +455,7 @@ const VectorExports = (function () {
     }
     const id = 'warp-' + ++renderId,
       b = M.layerLocalBounds(l),
+      /** @type {Livery.Layer} */
       plain = {
         ...l,
         x: 0,
@@ -412,6 +478,12 @@ const VectorExports = (function () {
     let defs = `<g id="${id}-source">${content}</g><clipPath id="${id}-edge" clipPathUnits="userSpaceOnUse"><polygon points="${corners.map(p => p.x + ',' + p.y).join(' ')}"/></clipPath>`,
       tiles = '';
     const n = opts.mesh || (opts.preview ? 3 : 12);
+    /**
+     * @param {Livery.Point} a
+     * @param {Livery.Point} b
+     * @param {Livery.Point} c
+     * @param {number} index
+     */
     function triangle(a, b, c, index) {
       const A = M.transformPoint(m, a),
         B = M.transformPoint(m, b),
@@ -443,6 +515,7 @@ const VectorExports = (function () {
       }
     return `<defs>${defs}</defs><g ${interactive ? `data-layer="${l.id}"` : ''} opacity="${l.opacity ?? 1}" style="isolation:isolate" clip-path="url(#${id}-edge)">${tiles}</g>`;
   }
+  /** @type {Map<string, { markup: string, bytes: number }>} */
   const artworkCache = new Map();
   let artworkBytes = 0;
   // Loaded perspective textures replace the temporary vector preview.
@@ -450,6 +523,12 @@ const VectorExports = (function () {
     artworkCache.clear();
     artworkBytes = 0;
   });
+  /**
+   * @param {Livery.Layer} l
+   * @param {boolean} [interactive]
+   * @param {VectorRenderOptions} [opts]
+   * @returns {string}
+   */
   function layerMarkup(l, interactive = false, opts = {}) {
     // Locked artwork cannot be picked on the canvas; clicks reach the paint below.
     if (interactive && l.locked) return `<g pointer-events="none">${layerMarkup(l, false, opts)}</g>`;
@@ -474,6 +553,12 @@ const VectorExports = (function () {
     }
     return markup;
   }
+  /**
+   * @param {Livery.Point} a
+   * @param {Livery.Point} c The control point.
+   * @param {Livery.Point} b
+   * @param {number} [steps]
+   */
   function quadraticLength(a, c, b, steps = 24) {
     let length = 0,
       prev = a;
@@ -486,6 +571,12 @@ const VectorExports = (function () {
     }
     return length;
   }
+  /**
+   * @param {Livery.Layer} l
+   * @param {boolean} [interactive]
+   * @param {VectorRenderOptions} [opts]
+   * @returns {string}
+   */
   function buildLayerMarkup(l, interactive = false, opts = {}) {
     if (l.visible === false || l.groupHidden === true) return '';
     const matrix = M.layerMatrix(l);
@@ -543,7 +634,7 @@ const VectorExports = (function () {
               }" fill="none" stroke="currentColor" stroke-width="${stripe.width}" stroke-linecap="${style.cap}" stroke-linejoin="round"/>`
             : `<rect y="${y}" width="${l.w}" height="${stripe.width}" rx="${style.cap === 'round' ? Math.min(stripe.width, l.w) / 2 : 0}"/>`;
           y += stripe.width + style.gap;
-          const painted = fill =>
+          const painted = (/** @type {string} */ fill) =>
             samples ? rect.replace('stroke="currentColor"', `stroke="${fill}"`) : `<g fill="${fill}">${rect}</g>`;
           return `<defs>${paint.defs}</defs>${painted(paint.fill)}${paint.overlays.map(fill => `<g pointer-events="none">${painted(fill)}</g>`).join('')}`;
         })
@@ -568,11 +659,28 @@ const VectorExports = (function () {
         : '';
     return `${l.fontData && !opts.preview ? window.FontLibrary.style(l.fontData) : ''}<defs>${paint.defs}${shapeDefs}</defs><g ${interactive ? `data-layer="${l.id}"` : ''} transform="matrix(${M.layerMatrix(l).join(' ')})" fill="${paint.fill}" opacity="${l.opacity ?? 1}"${stroke}>${shadowMarkup}${shape}${paint.overlays.map(fill => `<g pointer-events="none" fill="${fill}" stroke="none">${shape}</g>`).join('')}</g>`;
   }
+  /** @type {Map<string, { signature: string, markup: string, bytes: number }>} */
   const maskCache = new Map();
   let maskBytes = 0;
+  /**
+   * @param {Livery.CarView} v
+   * @param {string} id
+   * @param {Livery.Region[]} bodies
+   * @param {Livery.Region[]} protectedRegions
+   * @param {Livery.Region[]} reference Areas of the original drawing that are not in use.
+   * @param {boolean} [preview]
+   * @returns {string}
+   */
   function bodyMasks(v, id, bodies, protectedRegions, reference, preview = false) {
     // Paint colours do not change clipping geometry. Cache independently of paint.
-    const geometry = r => [r.id, r.role, r.markup, r.bounds, r.sourceRegionId, r.contourIndex];
+    const geometry = (/** @type {Livery.Region} */ r) => [
+      r.id,
+      r.role,
+      r.markup,
+      r.bounds,
+      r.sourceRegionId,
+      r.contourIndex
+    ];
     const signature = JSON.stringify([
       !!v.vectorSource,
       bodies.map(geometry),
@@ -580,12 +688,16 @@ const VectorExports = (function () {
       reference.map(geometry),
       v.vectorSource?.regions.map(r => r.id)
     ]);
-    const display = markup =>
+    const display = (/** @type {string} */ markup) =>
       preview && window.MaskPreview ? window.MaskPreview.render(markup, id, signature) : markup;
     const cached = maskCache.get(id);
     if (cached?.signature === signature) return display(cached.markup);
     const order = new Map((v.vectorSource?.regions || []).map((r, i) => [r.id, i]));
     // Imported bounds are conservative; include touching edges to avoid seams.
+    /**
+     * @param {Livery.Box | undefined} a
+     * @param {Livery.Box | undefined} b
+     */
     const overlaps = (a, b) =>
       !a || !b || (a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h);
     const perPanel = v.vectorSource
@@ -626,6 +738,12 @@ const VectorExports = (function () {
     }
     return display(markup);
   }
+  /**
+   * @param {Livery.Project} project
+   * @param {Livery.ViewName} key
+   * @param {VectorRenderOptions} [opts]
+   * @returns {string | VectorViewParts}
+   */
   function renderViewRaw(project, key, opts = {}) {
     const v = project?.template.views[key];
     if (!v) return opts.parts ? { under: '', over: '', art: '' } : '';
@@ -708,13 +826,20 @@ const VectorExports = (function () {
         hits;
     return opts.parts ? { under, over, art } : under + art + over;
   }
+  /** @type {Map<string, VectorViewParts & { signature: string, heavy: string[] }>} */
   const viewCache = new Map();
+  /**
+   * @param {Livery.Project} project
+   * @param {Livery.ViewName} key
+   * @param {VectorRenderOptions} [opts]
+   */
   function renderViewParts(project, key, opts = {}) {
     const v = project?.template.views[key];
     if (!v) return { under: '', over: '', art: '' };
     // Long strings (photos, drawing markup) are compared by reference, not copied into the key.
+    /** @type {string[]} */
     const heavy = [],
-      light = (_key, value) =>
+      light = (/** @type {string} */ _key, /** @type {unknown} */ value) =>
         typeof value === 'string' && value.length > 4096 ? (heavy.push(value), '\u0000' + (heavy.length - 1)) : value;
     const slot = opts.id || key,
       signature = JSON.stringify(
@@ -755,17 +880,36 @@ const VectorExports = (function () {
     const art = `<g opacity="${artOpacity}" mask="${artMask}">${artItems.map(item => `<g transform="${item.transform}">${item.markup}</g>`).join('')}</g>`;
     return { under: cached.under, over: cached.over, art, artItems, artMask, artOpacity };
   }
+  /**
+   * @param {Livery.Project} project
+   * @param {Livery.ViewName} key
+   * @param {VectorRenderOptions} [opts]
+   * @returns {string}
+   */
   function renderView(project, key, opts = {}) {
-    if (!opts.preview) return renderViewRaw(project, key, opts);
+    if (!opts.preview) return /** @type {string} */ (renderViewRaw(project, key, opts));
     const p = renderViewParts(project, key, opts);
     return p.under + p.art + p.over;
   }
+  /**
+   * @param {Livery.Project} project
+   * @param {Livery.ViewName} key
+   * @param {string} [id]
+   * @param {VectorRenderOptions} [opts]
+   * @returns {string} A complete SVG document of the view.
+   */
   function standalone(project, key, id = 'preview', opts = {}) {
     return `<svg xmlns="${NS}" viewBox="0 0 1000 600">${renderView(project, key, { ...opts, id })}</svg>`;
   }
+  /**
+   * @param {any} v An untrusted view from a file or package; checked field by field.
+   * @param {boolean} [sourceOnly] Checking the original drawing of a view.
+   * @returns {Livery.CarView}
+   */
   function validateView(v, sourceOnly = false) {
     if (!v || !Array.isArray(v.regions) || v.regions.length > 3500) throw new Error('Invalid car template.');
-    const regions = v.regions.map(r => {
+    /** @type {Livery.Region[]} */
+    const regions = v.regions.map((/** @type {any} */ r) => {
       if (!['body', 'protected', 'detail', 'hidden'].includes(r.role)) throw new Error('Invalid template region.');
       const clean = sanitize(`<svg xmlns="${NS}">${r.markup}</svg>`);
       for (const el of clean.querySelectorAll('*'))
@@ -784,6 +928,7 @@ const VectorExports = (function () {
       };
     });
     const b = v.bounds || { x: 50, y: 50, w: 900, h: 500 };
+    /** @type {Livery.ReferencePhoto | null} */
     let photo = null;
     if (v.photo) {
       if (!M.validImage(v.photo.src)) throw new Error('Invalid reference photo.');
@@ -795,7 +940,9 @@ const VectorExports = (function () {
         h: M.number(v.photo.h, 500, 1, 10000)
       };
     }
+    /** @type {Livery.CarView | undefined} */
     let vectorSource,
+      /** @type {Livery.PanelLabel[]} */
       panelLabels = [];
     regions.forEach((r, i) => {
       const original = v.regions[i];
@@ -808,7 +955,12 @@ const VectorExports = (function () {
     });
     if (v.vectorSource && !sourceOnly) {
       vectorSource = validateView(v.vectorSource, true);
-      const ids = new Map(v.vectorSource.regions.map((r, i) => [r.id, vectorSource.regions[i].id]));
+      const ids = new Map(
+        v.vectorSource.regions.map((/** @type {any} */ r, /** @type {number} */ i) => [
+          r.id,
+          vectorSource.regions[i].id
+        ])
+      );
       for (const r of regions)
         if (r.sourceRegionId) {
           if (!ids.has(r.sourceRegionId)) throw new Error('Invalid panel reference.');
@@ -816,7 +968,7 @@ const VectorExports = (function () {
         }
       if (v.panelLabels) {
         if (!Array.isArray(v.panelLabels) || v.panelLabels.length > 250) throw new Error('Invalid panel labels.');
-        panelLabels = v.panelLabels.map(a => {
+        panelLabels = v.panelLabels.map((/** @type {any} */ a) => {
           if (
             !ids.has(a.sourceRegionId) ||
             !Number.isInteger(a.contourIndex) ||
@@ -851,7 +1003,12 @@ const VectorExports = (function () {
   // URLs, so a re-render parses a short URL instead of megabytes of base64.
   // Exports and rasterised previews keep the data: URL (an SVG drawn as an
   // image cannot load blob: URLs).
+  /** @type {Map<string, string>} */
   const liveMedia = new Map();
+  /**
+   * @param {string} src
+   * @returns {string}
+   */
   function liveHref(src) {
     if (typeof src !== 'string' || src.length < 32 * 1024 || !src.startsWith('data:') || !window.URL?.createObjectURL)
       return src;

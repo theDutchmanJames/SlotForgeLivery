@@ -1,3 +1,39 @@
+/**
+ * One area offered in Panel Studio, with the choices made for it.
+ * @typedef {object} PanelStudioEntry
+ * @property {Livery.Region} region the area as found in the drawing
+ * @property {number} index its number in the list, from 1
+ * @property {Livery.Region} [existing] the prepared region already made from it, if any
+ * @property {boolean} paintable whether it gets paint
+ * @property {boolean} included whether it becomes a region at all
+ * @property {string} label its part name ('' for none)
+ */
+/**
+ * A step of Panel Studio's undo history.
+ * @typedef {{ settings: PanelStudioEntry[], excluded: Livery.Region[], selected: string[] }} PanelStudioSnapshot
+ */
+/**
+ * A press on the canvas: a pan, a click on an area or a selection box.
+ * @typedef {object} PanelStudioDrag
+ * @property {DOMPoint} start where it began, in drawing units
+ * @property {Livery.Point} client where it began on screen
+ * @property {Livery.Box} vb the view box when it began
+ * @property {boolean} pan
+ * @property {string} [id] the area pressed on
+ * @property {string} [filtered] the filtered area pressed on
+ * @property {boolean} add Shift adds to the selection
+ * @property {boolean} moved
+ */
+/**
+ * What Panel Studio needs from the app.
+ * @typedef {object} PanelStudioOptions
+ * @property {Livery.Project} project
+ * @property {Livery.ViewName} viewKey the view to prepare; it must have a vectorSource
+ * @property {(next: Livery.CarView) => void} onApply gets the prepared view on Save
+ * @property {(title: string, subtitle: string, body: string, foot?: string) => void} openDialog
+ * @property {() => void} closeDialog
+ * @property {(error: any) => void} reportError
+ */
 // PanelStudioExports is the same object as window.PanelStudio; it lets type checking see its shape.
 const PanelStudioExports = (function () {
   'use strict';
@@ -5,10 +41,13 @@ const PanelStudioExports = (function () {
     V = window.Vector;
   const LABELS = M.PART_LABELS;
   const COLOURS = ['#e87570', '#64b9e5', '#e8c65f', '#b69ee7', '#95a1ad', '#69c5a4', '#d2a16d', '#a2b968'];
+  /** @type {(r: RepairAreaSource) => string} */
   const key = r => r.sourceRegionId + ':' + r.contourIndex;
+  /** @param {PanelStudioOptions} options */
   function open({ project, viewKey, onApply, openDialog, closeDialog, reportError }) {
-    const $ = s => document.querySelector(s),
+    const $ = (/** @type {string} */ s) => document.querySelector(s),
       view = project.template.views[viewKey];
+    /** @type {RepairResult} */
     let result;
     try {
       result = TemplateRepair.inspect(view.vectorSource, true, {
@@ -22,6 +61,7 @@ const PanelStudioExports = (function () {
       reportError(new Error('No enclosed panels found. Trace a panel or generate all vector regions.'));
       return;
     }
+    /** @type {PanelStudioEntry[]} */
     let entries = result.candidates.map((r, i) => {
       const existing = view.regions.find(a => key(a) === key(r)),
         saved = view.panelLabels?.find(a => key(a) === key(r)),
@@ -33,14 +73,17 @@ const PanelStudioExports = (function () {
       return { region: r, index: i + 1, existing, paintable, included: paintable || !!existing, label };
     });
     let excluded = [...result.excluded];
-    let selected = new Set(),
+    let /** @type {Set<string>} ids of the selected areas */ selected = new Set(),
       filter = 'all',
       query = '',
       numbers = false,
       mode = 'select',
+      /** @type {PanelStudioDrag | null} */
       drag = null,
       space = false;
+    /** @type {PanelStudioSnapshot[]} */
     const history = [],
+      /** @type {PanelStudioSnapshot[]} */
       future = [];
     let vb = { x: 0, y: 0, w: 1000, h: 600 };
     const snapshot = () => ({
@@ -53,6 +96,7 @@ const PanelStudioExports = (function () {
       if (history.length > 60) history.shift();
       future.length = 0;
     };
+    /** @type {(s: PanelStudioSnapshot) => void} */
     const restore = s => {
       entries = s.settings.map(a => ({ ...a }));
       excluded = [...s.excluded];
@@ -68,6 +112,7 @@ const PanelStudioExports = (function () {
             filter === a.label) &&
           (!query || `Area ${a.index} ${a.label}`.toLowerCase().includes(query))
       );
+    /** @type {(a: PanelStudioEntry) => string} */
     const colour = a =>
       a.label
         ? COLOURS[
@@ -76,6 +121,10 @@ const PanelStudioExports = (function () {
               : [...a.label].reduce((n, c) => n + c.charCodeAt(0), 0) % COLOURS.length
           ]
         : '#98a5b2';
+    /**
+     * The view as it would be saved with the current choices.
+     * @returns {Livery.CarView}
+     */
     function build() {
       const next = M.clone(view);
       next.vectorSource.regions.forEach(r => {
@@ -85,6 +134,7 @@ const PanelStudioExports = (function () {
       next.regions = view.regions.filter(r => !r.sourceRegionId || !offered.has(key(r))).map(M.clone);
       for (const a of entries)
         if (a.included) {
+          /** @type {Livery.Region} */
           const r = a.existing
             ? M.clone(a.existing)
             : {
@@ -118,7 +168,7 @@ const PanelStudioExports = (function () {
     );
     const dialog = $('#dialog');
     dialog.classList.add('panel-studio');
-    const svg = $('#repair-preview');
+    const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ ($('#repair-preview')));
     // Moving the camera only changes the view box; everything else is drawn by draw().
     function camera() {
       svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
@@ -134,6 +184,7 @@ const PanelStudioExports = (function () {
         sorted = [...shown].sort(
           (a, b) => b.region.bounds.w * b.region.bounds.h - a.region.bounds.w * a.region.bounds.h
         );
+      /** @type {(a: PanelStudioEntry, fill: string, opacity: number, stroke: string) => string} */
       const overlay = (a, fill, opacity, stroke) =>
         `<g style="--area-colour:${fill};--area-opacity:${opacity};--area-stroke:${stroke}" class="panel-area-overlay">${V.geometryMarkup(a.region)}</g>`;
       svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
@@ -207,6 +258,7 @@ const PanelStudioExports = (function () {
       $('#panel-undo').disabled = !history.length;
       $('#panel-redo').disabled = !future.length;
     }
+    /** @param {string | null | undefined} id none clears the outline */
     function highlight(id) {
       const a = entries.find(a => a.region.id === id);
       $('#panel-hover-status').textContent = a
@@ -219,6 +271,7 @@ const PanelStudioExports = (function () {
         s.setAttribute('stroke-width', '2.5');
       }
     }
+    /** @param {string | null | undefined} id */
     function highlightFiltered(id) {
       const r = excluded.find(r => r.id === id);
       $('#panel-hover-status').textContent = r
@@ -231,6 +284,7 @@ const PanelStudioExports = (function () {
         shape.setAttribute('stroke-width', '2.5');
       }
     }
+    /** @param {string} id */
     function addFiltered(id) {
       const protectedIds = new Set(
         entries.filter(a => a.included || a.label || a.existing || selected.has(a.region.id)).map(a => a.region.id)
@@ -263,6 +317,7 @@ const PanelStudioExports = (function () {
         $('#panel-hover-status').textContent =
           'Area restored. An unused area was returned to the filtered details to keep 250 available.';
     }
+    /** @param {string} next 'select', 'pan' or 'restore' */
     function setMode(next) {
       mode = next;
       $('#panel-select').setAttribute('aria-pressed', String(mode === 'select'));
@@ -271,6 +326,7 @@ const PanelStudioExports = (function () {
     }
     if ($('#panel-add-filtered'))
       $('#panel-add-filtered').onclick = () => setMode(mode === 'restore' ? 'select' : 'restore');
+    /** @param {string} id */
     function toggle(id) {
       remember();
       selected.has(id) ? selected.delete(id) : selected.add(id);
@@ -288,6 +344,10 @@ const PanelStudioExports = (function () {
       vb = { x: b.x - b.w * 0.08, y: b.y - b.h * 0.12, w: Math.max(50, b.w * 1.16), h: Math.max(30, b.h * 1.24) };
       draw();
     }
+    /**
+     * @param {number} factor above 1 zooms in
+     * @param {Livery.Point} [p] the point that stays put; the middle by default
+     */
     function zoom(factor, p = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 }) {
       const w = Math.max(60, Math.min(2500, vb.w / factor)),
         ratio = w / vb.w;
@@ -296,6 +356,8 @@ const PanelStudioExports = (function () {
       if (numbers) draw();
       else camera();
     }
+    // the pointer in drawing units
+    /** @type {(ev: MouseEvent) => DOMPoint} */
     const point = ev => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
     svg.onauxclick = ev => {
       if (ev.button === 1) ev.preventDefault();
@@ -309,8 +371,8 @@ const PanelStudioExports = (function () {
         client: { x: ev.clientX, y: ev.clientY },
         vb: { ...vb },
         pan: mode === 'pan' || space || ev.button === 1 || ev.ctrlKey,
-        id: ev.target.closest('[data-repair-area]')?.dataset.repairArea,
-        filtered: ev.target.closest('[data-filtered-area]')?.dataset.filteredArea,
+        id: /** @type {Element} */ (ev.target).closest('[data-repair-area]')?.dataset.repairArea,
+        filtered: /** @type {Element} */ (ev.target).closest('[data-filtered-area]')?.dataset.filteredArea,
         add: ev.shiftKey,
         moved: false
       };
@@ -318,8 +380,9 @@ const PanelStudioExports = (function () {
     };
     svg.onpointermove = ev => {
       if (!drag) {
-        if (mode === 'restore') highlightFiltered(ev.target.closest('[data-filtered-area]')?.dataset.filteredArea);
-        else highlight(ev.target.closest('[data-repair-area]')?.dataset.repairArea);
+        if (mode === 'restore')
+          highlightFiltered(/** @type {Element} */ (ev.target).closest('[data-filtered-area]')?.dataset.filteredArea);
+        else highlight(/** @type {Element} */ (ev.target).closest('[data-repair-area]')?.dataset.repairArea);
         return;
       }
       if (Math.hypot(ev.clientX - drag.client.x, ev.clientY - drag.client.y) > 4) drag.moved = true;
@@ -338,7 +401,7 @@ const PanelStudioExports = (function () {
           width: Math.abs(p.x - drag.start.x),
           height: Math.abs(p.y - drag.start.y)
         }))
-          box.setAttribute(k, v);
+          box.setAttribute(k, String(v));
       }
     };
     svg.onpointerup = ev => {
@@ -389,7 +452,7 @@ const PanelStudioExports = (function () {
     $('#panel-plus').onclick = () => zoom(1.2);
     $('#panel-fit').onclick = fit;
     $('#panel-numbers').onchange = ev => {
-      numbers = ev.target.checked;
+      numbers = /** @type {PageElement} */ (ev.target).checked;
       draw();
     };
     for (const t of ['select', 'pan']) $('#panel-' + t).onclick = () => setMode(t);
@@ -403,7 +466,7 @@ const PanelStudioExports = (function () {
       $('#panel-label-menu').hidden = !$('#panel-label-menu').hidden;
     };
     $('#panel-label-menu').onclick = ev => {
-      const b = ev.target.closest('[data-part-label]');
+      const b = /** @type {Element} */ (ev.target).closest('[data-part-label]');
       if (!b || !selected.size) return;
       remember();
       for (const a of entries)
@@ -418,10 +481,10 @@ const PanelStudioExports = (function () {
       $('#panel-label-menu').hidden = true;
       refresh();
     };
-    for (const [id, value] of [
+    for (const [id, value] of /** @type {[string, boolean][]} */ ([
       ['panel-paint', true],
       ['panel-reference', false]
-    ])
+    ]))
       $('#' + id).onclick = () => {
         remember();
         for (const a of entries)
@@ -442,20 +505,23 @@ const PanelStudioExports = (function () {
       refresh();
     };
     $('#panel-filter').onchange = ev => {
-      filter = ev.target.value;
+      filter = /** @type {PageElement} */ (ev.target).value;
       refresh();
     };
     $('#panel-search').oninput = ev => {
-      query = ev.target.value.trim().toLowerCase();
+      query = /** @type {PageElement} */ (ev.target).value.trim().toLowerCase();
       list();
       draw();
     };
     $('#repair-choices').onchange = ev => {
-      if (ev.target.dataset.repairCheck) toggle(ev.target.dataset.repairCheck);
+      if (/** @type {PageElement} */ (ev.target).dataset.repairCheck)
+        toggle(/** @type {PageElement} */ (ev.target).dataset.repairCheck);
     };
     $('#repair-choices').onmouseover = ev =>
-      highlight(ev.target.closest('label')?.querySelector('input')?.dataset.repairCheck);
-    $('#repair-choices').addEventListener('focusin', ev => highlight(ev.target.dataset.repairCheck));
+      highlight(/** @type {Element} */ (ev.target).closest('label')?.querySelector('input')?.dataset.repairCheck);
+    $('#repair-choices').addEventListener('focusin', ev =>
+      highlight(/** @type {PageElement} */ (ev.target).dataset.repairCheck)
+    );
     $('#repair-choices').onmouseleave = () => highlight(null);
     $('#panel-undo').onclick = () => {
       if (history.length) {
@@ -469,8 +535,9 @@ const PanelStudioExports = (function () {
         restore(future.pop());
       }
     };
+    /** @param {KeyboardEvent} ev */
     const keydown = ev => {
-      if (ev.target.matches('input,select,textarea')) return;
+      if (/** @type {Element} */ (ev.target).matches('input,select,textarea')) return;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
         ev.preventDefault();
         $('#panel-' + (ev.shiftKey ? 'redo' : 'undo')).click();
@@ -480,6 +547,7 @@ const PanelStudioExports = (function () {
         svg.style.cursor = 'grab';
       }
     };
+    /** @param {KeyboardEvent} ev */
     const keyup = ev => {
       if (ev.code === 'Space') {
         space = false;

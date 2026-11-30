@@ -2,10 +2,16 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * What code that treats every library list alike reads of an item (store[bucket]).
+ * Only liveries are ever put in the Trash, so trashedAt is unset on the others.
+ * @typedef {Livery.LibraryEntry & { id?: string, name: string, trashedAt?: string }} LibraryListEntry
+ */
 function applyTheme() {
   themeSettings.apply();
 }
 // The kinds of library item: rail label, icon, search word and what the page is (Page Note).
+/** @type {string[][]} */
 const LIBRARY_KINDS = [
   [
     'templates',
@@ -45,6 +51,12 @@ const LIBRARY_KINDS = [
   ]
 ];
 // Page Note: what a page is, a line more, and where you use it (SlotForge Restyle).
+/**
+ * @param {string} iconName
+ * @param {string} lead
+ * @param {string} more
+ * @param {string} use
+ */
 function pageNote(iconName, lead, more, use) {
   return `<div class="sn"><span class="sn-tile">${icon(iconName)}</span><p class="sn-lead">${e(lead)}</p><p class="sn-more">${e(more)}</p><p class="sn-use">${icon('back')}<span>${e(use)}</span></p></div>`;
 }
@@ -56,6 +68,7 @@ function openLibrary(tab = libraryTab) {
   showGarage(tab);
 }
 // The toolbar and item list of a library section, drawn by renderGarage().
+/** @param {string} tab a library bucket name */
 function libraryPageHTML(tab) {
   const kind = LIBRARY_KINDS.find(k => k[0] === tab) || LIBRARY_KINDS[0],
     add =
@@ -93,9 +106,20 @@ let libraryPage = 0,
   packagePage = 0,
   projectPage = 0;
 const LIBRARY_PAGE_SIZE = 32;
+/**
+ * @template T
+ * @param {T[]} items
+ * @param {number} page
+ * @returns {T[]}
+ */
 function pageSlice(items, page) {
   return items.slice(page * LIBRARY_PAGE_SIZE, (page + 1) * LIBRARY_PAGE_SIZE);
 }
+/**
+ * @param {unknown[]} items
+ * @param {number} page
+ * @param {string} kind 'library' or 'package'
+ */
 function paging(items, page, kind) {
   const pages = Math.ceil(items.length / LIBRARY_PAGE_SIZE);
   return pages > 1
@@ -104,13 +128,23 @@ function paging(items, page, kind) {
 }
 // Card pictures already made in this session, by item and the time it last changed: a page that
 // is drawn again shows them at once, without asking the library or showing "Loading preview…".
+/** @type {Map<string, string>} */
 const previewMemory = new Map();
-const previewStamp = (bucket, item) => bucket + ':' + item.id + '|' + (item.updated || '');
+const previewStamp = (/** @type {string} */ bucket, /** @type {LibraryListEntry} */ item) =>
+  bucket + ':' + item.id + '|' + (item.updated || '');
+/**
+ * @param {string} stamp
+ * @param {string} thumbnail a data: URL
+ */
 function rememberPreview(stamp, thumbnail) {
   previewMemory.delete(stamp);
   previewMemory.set(stamp, thumbnail);
   while (previewMemory.size > 300) previewMemory.delete(previewMemory.keys().next().value);
 }
+/**
+ * @param {LibraryListEntry} item
+ * @param {string} bucket
+ */
 function cardPreview(item, bucket) {
   if (libraryClient.isLazy(item)) {
     const stamp = previewStamp(bucket, item),
@@ -129,6 +163,7 @@ function cardPreview(item, bucket) {
   return '<div class="library-preview">' + packagePreview(item, bucket, item.id, true) + '</div>';
 }
 // Pictures being loaded: a second call while the first runs does not load them twice.
+/** @type {WeakSet<Element>} */
 const previewsLoading = new WeakSet();
 async function loadCardPreviews() {
   const targets = [...document.querySelectorAll('[data-preview-id]')].filter(el => !previewsLoading.has(el));
@@ -208,6 +243,7 @@ async function loadCardPreviews() {
   await Promise.all([next(), next()]);
 }
 // How many projects were started from this car (matched by template id or name).
+/** @param {Livery.Template} template */
 function carUsage(template) {
   const count = store.projects.filter(p =>
     p.trashedAt
@@ -220,7 +256,7 @@ function carUsage(template) {
 }
 function renderLibraryItems() {
   const query = $('#library-search')?.value.toLowerCase() || '',
-    items = store[libraryTab].filter(a =>
+    items = /** @type {LibraryListEntry[]} */ (store[libraryTab]).filter(a =>
       [a.name, a.creator, a.description].some(value =>
         String(value || '')
           .toLowerCase()
@@ -231,24 +267,30 @@ function renderLibraryItems() {
   if (sort === 'recent') items.reverse();
   else items.sort((a, b) => a.name.localeCompare(b.name) * (sort === 'za' ? -1 : 1));
   libraryPage = Math.min(libraryPage, Math.max(0, Math.ceil(items.length / LIBRARY_PAGE_SIZE) - 1));
-  $('#library-count').textContent = items.length + ' of ' + store[libraryTab].length + ' items';
+  $('#library-count').textContent =
+    items.length + ' of ' + /** @type {LibraryListEntry[]} */ (store[libraryTab]).length + ' items';
   $('#library-items').innerHTML = items.length
     ? `<div class="library-grid ${store.settings?.libraryView === 'list' ? 'list' : ''}">` +
       pageSlice(items, libraryPage)
         .map(a => {
-          const info = a.storageSummary || StorageCodec.summary(libraryTab, a).storageSummary;
+          const info =
+            a.storageSummary || StorageCodec.summary(libraryTab, /** @type {Livery.LibraryItem} */ (a)).storageSummary;
           const detail =
             libraryTab === 'templates'
-              ? [e(a.scale), (info.views || []).map(k => M.LABELS[k]).join(' · '), carUsage(a)]
+              ? [
+                  e(/** @type {Livery.Template} */ (a).scale),
+                  /** @type {Livery.ViewName[]} */ (info.views || []).map(k => M.LABELS[k]).join(' · '),
+                  carUsage(/** @type {Livery.Template} */ (a))
+                ]
                   .filter(Boolean)
                   .join(' · ')
               : libraryTab === 'liveries'
-                ? info.layerCount + ' artwork layers · ' + e(a.finish)
+                ? info.layerCount + ' artwork layers · ' + e(/** @type {Livery.SavedLivery} */ (a).finish)
                 : libraryTab === 'fonts'
                   ? 'Imported font · embedded in designs'
-                  : a.type === 'image'
+                  : /** @type {Livery.Asset} */ (a).type === 'image'
                     ? 'Image · transparent PNG supported'
-                    : a.type === 'group'
+                    : /** @type {Livery.Asset} */ (a).type === 'group'
                       ? info.layerCount + ' editable elements'
                       : 'Editable artwork';
           const use =
@@ -267,6 +309,7 @@ function renderLibraryItems() {
     : `<div class="empty-library"><span class="empty-tile">${icon(query ? 'search' : (LIBRARY_KINDS.find(k => k[0] === libraryTab) || LIBRARY_KINDS[0])[2])}</span><h3>${query ? 'No matching items' : 'Ready for your first item'}</h3><p>${query ? 'Try another word, or clear the search.' : 'Everything you create or upload can be reused here. Use the button above to add the first one.'}</p></div>`;
   loadCardPreviews().catch(reportError);
 }
+/** @param {{ creator?: string, description?: string }} item an item, or a package's unchecked one */
 function libraryMetadata(item) {
   return {
     creator: String(item.creator || '')
@@ -275,9 +318,10 @@ function libraryMetadata(item) {
     description: String(item.description || '').slice(0, 2000)
   };
 }
+/** @param {string} id */
 function editLibraryDetails(id) {
   const tab = libraryTab,
-    item = store[tab].find(a => a.id === id);
+    item = /** @type {LibraryListEntry[]} */ (store[tab]).find(a => a.id === id);
   if (!item) return;
   // Opened from a library list or from a car page in the Garage.
   const section = garageOpen ? garageSection : null,
@@ -292,20 +336,25 @@ function editLibraryDetails(id) {
     renderLibraryItems();
     if ($('#library-items')) $('#library-items').scrollTop = scroll;
   };
-  const field = (id, label, value, max = 180) =>
+  const field = (/** @type {string} */ id, /** @type {string} */ label, /** @type {string} */ value, max = 180) =>
     `<div class="field"><label for="${id}">${label}</label><input id="${id}" maxlength="${max}" value="${e(value || '')}"></div>`;
-  const area = (id, label, value, max) =>
+  const area = (
+    /** @type {string} */ id,
+    /** @type {string} */ label,
+    /** @type {string} */ value,
+    /** @type {number} */ max
+  ) =>
     `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" maxlength="${max}">${e(value || '')}</textarea></div>`;
   openDialog(
     'Edit library details',
     item.name,
     field('library-detail-name', 'Name', item.name) +
-      (tab === 'templates' ? field('library-detail-scale', 'Scale', item.scale) : '') +
+      (tab === 'templates' ? field('library-detail-scale', 'Scale', /** @type {Livery.Template} */ (item).scale) : '') +
       field('library-detail-creator', 'Creator (optional)', item.creator) +
       area('library-detail-description', 'Description (optional)', item.description, 2000) +
       (tab === 'liveries'
-        ? area('library-detail-paints', 'Paint references', item.paints, 12000) +
-          area('library-detail-notes', 'Workshop notes', item.notes, 12000)
+        ? area('library-detail-paints', 'Paint references', /** @type {Livery.SavedLivery} */ (item).paints, 12000) +
+          area('library-detail-notes', 'Workshop notes', /** @type {Livery.SavedLivery} */ (item).notes, 12000)
         : '') +
       '<p class="note">These details belong to the library copy. Existing projects keep their own copy.</p>',
     '<button id="library-details-cancel">Cancel</button><button id="library-details-save" class="primary">Save details</button>'
@@ -327,15 +376,17 @@ function editLibraryDetails(id) {
         description: $('#library-detail-description').value
       })
     );
-    if (tab === 'templates') item.scale = $('#library-detail-scale').value.trim().slice(0, 180);
+    if (tab === 'templates')
+      /** @type {Livery.Template} */ (item).scale = $('#library-detail-scale').value.trim().slice(0, 180);
     if (tab === 'liveries') {
-      item.paints = $('#library-detail-paints').value.slice(0, 12000);
-      item.notes = $('#library-detail-notes').value.slice(0, 12000);
+      /** @type {Livery.SavedLivery} */ (item).paints = $('#library-detail-paints').value.slice(0, 12000);
+      /** @type {Livery.SavedLivery} */ (item).notes = $('#library-detail-notes').value.slice(0, 12000);
     }
     item.updated = new Date().toISOString();
     // A save while the window was open may have put a light copy in the library: put this one back.
-    const at = store[tab].findIndex(a => a.id === id);
-    if (at >= 0 && store[tab][at] !== item) store[tab][at] = item;
+    const at = /** @type {LibraryListEntry[]} */ (store[tab]).findIndex(a => a.id === id);
+    if (at >= 0 && /** @type {LibraryListEntry[]} */ (store[tab])[at] !== item)
+      /** @type {LibraryListEntry[]} */ (store[tab])[at] = item;
     scheduleSave();
     closeDialog();
     toast('Library details saved.');
@@ -343,13 +394,14 @@ function editLibraryDetails(id) {
   $('#library-detail-name').oninput = () =>
     /** @type {HTMLInputElement} */ ($('#library-detail-name')).setCustomValidity('');
 }
+/** @param {string} id */
 function useLibrary(id) {
-  const item = store[libraryTab].find(a => a.id === id);
+  const item = /** @type {LibraryListEntry[]} */ (store[libraryTab]).find(a => a.id === id);
   if (!item) return;
   if (libraryTab === 'templates') {
     setProject(
       M.newProject(
-        item,
+        /** @type {Livery.Template} */ (item),
         M.nextLiveryName(
           item.name,
           store.projects.map(p => p.name)
@@ -367,7 +419,7 @@ function useLibrary(id) {
   if (libraryTab === 'fonts') {
     closeDialog();
     hideGarage();
-    useFont(item);
+    useFont(/** @type {Livery.FontAsset} */ (item));
     return;
   }
   if (libraryTab === 'liveries') {
@@ -377,7 +429,7 @@ function useLibrary(id) {
       () => {
         hideGarage();
         record();
-        project = M.applyLivery(project, item);
+        project = M.applyLivery(project, /** @type {Livery.SavedLivery} */ (item));
         selected = null;
         tool = 'select';
         preparing = false;
@@ -393,19 +445,28 @@ function useLibrary(id) {
     return toast('Prepare at least one paintable body region first.');
   closeDialog();
   hideGarage();
-  if (item.type === 'group') {
+  if (/** @type {Livery.Asset} */ (item).type === 'group') {
     mutate(() => {
-      const placed = M.placeGroup(item);
+      const placed = M.placeGroup(/** @type {Livery.Asset} */ (item));
       layers().push(...placed);
       preparing = false;
       chooseArtwork('group:' + placed[0].groupId);
     });
-  } else if (item.type === 'image') {
+  } else if (/** @type {Livery.Asset} */ (item).type === 'image') {
     const w = 240,
-      h = (w * item.height) / item.width;
-    addLayer(M.layer('image', { name: item.name, src: item.src, x: 500 - w / 2, y: 300 - h / 2, w, h }));
+      h = (w * /** @type {Livery.Asset} */ (item).height) / /** @type {Livery.Asset} */ (item).width;
+    addLayer(
+      M.layer('image', {
+        name: item.name,
+        src: /** @type {Livery.Asset} */ (item).src,
+        x: 500 - w / 2,
+        y: 300 - h / 2,
+        w,
+        h
+      })
+    );
   } else {
-    const l = stripGroup(M.clone(item.layer));
+    const l = stripGroup(M.clone(/** @type {Livery.Asset} */ (item).layer));
     l.name = item.name;
     l.id = M.uid();
     l.x = 500 - l.w / 2;

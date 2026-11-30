@@ -6,21 +6,66 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
-const PACK_PAPERS = {
+/**
+ * The settings of a print pack, checked and with defaults filled in.
+ * @typedef {object} PackSettings
+ * @property {string | null} scale The scale masks print at, or null for the car's own.
+ * @property {string} paper 'A4', 'A3' or 'Letter'.
+ * @property {boolean} crop
+ * @property {boolean} bar The 50 mm check bar.
+ * @property {boolean} shopping
+ * @property {boolean} notes
+ * @property {boolean} bothSides Both side views on one mask page.
+ * @property {boolean} design The design page at true size.
+ * @property {number} pngSize
+ * @property {boolean} pngEffects
+ * @property {boolean} allEntries The ticked pages once for each entry.
+ */
+/**
+ * A print pack as packOf() reads it: the pages left out, their order and the settings.
+ * @typedef {object} PackState
+ * @property {string[] | null} off Ids of pages left out; null until the pack is first changed.
+ * @property {string[]} order
+ * @property {PackSettings} settings
+ */
+/**
+ * A pack as saved in project.printPack. It comes from the livery file, so packOf() checks it.
+ * @typedef {{ off?: string[] | null, order?: string[], settings?: Partial<PackSettings> }} PackSaved
+ */
+/** A change to the pack for savePack(). @typedef {{ off?: string[], order?: string[], settings?: Partial<PackSettings> }} PackPatch */
+/** A livery with its print pack. @typedef {Livery.Project & { printPack?: PackSaved }} PackProject */
+/**
+ * One page the pack can hold.
+ * @typedef {object} PackPage
+ * @property {string} id
+ * @property {string} group 'plan' or 'masks'.
+ * @property {string} title
+ * @property {string} sub
+ * @property {string} html The sheet.
+ * @property {string} paper
+ * @property {string} turn 'portrait' or 'landscape'.
+ * @property {string | null} [bigger] The larger paper a mask needs, when it does not fit the pack's.
+ */
+const PACK_PAPERS = /** @type {Record<string, { portrait: number[], css: string }>} */ ({
     A4: { portrait: [210, 297], css: 'A4' },
     A3: { portrait: [297, 420], css: 'A3' },
     Letter: { portrait: [216, 279], css: 'letter' },
     A2: { portrait: [420, 594], css: 'A2' }
-  },
+  }),
   PACK_SCALES = ['1:24', '1:32', '1:43'],
   PACK_PNG_SIZES = [1000, 2000, 4000];
 let packOpen = false,
-  packLarge = null;
+  /** The id of the page shown large, if any. */
+  packLarge = /** @type {string | null} */ (null);
 
 // ---------------------------------------------------------------- The pack
+/**
+ * @param {Livery.Project} [p]
+ * @returns {PackState}
+ */
 function packOf(p = project) {
-  const pack = p.printPack || {},
-    s = pack.settings || {};
+  const pack = /** @type {PackSaved} */ (/** @type {PackProject} */ (p).printPack || {}),
+    s = /** @type {Partial<PackSettings>} */ (pack.settings || {});
   return {
     off: Array.isArray(pack.off) ? pack.off : null,
     order: Array.isArray(pack.order) ? pack.order : [],
@@ -39,9 +84,10 @@ function packOf(p = project) {
     }
   };
 }
+/** @param {PackPatch} patch */
 function savePack(patch) {
   const pack = packOf();
-  project.printPack = {
+  /** @type {PackProject} */ (project).printPack = {
     off: patch.off ?? pack.off ?? defaultOff(),
     order: patch.order ?? pack.order,
     settings: { ...pack.settings, ...(patch.settings || {}) }
@@ -49,14 +95,23 @@ function savePack(patch) {
   changed();
 }
 // View reference pages and pictures start unticked; the plan, painting order and masks are in.
+/** @param {Livery.Project} [p] */
 function defaultOff(p = project) {
   return [
     ...Object.keys(p.template.views).map(k => 'view:' + k),
     ...Object.keys(p.template.views).map(k => 'png:' + k)
   ];
 }
+/**
+ * @param {string} id
+ * @param {PackState} [pack]
+ */
 const packIsOn = (id, pack = packOf()) => !(pack.off ?? defaultOff()).includes(id);
 // Real size changes with the scale chosen for the pack (the car was measured at its own scale).
+/**
+ * @param {Livery.CarView} view
+ * @param {PackState} [pack]
+ */
 function packMm(view, pack = packOf()) {
   const mm = M.mmPerUnit(view);
   if (!mm) return null;
@@ -69,11 +124,14 @@ function packMm(view, pack = packOf()) {
 // Every page the pack can hold, in their default order. html is the sheet; size is the paper.
 // For the open livery they are remembered until the livery or the pack settings change: ticking
 // and moving pages only changes which pages are in the pack, not the pages themselves.
+/** @type {{ signature: string, heavy: string[], pages: PackPage[] } | null} */
 let packPagesCache = null;
+/** @param {Livery.Project} [p] */
 function packPages(p = project) {
   if (p !== project) return buildPackPages(p);
-  const heavy = [],
-    light = (k, v) =>
+  // Long strings (pictures, fonts) are compared one by one instead of inside the signature.
+  const heavy = /** @type {string[]} */ ([]),
+    light = (/** @type {string} */ k, /** @type {unknown} */ v) =>
       k === 'off' || k === 'order' || k === 'updated'
         ? undefined
         : typeof v === 'string' && v.length > 4096
@@ -87,11 +145,15 @@ function packPages(p = project) {
   packPagesCache = { signature, heavy, pages };
   return pages;
 }
+/**
+ * @param {Livery.Project} p
+ * @returns {PackPage[]}
+ */
 function buildPackPages(p) {
   const pack = packOf(p),
     s = pack.settings,
     parts = reportParts(p, { shopping: s.shopping, notes: s.notes }),
-    pages = [],
+    pages = /** @type {PackPage[]} */ ([]),
     portrait = { paper: s.paper, turn: 'portrait' };
   pages.push({
     id: 'plan',
@@ -109,9 +171,11 @@ function buildPackPages(p) {
     html: parts.order,
     ...portrait
   });
-  for (const [k, html] of Object.entries(parts.views))
+  for (const [k, html] of /** @type {[Livery.ViewName, string][]} */ (Object.entries(parts.views)))
     pages.push({ id: 'view:' + k, group: 'plan', title: M.LABELS[k] + ' view', sub: 'Reference', html, ...portrait });
-  const sized = M.VIEWS.filter(k => p.template.views[k] && packMm(p.template.views[k], pack));
+  const sized = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(
+    k => p.template.views[k] && packMm(p.template.views[k], pack)
+  );
   if (sized.length) {
     if (s.design)
       for (const k of sized)
@@ -136,6 +200,17 @@ function buildPackPages(p) {
   return pages;
 }
 // A true-size sheet: the mask of one colour (black = sprayed in this coat), or the design.
+/**
+ * @param {Livery.Project} p
+ * @param {WorkshopPaintStep | null} step The coat to mask, or null for the design.
+ * @param {Livery.ViewName[]} keys The views on the page.
+ * @param {PackState} pack
+ * @param {string} id
+ * @param {string} title
+ * @param {string} sub
+ * @param {number} [index] The coat's place in the painting order.
+ * @returns {PackPage}
+ */
 function maskPage(p, step, keys, pack, id, title, sub, index = 0) {
   const s = pack.settings,
     pieces = keys.map(k => {
@@ -146,7 +221,7 @@ function maskPage(p, step, keys, pack, id, title, sub, index = 0) {
     }),
     width = Math.max(...pieces.map(x => x.w)),
     height = pieces.reduce((n, x) => n + x.h, 0) + (pieces.length - 1) * 8 + 30,
-    fits = name => {
+    fits = (/** @type {string} */ name) => {
       const [w, h] = PACK_PAPERS[name].portrait;
       return width <= h - 20 && height <= w - 20;
     },
@@ -174,6 +249,7 @@ function maskPage(p, step, keys, pack, id, title, sub, index = 0) {
 }
 const PACK_TS_CSS =
   '.ts{position:relative;page:ts-A4}.ts-A3{page:ts-A3}.ts-A2{page:ts-A2}.ts-Letter{page:ts-Letter}.ts .brand{font-size:10px}.ts h2{font-size:14px;margin:4px 0 8px}.ts h2 small{font-weight:400;color:#596573}.ts figure{margin:0 0 8px}.ts figcaption{font-size:9px;color:#596573}.ts svg{display:block}.ts .bar{display:flex;align-items:center;gap:8px;margin-top:4mm;color:#596573;font-size:10px}.ts .bar span{display:inline-block;width:50mm;height:3mm;background:#1f2a35}.crop{position:absolute;width:6mm;height:6mm;border:0 solid #1f2a35}.crop.tl{left:-6mm;top:-6mm;border-right-width:.3mm;border-bottom-width:.3mm}.crop.tr{right:-6mm;top:-6mm;border-left-width:.3mm;border-bottom-width:.3mm}.crop.bl{left:-6mm;bottom:-6mm;border-right-width:.3mm;border-top-width:.3mm}.crop.br{right:-6mm;bottom:-6mm;border-left-width:.3mm;border-top-width:.3mm}@page ts-A4{size:A4 landscape;margin:10mm}@page ts-A3{size:A3 landscape;margin:10mm}@page ts-A2{size:A2 landscape;margin:10mm}@page ts-Letter{size:letter landscape;margin:10mm}';
+/** @param {string} [paper] */
 function packCSS(paper = packOf().settings.paper) {
   return (
     reportCSS().replace(
@@ -183,9 +259,13 @@ function packCSS(paper = packOf().settings.paper) {
   );
 }
 // The ticked pages in the pack's order: the saved order first, new pages after.
+/**
+ * @param {PackPage[]} [pages]
+ * @param {PackState} [pack]
+ */
 function packQueue(pages = packPages(), pack = packOf()) {
   const on = pages.filter(pg => packIsOn(pg.id, pack)),
-    rank = id => {
+    rank = (/** @type {string} */ id) => {
       const i = pack.order.indexOf(id);
       return i < 0 ? 1000 + pages.findIndex(pg => pg.id === id) : i;
     };
@@ -194,10 +274,20 @@ function packQueue(pages = packPages(), pack = packOf()) {
 
 // ---------------------------------------------------------------- Drawing
 // A page thumbnail: the sheet in its own shadow root, so the print styles stay inside it.
+/**
+ * The page size in mm, turned for landscape.
+ * @param {PackPage} pg
+ * @returns {number[]}
+ */
 function paperSize(pg) {
   const [w, h] = PACK_PAPERS[pg.paper].portrait;
   return pg.turn === 'landscape' ? [h, w] : [w, h];
 }
+/**
+ * @param {HTMLElement} host
+ * @param {PackPage} pg
+ * @param {number} width In pixels.
+ */
 function fillPaper(host, pg, width) {
   const [w, h] = paperSize(pg),
     px = 96 / 25.4,
@@ -232,8 +322,18 @@ function leavePack() {
   document.body.classList.remove('pack-open');
   $('#pack-crumb').hidden = true;
 }
+/**
+ * @param {string} attrs
+ * @param {boolean} on
+ * @param {string} label
+ * @param {string} [sub]
+ */
 const packToggle = (attrs, on, label, sub = '') =>
   `<label class="pk-toggle"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+/**
+ * @param {PackPage} pg
+ * @param {PackState} pack
+ */
 function packCard(pg, pack) {
   const on = packIsOn(pg.id, pack);
   return `<div class="pk-card ${on ? '' : 'off'}" data-pack-card="${e(pg.id)}"><button class="pk-paper" data-pack-open="${e(pg.id)}" aria-label="See ${e(pg.title)} large"><span class="pk-host" data-pack-host="${e(pg.id)}"></span></button><button class="pk-tick" data-pack-tick="${e(pg.id)}" aria-pressed="${on}" title="${on ? 'In the pack: click to leave it out' : 'Not in the pack: click to add it'}" aria-label="${on ? 'Leave out' : 'Add'} ${e(pg.title)}">${icon('check')}</button><span class="pk-cap">${e(pg.title)}<small>${e(pg.sub)}${pg.bigger ? ` · on ${pg.bigger}` : ''}</small></span></div>`;
@@ -246,10 +346,10 @@ function renderPack() {
     s = pack.settings,
     pages = packPages(),
     queue = packQueue(pages, pack),
-    group = g => pages.filter(pg => pg.group === g),
+    group = (/** @type {string} */ g) => pages.filter(pg => pg.group === g),
     sized = Object.values(project.template.views).some(v => M.mmPerUnit(v)),
-    views = M.VIEWS.filter(k => project.template.views[k]),
-    chip = (attrs, on, label, disabled = false) =>
+    views = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => project.template.views[k]),
+    chip = (/** @type {string} */ attrs, /** @type {boolean} */ on, /** @type {string} */ label, disabled = false) =>
       `<button class="pk-chip ${on ? 'on' : ''}" ${attrs} aria-pressed="${on}" ${disabled ? 'disabled' : ''}>${label}</button>`;
   // The PNG pictures only change with the livery: reuse the drawn ones while it is unchanged.
   const oldPics = new Map([...page.querySelectorAll('[data-pack-pic]')].map(n => [n.dataset.packPic, n])),
@@ -348,7 +448,9 @@ async function savePackPDF() {
 }
 async function savePackPictures() {
   const pack = packOf(),
-    keys = M.VIEWS.filter(k => project.template.views[k] && packIsOn('png:' + k, pack)),
+    keys = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(
+      k => project.template.views[k] && packIsOn('png:' + k, pack)
+    ),
     snapshot = M.snapshotCopy(project);
   for (const k of keys) {
     const canvas = await renderPNG(await pngArtwork(snapshot, k, pack.settings.pngEffects), pack.settings.pngSize),
@@ -361,6 +463,7 @@ async function savePackPictures() {
 }
 
 // ---------------------------------------------------------------- Events
+/** @param {string[]} ids */
 function packSetOrder(ids) {
   savePack({ order: ids });
   renderPack();
@@ -434,6 +537,7 @@ document.addEventListener('change', ev => {
   }
 });
 // Drag pages into order in the list.
+/** @type {string | null} */
 let packDrag = null;
 document.addEventListener('dragstart', ev => {
   const item = eventClosest(ev, '[data-pack-item]');

@@ -2,6 +2,11 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * A copied appearance: where it came from and its style.
+ * @typedef {{ name: string, style: Livery.Appearance }} InspectorCopiedStyle
+ */
+/** @returns {Array<Livery.Layer | Livery.Region | Livery.Project>} What the colour fields paint now. */
 function paintTargets() {
   const items = artworkSelection();
   return items.length
@@ -16,12 +21,18 @@ function currentPaint() {
     ? M.paintOf(items.find(l => !['image', 'vector'].includes(l.kind)) || items[0])
     : M.paintOf(project, paintRegions()[0]);
 }
+/**
+ * @param {'fillType' | 'gradient' | 'finish' | 'effect'} key
+ * @param {string | Livery.Gradient} value
+ */
 function setPaintProperty(key, value) {
   for (const target of paintTargets()) {
-    target[key] = M.clone(value);
-    if (target.role) target.paintVisible = true;
+    /** @type {Record<string, unknown>} */ (target)[key] = M.clone(value);
+    // Only a template area has a role.
+    if (/** @type {Livery.Region} */ (target).role) /** @type {Livery.Region} */ (target).paintVisible = true;
   }
 }
+/** @param {(g: Livery.Gradient) => void} fn Changes a copy of the current gradient. */
 function editGradient(fn) {
   const g = M.clone(currentPaint().gradient || M.defaultGradient(currentPaint().fill));
   fn(g);
@@ -35,34 +46,42 @@ function editGradient(fn) {
   setPaintProperty('gradient', M.validateGradient(g));
   setPaintProperty('fillType', 'gradient');
 }
+/** @param {Livery.Paint} p */
 function paintChip(p) {
   return p.fillType === 'gradient' ? gradientCSS(p) : p.fill;
 }
+/** @param {Livery.Paint} p */
 function gradientCSS(p) {
   const g = p.gradient || M.defaultGradient(p.fill);
   return `linear-gradient(${g.angle + 90}deg,${g.stops.map(s => M.mixColour(p.fill, s.colour, g.strength) + ' ' + s.offset * 100 + '%').join(',')})`;
 }
+/** @param {Livery.Paint} p */
 function fillFields(p) {
   const g = p.gradient || M.defaultGradient(p.fill);
   return `<div class="field"><label>Fill</label><div class="segmented"><button data-fill-type="solid" aria-pressed="${p.fillType !== 'gradient'}">Solid</button><button data-fill-type="gradient" aria-pressed="${p.fillType === 'gradient'}">Gradient</button></div></div>${
     p.fillType === 'gradient'
-      ? `<div class="gradient-controls"><div class="gradient-preview" style="background:${gradientCSS(p)}"></div>${[
-          ['angle', 'Angle', 360, '°', g.angle],
-          ['strength', 'Strength', 100, '%', Math.round(g.strength * 100)]
-        ]
-          .map(
-            ([key, label, max, unit, value]) =>
-              `<label class="gradient-range" for="gradient-${key}"><span>${label}</span><output data-gradient-output="${key}">${value}${unit}</output><input id="gradient-${key}" data-gradient-key="${key}" type="range" min="0" max="${max}" value="${value}" aria-label="Gradient ${label.toLowerCase()}"></label>`
-          )
-          .join(
-            ''
-          )}<div class="gradient-stops">${g.stops.map((stop, i) => `<div class="gradient-stop"><input type="color" data-stop-colour="${i}" value="${stop.colour}" aria-label="Colour stop ${i + 1}"><input type="number" min="0" max="100" data-stop-offset="${i}" value="${Math.round(stop.offset * 100)}" aria-label="Position of colour stop ${i + 1}"><span>%</span><button data-remove-stop="${i}" ${g.stops.length <= 2 ? 'disabled' : ''} title="Remove colour stop ${i + 1}" aria-label="Remove colour stop ${i + 1}">×</button></div>`).join('')}</div><button class="wide" data-add-stop="true" ${g.stops.length >= 8 ? 'disabled' : ''}>+ Add colour stop</button><p class="note">Strength blends these colours with the base colour below. Up to 8 stops.</p></div>`
+      ? `<div class="gradient-controls"><div class="gradient-preview" style="background:${gradientCSS(p)}"></div>${
+          /** @type {[string, string, number, string, number][]} */ ([
+            ['angle', 'Angle', 360, '°', g.angle],
+            ['strength', 'Strength', 100, '%', Math.round(g.strength * 100)]
+          ])
+            .map(
+              ([key, label, max, unit, value]) =>
+                `<label class="gradient-range" for="gradient-${key}"><span>${label}</span><output data-gradient-output="${key}">${value}${unit}</output><input id="gradient-${key}" data-gradient-key="${key}" type="range" min="0" max="${max}" value="${value}" aria-label="Gradient ${label.toLowerCase()}"></label>`
+            )
+            .join('')
+        }<div class="gradient-stops">${g.stops.map((stop, i) => `<div class="gradient-stop"><input type="color" data-stop-colour="${i}" value="${stop.colour}" aria-label="Colour stop ${i + 1}"><input type="number" min="0" max="100" data-stop-offset="${i}" value="${Math.round(stop.offset * 100)}" aria-label="Position of colour stop ${i + 1}"><span>%</span><button data-remove-stop="${i}" ${g.stops.length <= 2 ? 'disabled' : ''} title="Remove colour stop ${i + 1}" aria-label="Remove colour stop ${i + 1}">×</button></div>`).join('')}</div><button class="wide" data-add-stop="true" ${g.stops.length >= 8 ? 'disabled' : ''}>+ Add colour stop</button><p class="note">Strength blends these colours with the base colour below. Up to 8 stops.</p></div>`
       : ''
   }`;
 }
 let gradientDraft = false;
+/** @param {PageElement} el A gradient angle or strength slider. */
 function updateGradientInput(el) {
-  editGradient(g => (g[el.dataset.gradientKey] = Number(el.value) / (el.dataset.gradientKey === 'strength' ? 100 : 1)));
+  editGradient(
+    g =>
+      (g[/** @type {'angle' | 'strength'} */ (el.dataset.gradientKey)] =
+        Number(el.value) / (el.dataset.gradientKey === 'strength' ? 100 : 1))
+  );
   const output = document.querySelector(`[data-gradient-output="${el.dataset.gradientKey}"]`);
   if (output) output.textContent = el.value + (el.dataset.gradientKey === 'angle' ? '°' : '%');
   const preview = document.querySelector('.gradient-preview');
@@ -81,15 +100,20 @@ document.addEventListener('input', ev => {
 });
 // Colour picker rows: team colours (saved with the design), recent colours
 // (remembered on this computer) and a few basics.
+/**
+ * @param {string} label
+ * @param {string[]} colours Swatch buttons, as markup.
+ */
 function swatchRow(label, colours, extra = '') {
   return `<div class="palette-group"><span class="palette-label">${label}</span><div class="palette">${colours.join('')}${extra}</div></div>`;
 }
+/** @param {string} value */
 function colourField(value) {
   const current = M.colour(value),
     recent = store.settings?.recentColours || [],
     // Basics use data-swatch; recent ones use data-pick-colour, so a colour shown in
     // two rows never makes a data-swatch lookup ambiguous.
-    swatch = (c, attrs = '', label = 'Paint ' + c, key = 'data-pick-colour') =>
+    swatch = (/** @type {string} */ c, attrs = '', label = 'Paint ' + c, key = 'data-pick-colour') =>
       `<button class="swatch" ${key}="${c}" ${attrs} style="background:${c}" title="${c.toUpperCase()}" aria-label="${label}"></button>`;
   return `${project ? `<div class="palette-group"><span class="palette-label">Livery colours</span>${liveryColourCards(current)}</div><span class="palette-label lc-other">Any other colour</span>` : ''}<div class="row"><input type="color" id="property-colour" value="${current}" aria-label="Selected colour"><input id="hex-colour" value="${current.toUpperCase()}" maxlength="7" aria-label="Hex colour"><button class="eyedropper" data-eyedropper="fill" title="Pick a colour from the screen" aria-label="Pick a colour from the screen">${icon('eyedropper')}</button></div>${project ? paintRefLine() : ''}${
     recent.length
@@ -105,20 +129,24 @@ function colourField(value) {
     )
   )}`;
 }
+/** @param {Livery.Layer} l */
 function outlineFields(l) {
   const width = l.outlineWidth || 0,
     colour = M.colour(l.outlineColour, '#ffffff');
   return `<div class="field outline-controls"><label for="outline-width">Outline width</label><div class="row"><input id="outline-width" type="number" min="0" max="500" step="0.5" value="${width}"><input type="color" id="outline-colour" value="${colour}" aria-label="Outline colour"><button class="eyedropper" data-eyedropper="outline" title="Pick the outline colour from the screen" aria-label="Pick the outline colour from the screen">${icon('eyedropper')}</button></div><p class="note">0 means no outline. The outline sits outside the edge, ideal for race numbers.</p></div>`;
 }
+/** @param {Livery.Layer} l */
 function shadowFields(l) {
   const s = M.shadowValues(l);
   return `<div class="field shadow-controls"><div class="row"><div class="field"><label for="shadow-x">Shadow X</label><input id="shadow-x" type="number" min="-200" max="200" step="0.5" value="${s.shadowX || 0}"></div><div class="field"><label for="shadow-y">Shadow Y</label><input id="shadow-y" type="number" min="-200" max="200" step="0.5" value="${s.shadowY || 0}"></div><div class="field"><label for="shadow-colour">Colour</label><input id="shadow-colour" type="color" value="${s.shadowColour || '#000000'}"></div></div><p class="note">A hard shadow offset behind the shape, outline included. 0 and 0 means no shadow.</p></div>`;
 }
+/** @param {Livery.Layer} l */
 function textStyleFields(l) {
   const t = M.textValues(l),
     bend = Math.round((t.textBend || 0) * 100);
   return `<div class="field text-style-controls"><label>When the width changes</label><div class="segmented"><button data-text-fit="stretch" aria-pressed="${t.textFit !== 'space'}">Stretch letters</button><button data-text-fit="space" aria-pressed="${t.textFit === 'space'}">Space letters</button></div><label class="gradient-range" for="text-bend"><span>Bend</span><output data-bend-output>${bend}%</output><input id="text-bend" type="range" min="-100" max="100" step="5" value="${bend}" aria-label="Text bend"></label><p class="note">Bend arches the text up or dips it down, for curved panels and roundels.</p></div>`;
 }
+/** @param {{ effect?: string, finish?: string }} obj */
 function finishFields(obj) {
   return `<div class="field"><label for="paint-effect">Paint effect</label><select id="paint-effect">${M.EFFECTS.map(k => `<option ${obj.effect === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="field"><label>Finish</label><div class="segmented">${M.FINISHES.map(k => `<button data-finish="${k}" aria-pressed="${obj.finish === k}">${k}</button>`).join('')}</div></div>`;
 }
@@ -189,6 +217,7 @@ function buildInspector() {
   dockInspector();
 }
 const inspectorFolderState = () => store.settings?.inspectorFolders || {};
+/** @param {Element} container */
 function rememberInspectorFolders(container) {
   const state = { ...inspectorFolderState() };
   let changed = false;
@@ -205,8 +234,10 @@ function rememberInspectorFolders(container) {
   }
 }
 
+/** @param {Element} container */
 function organiseInspector(container) {
-  const folders = new Map(),
+  const folders = /** @type {Map<string, HTMLDetailsElement>} */ (new Map()),
+    /** @type {Record<string, boolean>} Which folders are open the first time. */
     defaults = {
       paint: true,
       finish: false,
@@ -216,7 +247,7 @@ function organiseInspector(container) {
       curves: tool === 'nodes',
       reuse: false
     };
-  const folder = (key, title) => {
+  const folder = (/** @type {string} */ key, /** @type {string} */ title) => {
     if (folders.has(key)) return folders.get(key);
     const details = document.createElement('details');
     details.className = 'inspector-folder';
@@ -228,7 +259,7 @@ function organiseInspector(container) {
     folders.set(key, details);
     return details;
   };
-  for (const node of [...container.children]) {
+  for (const node of /** @type {PageElement[]} */ ([...container.children])) {
     if (node.classList.contains('heading')) continue;
     if (node.classList.contains('separator')) {
       node.remove();
@@ -315,6 +346,7 @@ document.addEventListener(
   },
   true
 );
+/** @returns {InspectorCopiedStyle | null} */
 function copyableAppearance() {
   const items = artworkSelection();
   if (items.length === 1) return { name: items[0].name, style: M.appearanceOf(items[0]) };
@@ -324,6 +356,7 @@ function copyableAppearance() {
   if (styles.length && styles.some(s => JSON.stringify(s) !== JSON.stringify(styles[0]))) return null;
   return { name: paintSelectionName(), style: styles[0] || M.appearanceOf(project) };
 }
+/** @returns {{ item: Livery.Paintable, mode: 'layer' | 'panel' | 'base' }[]} */
 function appearanceTargets() {
   const items = artworkSelection(),
     parts = paintRegions();
@@ -339,26 +372,37 @@ function canPasteAppearance() {
     appearanceTargets().some(
       ({ item, mode }) =>
         item &&
-        ((mode === 'layer' && appearanceClipboard.style.opacity !== undefined) ||
-          (!['image', 'vector'].includes(item.kind) && appearanceClipboard.style.paint))
+        ((mode === 'layer' &&
+          /** @type {InspectorCopiedStyle} */ (/** @type {unknown} */ (appearanceClipboard)).style.opacity !==
+            undefined) ||
+          (!['image', 'vector'].includes(item.kind) &&
+            /** @type {InspectorCopiedStyle} */ (/** @type {unknown} */ (appearanceClipboard)).style.paint))
     )
   );
 }
 function appearanceButtons() {
   const source = copyableAppearance();
-  return `<div class="appearance-buttons"><button data-action="copy-appearance" ${source ? '' : 'disabled'} title="${source ? 'Copy colour, gradient, finish and opacity; lines include stripe settings and text includes typeface.' : 'Select one artwork layer or a paint group with matching appearances.'}">Copy Appearance</button><button data-action="paste-appearance" ${canPasteAppearance() ? '' : 'disabled'} title="${appearanceClipboard ? 'Apply compatible settings from ' + e(appearanceClipboard.name) : 'Copy an appearance first.'}">Paste Appearance</button></div>`;
+  return `<div class="appearance-buttons"><button data-action="copy-appearance" ${source ? '' : 'disabled'} title="${source ? 'Copy colour, gradient, finish and opacity; lines include stripe settings and text includes typeface.' : 'Select one artwork layer or a paint group with matching appearances.'}">Copy Appearance</button><button data-action="paste-appearance" ${canPasteAppearance() ? '' : 'disabled'} title="${appearanceClipboard ? 'Apply compatible settings from ' + e(/** @type {InspectorCopiedStyle} */ (/** @type {unknown} */ (appearanceClipboard)).name) : 'Copy an appearance first.'}">Paste Appearance</button></div>`;
 }
 function copyAppearance() {
   const value = copyableAppearance();
   if (!value) return;
-  appearanceClipboard = M.clone(value);
+  appearanceClipboard = /** @type {Livery.Appearance} */ (/** @type {unknown} */ (M.clone(value)));
   renderInspector();
   toast('Appearance copied from ' + value.name + '.');
 }
 function pasteAppearance() {
   if (!canPasteAppearance()) return;
   const targets = appearanceTargets();
-  mutate(() => targets.forEach(({ item, mode }) => M.applyAppearance(item, appearanceClipboard.style, mode)));
+  mutate(() =>
+    targets.forEach(({ item, mode }) =>
+      M.applyAppearance(
+        item,
+        /** @type {InspectorCopiedStyle} */ (/** @type {unknown} */ (appearanceClipboard)).style,
+        mode
+      )
+    )
+  );
   toast('Appearance pasted.');
 }
 function dockInspector() {

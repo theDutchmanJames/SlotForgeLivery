@@ -104,6 +104,7 @@ document.addEventListener('keydown', ev => {
   }
 
   if (!mod) {
+    /** @type {Record<string, string>} */
     const map = { v: 'select', a: 'nodes', b: 'paint', r: 'rect', e: 'ellipse', p: 'polygon', l: 'line', h: 'hand' };
     if (map[k]) {
       setTool(map[k]);
@@ -161,7 +162,9 @@ async function init() {
       project ||= null;
       performance.mark('livery:project-loaded');
       await FontLibrary.loadAll(project);
-      currentView = (project ? Object.keys(project.template.views)[0] : null) || 'left';
+      currentView = /** @type {Livery.ViewName} */ (
+        (project ? Object.keys(project.template.views)[0] : null) || 'left'
+      );
       preparing = needsPreparation(activeView());
     }
     defaultPaintSelection();

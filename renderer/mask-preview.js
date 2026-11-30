@@ -1,10 +1,21 @@
 // MaskPreviewExports is the same object as window.MaskPreview; it lets type checking see its shape.
 const MaskPreviewExports = (function () {
   'use strict';
-  const entries = new Map(),
+  /**
+   * A mask drawn to a picture: loading, ready (href and image set) or failed.
+   * @typedef {{ status: 'loading' | 'ready' | 'failed', href?: string, image?: HTMLImageElement }} MaskPreviewEntry
+   */
+  const entries = /** @type {Map<string, MaskPreviewEntry>} */ (new Map()),
     width = 3000,
     height = 1800;
   let revision = 0;
+  /**
+   * The mask as a picture once it is drawn, until then the vector mask itself.
+   * @param {string} markup SVG markup that defines the mask
+   * @param {string} id the mask's id
+   * @param {string} key what the markup was made from; the same key reuses the picture
+   * @returns {string}
+   */
   function render(markup, id, key) {
     let entry = entries.get(key);
     if (!entry) {
@@ -20,6 +31,12 @@ const MaskPreviewExports = (function () {
     if (entry.status !== 'ready') return markup;
     return `<defs><mask id="${id}" data-preview-mask="true" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="600"><image href="${entry.href}" x="0" y="0" width="1000" height="600"/></mask></defs>`;
   }
+  /**
+   * @param {string} markup
+   * @param {string} id
+   * @param {string} key
+   * @param {MaskPreviewEntry} entry filled in when the picture is ready
+   */
   async function build(markup, id, key, entry) {
     let canvas;
     try {

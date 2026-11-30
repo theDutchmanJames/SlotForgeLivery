@@ -7,8 +7,14 @@
 // top and angled view with its panels already named, so a livery starts without setup. The car
 // goes into your Garage the first time you paint it (once per scale), and is used again after that.
 'use strict';
+/**
+ * A stock car: its key, kind (gt, prototype, formula or rally) and the car itself.
+ * @typedef {{ key: string, kind: string, template: Livery.Template }} ShowroomCar
+ */
 let showOpen = false,
+  /** @type {ShowroomCar[] | null} Loaded the first time the Showroom opens. */
   showCars = null,
+  /** @type {string | null} The key of the chosen car. */
   showPick = null,
   showKind = 'all';
 const SHOW_KINDS = [
@@ -18,8 +24,9 @@ const SHOW_KINDS = [
   ['formula', 'Formula'],
   ['rally', 'Rally & stock']
 ];
-const showKindName = kind => SHOW_KINDS.find(k => k[0] === kind)?.[1] || '';
+const showKindName = (/** @type {string} */ kind) => SHOW_KINDS.find(k => k[0] === kind)?.[1] || '';
 
+/** @returns {Promise<ShowroomCar[]>} */
 function loadStockCars() {
   if (showCars) return Promise.resolve(showCars);
   const ready = () => {
@@ -37,7 +44,12 @@ function loadStockCars() {
   });
 }
 // Pictures of a car's views, drawn once and shown as images (not as live drawings in the page).
+/** @type {Map<string, string>} Object URLs by 'car key:view'. */
 const showPictures = new Map();
+/**
+ * @param {ShowroomCar} car
+ * @param {Livery.ViewName} view
+ */
 function showPicture(car, view) {
   const key = car.key + ':' + view;
   if (!showPictures.has(key)) {
@@ -90,7 +102,7 @@ function renderShowroom() {
     shown = showCars.filter(c => showKind === 'all' || c.kind === showKind),
     car = showCars.find(c => c.key === showPick) || showCars[0],
     views = Object.keys(car.template.views),
-    panels = k => car.template.views[k].regions.filter(r => r.role === 'body').length,
+    panels = (/** @type {Livery.ViewName} */ k) => car.template.views[k].regions.filter(r => r.role === 'body').length,
     // What you typed stays while the same car is chosen.
     same = page.dataset.pick === car.key,
     typedName = same ? page.querySelector('#show-name')?.value : null,
@@ -115,16 +127,12 @@ function renderShowroom() {
         `<button class="sr-card ${c.key === car.key ? 'on' : ''}" data-show-pick="${c.key}" aria-pressed="${c.key === car.key}"><span class="sr-pic">${showPicture(c, 'angled')}</span><span class="sr-card-body"><b>${e(c.template.name)}</b><span class="sr-chip">${showKindName(c.kind)}</span></span></button>`
     )
     .join('')}</div></main>
-<aside class="sr-side" aria-label="${e(car.template.name)}"><div class="sr-big">${showPicture(car, 'angled')}</div><div class="sr-side-body"><div class="sr-title"><h2>${e(car.template.name)}</h2><span class="sr-chip sf">SlotForge</span></div><div class="sr-views">${[
-    'left',
-    'right',
-    'top'
-  ]
-    .filter(k => views.includes(k))
-    .map(k => `<div><span class="sr-pic">${showPicture(car, k)}</span><small>${M.LABELS[k]}</small></div>`)
-    .join(
-      ''
-    )}</div><p class="sr-note">${panels('left')} panels on each side, ${panels('top')} on top and ${panels('angled')} in the angled view, already named: paint them straight away. Glass, wheels and lights keep their colours.</p>
+<aside class="sr-side" aria-label="${e(car.template.name)}"><div class="sr-big">${showPicture(car, 'angled')}</div><div class="sr-side-body"><div class="sr-title"><h2>${e(car.template.name)}</h2><span class="sr-chip sf">SlotForge</span></div><div class="sr-views">${
+    /** @type {Livery.ViewName[]} */ (['left', 'right', 'top'])
+      .filter(k => views.includes(k))
+      .map(k => `<div><span class="sr-pic">${showPicture(car, k)}</span><small>${M.LABELS[k]}</small></div>`)
+      .join('')
+  }</div><p class="sr-note">${panels('left')} panels on each side, ${panels('top')} on top and ${panels('angled')} in the angled view, already named: paint them straight away. Glass, wheels and lights keep their colours.</p>
 <div class="field"><label for="show-name">Livery name</label><input id="show-name" maxlength="180" value="${e(name)}"></div>
 <div class="field"><label for="show-scale">Scale of your model</label><select id="show-scale">${CAR_SCALES.map(s => `<option ${s === scale ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
 <button class="primary sr-start" id="show-start">${icon('brush')}Start painting</button><p class="sr-note">The car is added to your Garage the first time you paint it.</p></div></aside>`;

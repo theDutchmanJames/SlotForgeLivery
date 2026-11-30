@@ -6,10 +6,19 @@
 // you are on, for what you have selected. Each item either does it or points at the control. A tour
 // dims the window and walks over the real controls step by step; ? opens every key on one sheet.
 'use strict';
+/**
+ * One line under "What you can do now": run does it, point shows where the control is.
+ * @typedef {{ label: string, run?: () => unknown, point?: string, tip?: string, when?: () => unknown }} HelpItem
+ */
+/** @typedef {{ at: string, title: string, text: string }} HelpTourStep */
+/** The tour being shown, or a single mark from Help here (id 'point'). */
+/** @typedef {{ id: string, steps: HelpTourStep[], at: number }} HelpTourState */
+/** A key by its label in HELP_KEYS, or a [label, keys] pair. */
+/** @typedef {string | [string, string]} HelpKeyRow */
 let helpOpen = false,
   helpShown = '',
-  helpItems = [],
-  helpTour = null,
+  helpItems = /** @type {HelpItem[]} */ ([]),
+  helpTour = /** @type {HelpTourState | null} */ (null),
   helpKeysOpen = false,
   helpQueued = false,
   appVersion = '';
@@ -70,8 +79,10 @@ const HELP_KEYS = [
     ]
   ]
 ];
-const keyLabel = name => HELP_KEYS.flatMap(([, list]) => list).find(([label]) => label === name);
+const keyLabel = (/** @type {string} */ name) =>
+  HELP_KEYS.flatMap(([, list]) => list).find(([label]) => label === name);
 // "Ctrl Shift Z" → three keys; a word starting with ~ is a mouse action, written out.
+/** @param {string} keys */
 function keyHTML(keys) {
   return keys
     .split(' ')
@@ -81,11 +92,11 @@ function keyHTML(keys) {
       else if (last?.text !== undefined && !/^[A-Z]|^[←↑→↓?]/.test(word)) last.text += ' ' + word;
       else parts.push({ key: word });
       return parts;
-    }, [])
+    }, /** @type {{ key?: string, text?: string }[]} */ ([]))
     .map(p => (p.key ? `<kbd>${e(p.key)}</kbd>` : `<span class="hp-mouse">${e(p.text)}</span>`))
     .join('');
 }
-const keyRows = list =>
+const keyRows = (/** @type {HelpKeyRow[]} */ list) =>
   list
     .map(name => (typeof name === 'string' ? keyLabel(name) : name))
     .filter(Boolean)
@@ -96,8 +107,8 @@ const keyRows = list =>
     .join('');
 
 // ------------------------------------------------------------------------ Where you are
-const pageShown = id => !!document.getElementById(id) && !document.getElementById(id).hidden;
-const firstVisible = selector =>
+const pageShown = (/** @type {string} */ id) => !!document.getElementById(id) && !document.getElementById(id).hidden;
+const firstVisible = (/** @type {string} */ selector) =>
   [...document.querySelectorAll(selector)].find(el => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && !el.closest('[hidden]');
@@ -105,7 +116,7 @@ const firstVisible = selector =>
 // Paints the selection with the first livery colour, or points at the cards when there are none.
 // What Help here shows: where you are, what you can do now, what is good to know, a tour and keys.
 // An item with run does it; an item with point shows where the control is.
-/** @returns {{ where: string, sub: string, can?: any[], know?: string[], tour?: string, keys?: any }} */
+/** @returns {{ where: string, sub: string, can?: HelpItem[], know?: string[], tour?: string, keys?: HelpKeyRow[] }} */
 function helpContext() {
   if (settingsOpen)
     return {
@@ -431,6 +442,7 @@ function toggleHelp(open = !helpOpen) {
 }
 
 // ------------------------------------------------------------------------ Tours
+/** @type {Record<string, { about: string, steps: HelpTourStep[] }>} */
 const HELP_TOURS = {
   studio: {
     about: 'A short walk past the parts of the Paint Studio, on your own livery.',
@@ -498,6 +510,7 @@ const HELP_TOURS = {
     ]
   }
 };
+/** @param {string} id */
 function startTour(id) {
   const steps = (HELP_TOURS[id]?.steps || []).filter(s => firstVisible(s.at));
   if (!steps.length) return toast('Nothing to show here yet.');
@@ -505,6 +518,7 @@ function startTour(id) {
   drawTour();
 }
 // A single mark from Help here: points at one control.
+/** @param {HelpItem} item */
 function pointAt(item) {
   const el = firstVisible(item.point);
   if (!el) return;
@@ -517,6 +531,7 @@ function endTour() {
   $('#help-tour').hidden = true;
   $('#help-tour').replaceChildren();
 }
+/** @returns {void} */
 function drawTour() {
   const box = $('#help-tour');
   if (!helpTour) return endTour();
@@ -532,14 +547,18 @@ function drawTour() {
   box.querySelector('[data-tour-next]').focus();
 }
 // Beside the control when there is room, else below or above it, else inside its top corner.
+/**
+ * @param {HTMLElement} coach
+ * @param {DOMRect} r
+ */
 function placeCoach(coach, r) {
   const w = coach.offsetWidth,
     h = coach.offsetHeight,
     vw = innerWidth,
     vh = innerHeight,
     gap = 16,
-    clampY = y => Math.max(8, Math.min(vh - h - 8, y)),
-    clampX = x => Math.max(8, Math.min(vw - w - 8, x));
+    clampY = (/** @type {number} */ y) => Math.max(8, Math.min(vh - h - 8, y)),
+    clampX = (/** @type {number} */ x) => Math.max(8, Math.min(vw - w - 8, x));
   let x, y;
   if (r.right + gap + w < vw - 8 && r.width < vw * 0.5) [x, y] = [r.right + gap, clampY(r.top)];
   else if (r.left - gap - w > 8 && r.width < vw * 0.5) [x, y] = [r.left - gap - w, clampY(r.top)];

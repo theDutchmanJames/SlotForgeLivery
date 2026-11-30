@@ -2,6 +2,12 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/** An item of one of the library lists (store.templates, liveries, assets or fonts). */
+/** @typedef {Livery.Template | Livery.SavedLivery | Livery.Asset | Livery.FontAsset} EventsLibraryItem */
+/**
+ * @param {number} factor Above 1 zooms in.
+ * @param {Livery.Point} [point] The artboard point that stays put; the middle of the view by default.
+ */
 function zoom(factor, point = { x: viewBox.x + viewBox.w / 2, y: viewBox.y + viewBox.h / 2 }) {
   if (!drag && !zoomSurface) {
     const rect = art.getBoundingClientRect();
@@ -41,7 +47,7 @@ document.addEventListener('click', async ev => {
     if (b.dataset.linePreset) {
       const preset = LINE_PRESETS.find(p => p.id === b.dataset.linePreset);
       if (preset)
-        editLine(s => {
+        editLine((/** @type {Livery.LineStyle} */ s) => {
           const old = s.stripes;
           s.stripes = preset.widths.map((width, i) => ({
             width,
@@ -52,19 +58,19 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.lineAdd) {
-      editLine(s => {
+      editLine((/** @type {Livery.LineStyle} */ s) => {
         if (s.stripes.length < 5) s.stripes.push({ width: 4 });
       });
       return;
     }
     if (b.dataset.lineRemove !== undefined) {
-      editLine(s => {
+      editLine((/** @type {Livery.LineStyle} */ s) => {
         if (s.stripes.length > 1) s.stripes.splice(Number(b.dataset.lineRemove), 1);
       });
       return;
     }
     if (b.dataset.lineInherit !== undefined) {
-      editLine(s => delete s.stripes[Number(b.dataset.lineInherit)].colour);
+      editLine((/** @type {Livery.LineStyle} */ s) => delete s.stripes[Number(b.dataset.lineInherit)].colour);
       return;
     }
     if (b.dataset.fillType) {
@@ -76,7 +82,7 @@ document.addEventListener('click', async ev => {
     }
     if (b.dataset.addStop) {
       mutate(() =>
-        editGradient(g => {
+        editGradient((/** @type {Livery.Gradient} */ g) => {
           if (g.stops.length >= 8) return;
           let index = 0;
           for (let i = 1; i < g.stops.length - 1; i++)
@@ -94,7 +100,7 @@ document.addEventListener('click', async ev => {
     }
     if (b.dataset.removeStop !== undefined) {
       mutate(() =>
-        editGradient(g => {
+        editGradient((/** @type {Livery.Gradient} */ g) => {
           if (g.stops.length > 2) g.stops.splice(Number(b.dataset.removeStop), 1);
         })
       );
@@ -115,7 +121,10 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.action) {
-      const result = actions[b.dataset.action]?.();
+      // Any action by its name. Actions return all sorts; only a promise has catch, and its failure is reported.
+      const result = /** @type {Partial<Promise<unknown>> | undefined} */ (
+        /** @type {Record<string, (() => unknown) | undefined>} */ (actions)[b.dataset.action]?.()
+      );
       if (result?.catch) result.catch(reportError);
       return;
     }
@@ -133,7 +142,7 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.view) {
-      const k = b.dataset.view;
+      const k = /** @type {Livery.ViewName} */ (b.dataset.view);
       if (project.template.views[k]) {
         currentView = k;
         resetViewSelection();
@@ -236,7 +245,7 @@ document.addEventListener('click', async ev => {
     }
     if (b.dataset.role) {
       mutate(() => {
-        region().role = b.dataset.role;
+        region().role = /** @type {Livery.Region['role']} */ (b.dataset.role);
         delete region().colour;
         updateBounds();
       });
@@ -281,7 +290,7 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.libraryExport) {
-      const a = store[libraryTab].find(a => a.id === b.dataset.libraryExport);
+      const a = /** @type {EventsLibraryItem[]} */ (store[libraryTab]).find(a => a.id === b.dataset.libraryExport);
       exportPackage(
         { templates: 'template', liveries: 'livery', assets: 'asset', fonts: 'font' }[libraryTab],
         a,
@@ -296,7 +305,7 @@ document.addEventListener('click', async ev => {
         'Remove library item?',
         'Existing projects keep their own copy of this item.',
         () => {
-          store[tab] = store[tab].filter(a => a.id !== id);
+          store[tab] = /** @type {EventsLibraryItem[]} */ (store[tab]).filter(a => a.id !== id);
           scheduleSave();
           openLibrary(tab);
         },
@@ -346,7 +355,7 @@ document.addEventListener('change', async ev => {
       return;
     }
     if (el.id === 'line-total') {
-      editLine(s => {
+      editLine((/** @type {Livery.LineStyle} */ s) => {
         const total = s.stripes.reduce((sum, a) => sum + a.width, 0) + s.gap * (s.stripes.length - 1),
           scale = M.number(el.value, 12, 0.5, 1000) / total;
         s.stripes.forEach(a => (a.width *= scale));
@@ -355,19 +364,24 @@ document.addEventListener('change', async ev => {
       return;
     }
     if (el.id === 'line-gap') {
-      editLine(s => (s.gap = M.number(el.value, 4, 0, 200)));
+      editLine((/** @type {Livery.LineStyle} */ s) => (s.gap = M.number(el.value, 4, 0, 200)));
       return;
     }
     if (el.id === 'line-cap') {
-      editLine(s => (s.cap = el.value === 'round' ? 'round' : 'butt'));
+      editLine((/** @type {Livery.LineStyle} */ s) => (s.cap = el.value === 'round' ? 'round' : 'butt'));
       return;
     }
     if (el.dataset.lineWidth !== undefined) {
-      editLine(s => (s.stripes[Number(el.dataset.lineWidth)].width = M.number(el.value, 12, 0.5, 200)));
+      editLine(
+        (/** @type {Livery.LineStyle} */ s) =>
+          (s.stripes[Number(el.dataset.lineWidth)].width = M.number(el.value, 12, 0.5, 200))
+      );
       return;
     }
     if (el.dataset.lineColour !== undefined) {
-      editLine(s => (s.stripes[Number(el.dataset.lineColour)].colour = M.colour(el.value)));
+      editLine(
+        (/** @type {Livery.LineStyle} */ s) => (s.stripes[Number(el.dataset.lineColour)].colour = M.colour(el.value))
+      );
       return;
     }
     if (el.id === 'paint-preview') {
@@ -386,12 +400,19 @@ document.addEventListener('change', async ev => {
       return;
     }
     if (el.dataset.stopColour !== undefined) {
-      mutate(() => editGradient(g => (g.stops[Number(el.dataset.stopColour)].colour = M.colour(el.value))));
+      mutate(() =>
+        editGradient(
+          (/** @type {Livery.Gradient} */ g) => (g.stops[Number(el.dataset.stopColour)].colour = M.colour(el.value))
+        )
+      );
       return;
     }
     if (el.dataset.stopOffset !== undefined) {
       mutate(() =>
-        editGradient(g => (g.stops[Number(el.dataset.stopOffset)].offset = M.number(el.value, 0, 0, 100) / 100))
+        editGradient(
+          (/** @type {Livery.Gradient} */ g) =>
+            (g.stops[Number(el.dataset.stopOffset)].offset = M.number(el.value, 0, 0, 100) / 100)
+        )
       );
       return;
     }

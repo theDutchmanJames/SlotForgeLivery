@@ -4,11 +4,25 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * One coat of the painting order: a colour with its paint, and where it is used.
+ * @typedef {{ colour: string, ref: string, uses: string[] }} WorkshopPaintStep
+ */
+/**
+ * What the paint catalogue chooses a paint for.
+ * @typedef {object} WorkshopPaintTarget
+ * @property {string | null} forColour The livery colour's hex, or null for the selection.
+ * @property {string} hex
+ * @property {string | null} name
+ * @property {string} [ref] The paint chosen now.
+ */
+/** One page of a true-size PDF. @typedef {{ title: string, project: Livery.Project, id: string }} WorkshopTrueSizePage */
 
 // ---------------------------------------------------------------- Real size
 // Each view stores how wide the car is on the real shell (mm). Sizes and the
 // rulers then read in millimetres for that view.
 const viewMm = (view = activeView()) => M.mmPerUnit(view);
+/** @param {number} value */
 function formatMm(value) {
   return value >= 100 ? value.toFixed(0) : value.toFixed(1);
 }
@@ -17,6 +31,7 @@ function realSizeFields() {
     mm = v?.realWidthMm || '';
   return `<div class="field real-size-controls"><label for="real-width">Real width of this view (mm)</label><input id="real-width" type="number" min="1" max="3000" step="0.5" value="${mm}" placeholder="e.g. 142 for a 1:32 shell"><p class="note">Measure the real body nose to tail (or side to side for front, rear and top views). Sizes and rulers then show millimetres, and true-size printing becomes available.</p></div>`;
 }
+/** @param {Livery.Layer} l */
 function mmReadout(l) {
   const mm = viewMm();
   if (!mm) return '';
@@ -56,8 +71,9 @@ function paintRefLine() {
 // (Browse all paints… in its editor). Closest paints first; "I have it" marks the paints you
 // own, and the shopping list beside it is what this livery still needs.
 let paintBrand = 'Closest',
-  paintTarget = null;
+  paintTarget = /** @type {WorkshopPaintTarget | null} */ (null);
 const PAINT_VIEWS = ['Closest', 'All', ...PaintCatalogue.BRANDS, 'My paints', 'Paints I have'];
+/** @param {{ forColour?: string }} [opts] forColour: choose for this livery colour. */
 function openPaintCatalogue(opts = {}) {
   if (!project) return;
   const forColour = opts.forColour ? liveryColour(opts.forColour) : null,
@@ -196,15 +212,20 @@ document.addEventListener('click', ev => {
 });
 
 // ---------------------------------------------- Painting order and masking
+/** @param {string} hex */
 const lightness = hex => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 // One step per distinct paint, lightest first: light colours are sprayed
 // before darker ones are masked and sprayed over them.
+/**
+ * @param {Livery.Project} [p]
+ * @returns {WorkshopPaintStep[]}
+ */
 function paintingSteps(p = project) {
-  const steps = new Map(),
-    add = (hex, ref, use) => {
+  const steps = /** @type {Map<string, WorkshopPaintStep>} */ (new Map()),
+    add = (/** @type {string} */ hex, /** @type {string | undefined} */ ref, /** @type {string} */ use) => {
       if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return;
       const colour = hex.toLowerCase(),
         key = colour + '|' + (ref || ''),
@@ -213,11 +234,11 @@ function paintingSteps(p = project) {
       steps.set(key, step);
     };
   add(p.base, p.paintRef, 'Base colour (whole body)');
-  for (const [k, v] of Object.entries(p.template.views))
+  for (const [k, v] of /** @type {[Livery.ViewName, Livery.CarView][]} */ (Object.entries(p.template.views)))
     for (const r of v?.regions || [])
       if (r.role === 'body' && r.colour && r.paintVisible !== false)
         add(r.colour, r.paintRef, `${r.partLabel || r.name} (${M.LABELS[k]})`);
-  for (const [k, list] of Object.entries(p.views))
+  for (const [k, list] of /** @type {[Livery.ViewName, Livery.Layer[]][]} */ (Object.entries(p.views)))
     for (const l of list || []) {
       if (l.visible === false || ['image', 'vector'].includes(l.kind)) continue;
       add(l.fill, l.paintRef, `${l.name} (${M.LABELS[k]})`);
@@ -232,9 +253,16 @@ function paintingSteps(p = project) {
 }
 // A copy of the design where only `colour` keeps its paint; everything else
 // is blank, and decals are hidden. `ink` replaces the colour (black masks).
+/**
+ * @param {Livery.Project} p
+ * @param {string} colour Lower-case hex.
+ * @param {string} [blank]
+ * @param {string | null} [ink]
+ */
 function isolateColour(p, colour, blank = '#e4e8ec', ink = null) {
   const c = M.snapshotCopy(p),
-    keep = hex => String(hex || '').toLowerCase() === colour;
+    keep = (/** @type {string | undefined} */ hex) => String(hex || '').toLowerCase() === colour;
+  /** @param {string | undefined} hex */
   const paint = hex => (keep(hex) ? ink || hex : blank);
   c.base = paint(c.base);
   delete c.fillType;
@@ -265,7 +293,13 @@ function isolateColour(p, colour, blank = '#e4e8ec', ink = null) {
   return c;
 }
 // Whether a colour is painted anywhere in one view (read directly, without copying the livery).
+/**
+ * @param {Livery.Project} p
+ * @param {Livery.ViewName} k
+ * @param {string} colour Lower-case hex.
+ */
 function usesColourInView(p, k, colour) {
+  /** @param {string | undefined} hex */
   const is = hex => String(hex || '').toLowerCase() === colour;
   return (
     is(p.base) ||
@@ -280,7 +314,7 @@ function usesColourInView(p, k, colour) {
 }
 function paintingOrderHTML(p = project) {
   const steps = paintingSteps(p),
-    views = M.VIEWS.filter(k => p.template.views[k]),
+    views = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => p.template.views[k]),
     decals = Object.values(p.views)
       .flat()
       .filter(l => ['image', 'vector'].includes(l.kind) && l.visible !== false);
@@ -308,7 +342,7 @@ const PAINTING_ORDER_CSS =
 function trueSizeDialog() {
   if (!project || !activeView()) return;
   // M.mmPerUnit, not viewMm: viewMm(undefined) would fall back to the active view.
-  const views = M.VIEWS.filter(k => M.mmPerUnit(project.template.views[k]));
+  const views = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => M.mmPerUnit(project.template.views[k]));
   if (!views.length)
     return toast('Set the real width of a view first (Workshop & reuse → Real size), then print at true size.');
   openDialog(
@@ -320,7 +354,7 @@ function trueSizeDialog() {
   $('#dialog').classList.add('monitor-dialog');
   // The preview draws the same pages the PDF will hold, small.
   const refresh = () => {
-    const key = $('#true-view').value,
+    const key = /** @type {Livery.ViewName} */ ($('#true-view').value),
       pages = trueSizePages(project, key, { masks: $('#true-masks').checked, design: $('#true-design').checked }),
       b = project.template.views[key].bounds;
     $('#true-preview').innerHTML = pages.length
@@ -338,7 +372,7 @@ function trueSizeDialog() {
   for (const id of ['true-view', 'true-masks', 'true-design']) $('#' + id).onchange = refresh;
   refresh();
   $('#true-export').onclick = async () => {
-    const key = $('#true-view').value,
+    const key = /** @type {Livery.ViewName} */ ($('#true-view').value),
       masks = $('#true-masks').checked,
       design = $('#true-design').checked;
     if (!masks && !design) return toast('Choose masks, the design, or both.');
@@ -351,8 +385,13 @@ function trueSizeDialog() {
 }
 // The pages of a true-size PDF: the full design and one mask per colour. The PDF and the
 // preview in the Print at true size window both draw this list.
+/**
+ * @param {Livery.Project} p
+ * @param {Livery.ViewName} key
+ * @param {{ masks?: boolean, design?: boolean }} [options]
+ */
 function trueSizePages(p, key, { masks = true, design = true } = {}) {
-  const pages = [];
+  const pages = /** @type {WorkshopTrueSizePage[]} */ ([]);
   if (design) pages.push({ title: p.name + ' · full design', project: p, id: 'true-design' });
   if (masks)
     paintingSteps(p)
@@ -366,6 +405,10 @@ function trueSizePages(p, key, { masks = true, design = true } = {}) {
       );
   return pages;
 }
+/**
+ * @param {Livery.Project} p
+ * @param {Livery.ViewName} key
+ */
 function trueSizePaper(p, key) {
   const view = p.template.views[key],
     mm = M.mmPerUnit(view),
@@ -377,6 +420,11 @@ function trueSizePaper(p, key) {
       ? 'A3 landscape'
       : 'A2 landscape';
 }
+/**
+ * @param {Livery.Project} p
+ * @param {Livery.ViewName} key
+ * @param {{ masks?: boolean, design?: boolean }} [options]
+ */
 function trueSizeHTML(p, key, { masks = true, design = true } = {}) {
   const view = p.template.views[key],
     mm = M.mmPerUnit(view),
@@ -384,7 +432,7 @@ function trueSizeHTML(p, key, { masks = true, design = true } = {}) {
     width = b.w * mm,
     height = b.h * mm,
     page = trueSizePaper(p, key),
-    sheet = (title, project, id) =>
+    sheet = (/** @type {string} */ title, /** @type {Livery.Project} */ project, /** @type {string} */ id) =>
       `<section class="sheet"><div class="brand">SLOTFORGE LIVERY · TRUE SIZE · ${M.LABELS[key].toUpperCase()} VIEW</div><h2>${e(title)}</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}" width="${width}mm" height="${height}mm">${V.renderView(project, key, { id })}</svg><div class="bar"><span></span>50 mm · ${e(p.template.name)} · ${formatMm(width)} × ${formatMm(height)} mm</div></section>`;
   const pages = trueSizePages(p, key, { masks, design }).map(pg => sheet(pg.title, pg.project, pg.id));
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:;"><title>${e(p.name)} true size</title><style>@page{size:${page};margin:10mm}body{font:11px Arial,sans-serif;color:#1f2a35;margin:0}.sheet{break-after:page}.sheet:last-child{break-after:auto}.brand{font-size:10px;letter-spacing:2px;color:#d84149}h2{font-size:14px;margin:4px 0 8px}svg{display:block}.bar{display:flex;align-items:center;gap:8px;margin-top:6mm;color:#596573}.bar span{display:inline-block;width:50mm;height:3mm;background:#1f2a35}</style></head><body>${pages.join('')}</body></html>`;
@@ -400,7 +448,7 @@ function decalScale() {
 }
 function decalUnits() {
   const chosen = artworkSelection().length ? artworkSelection() : layers().filter(l => l.visible !== false);
-  const units = new Map();
+  const units = /** @type {Map<string, Livery.Layer[]>} */ (new Map());
   for (const l of chosen) {
     const key = l.groupId && chosen.filter(a => a.groupId === l.groupId).length > 1 ? 'g:' + l.groupId : l.id;
     if (!units.has(key)) units.set(key, []);

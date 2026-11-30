@@ -2,9 +2,16 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * Moves the selection from where it was when the drag began.
+ * @param {Livery.Layer[]} originals Copies of the layers as they were.
+ * @param {number} dx
+ * @param {number} dy
+ */
 function moveArtwork(originals, dx, dy) {
   const ids = new Set(originals.map(l => l.id)),
     byId = new Map(layers().map(l => [l.id, l])),
+    /** @type {Map<string, boolean>} Whether every member of a group is moving. */
     whole = new Map();
   for (const l of layers()) if (l.groupId) whole.set(l.groupId, (whole.get(l.groupId) ?? true) && ids.has(l.id));
   for (const original of originals) {
@@ -24,6 +31,10 @@ function artworkSelection() {
   if (multiSelected.size > 1 && multiSelected.has(selected)) return layers().filter(l => multiSelected.has(l.id));
   return layers().filter(l => l.id === selected);
 }
+/**
+ * @param {string | null} key A layer id, or 'group:' and a group id.
+ * @param {boolean} [add] Add to (or take from) the selection instead.
+ */
 function chooseArtwork(key, add = false) {
   selectedNode = null;
   const items = key?.startsWith('group:')
@@ -46,7 +57,7 @@ function chooseArtwork(key, add = false) {
 function artworkRows() {
   const chosen = new Set(artworkSelection().map(l => l.id)),
     seen = new Set();
-  const row = (l, child = false) =>
+  const row = (/** @type {Livery.Layer} */ l, child = false) =>
     `<div class="layer-row ${child ? 'artwork-child' : ''} ${chosen.has(l.id) ? 'active' : ''}" draggable="true" data-sort-key="${l.id}" data-sort-parent="${child ? l.groupId : ''}"><span class="layer-grip" aria-hidden="true">⠿</span><button data-visible="${l.id}" aria-label="Toggle ${e(l.name)}" style="opacity:${l.visible !== false ? 1 : 0.35}">${icon('eye')}</button><button class="layer-name" data-select-layer="${l.id}">${e(l.name)}</button>${l.pairLink ? `<button class="layer-pair" data-pair-open="${l.id}" title="On another side too, kept in step: choose how" aria-label="${e(l.name)} on both sides">⇄</button>` : ''}<button class="layer-lock ${l.locked ? 'on' : ''}" data-lock-layer="${l.id}" aria-pressed="${!!l.locked}" aria-label="${l.locked ? 'Unlock' : 'Lock'} ${e(l.name)}" title="${l.locked ? 'Locked: click to unlock' : 'Lock so it cannot be moved on the canvas'}">${icon('lock')}</button></div>`;
   return [...layers()]
     .reverse()
@@ -71,6 +82,7 @@ function artworkRows() {
 function alignmentUnits() {
   const items = artworkSelection(),
     ids = new Set(items.map(l => l.id)),
+    /** @type {Map<string, Livery.Layer[]>} */
     units = new Map();
   for (const l of items) {
     const complete =
@@ -84,6 +96,7 @@ function alignmentUnits() {
   }
   return [...units.values()];
 }
+/** @param {string} mode One of M.ALIGN_MODES. */
 function alignArtwork(mode) {
   const units = alignmentUnits();
   if (!units.length) return;
@@ -95,6 +108,7 @@ function alignArtwork(mode) {
     moves = M.alignmentMoves(boxes, mode, target);
   mutate(() => units.forEach((u, i) => moveArtwork(M.clone(u), moves[i].dx, moves[i].dy)));
 }
+/** @param {number} count How many items are selected. */
 function alignFields(count) {
   const modes = [
     ['left', 'Left'],
@@ -106,6 +120,7 @@ function alignFields(count) {
   ];
   return `<div class="align-controls"><div class="align-grid">${modes.map(([mode, label]) => `<button data-align="${mode}" title="Align ${label.toLowerCase()}">${label}</button>`).join('')}</div>${count >= 3 ? '<div class="row"><button data-align="across">Space across</button><button data-align="down">Space down</button></div>' : ''}<p class="note">${count > 1 ? 'Aligns the selected items with each other.' : 'Aligns to the car body. Select several items to align them with each other.'}</p></div>`;
 }
+/** @param {Element} box The inspector. */
 function renderMultiArtwork(box) {
   const items = artworkSelection(),
     group = selected?.startsWith('group:'),
@@ -114,15 +129,18 @@ function renderMultiArtwork(box) {
   box.innerHTML = `<div class="heading"><span class="section-icon">${icon('folder')}</span><div><strong>${e(name)}</strong><small>${items.length} separate editable elements</small></div></div>${group ? fitFields() : ''}<p class="note">Drag the selection to move it together. Expand a group in Layers to edit its individual elements.</p>${group ? `<div class="field"><label for="art-group-name">Group name</label><input id="art-group-name" value="${e(name)}"></div>` : ''}${items.some(l => !['image', 'vector'].includes(l.kind)) ? `${fillFields(currentPaint())}<div class="field"><label>Base colour · selected shapes</label>${colourField(currentPaint().fill)}</div>${finishFields(currentPaint())}` : ''}<details class="inspector-folder" open><summary>Align & distribute</summary>${alignFields(alignmentUnits().length)}</details><details class="inspector-folder" open><summary>Scale selection</summary><div class="row"><div class="field"><label for="group-width">Width</label><input id="group-width" type="number" min="2" value="${Number(b.w.toFixed(2))}"></div><div class="field"><label for="group-height">Height</label><input id="group-height" type="number" min="2" value="${Number(b.h.toFixed(2))}"></div></div><div class="row"><input id="group-scale" type="number" min="1" max="10000" value="100" aria-label="Scale percent"><span>%</span><button data-action="scale-artwork">Apply</button></div><p class="note">Proportions stay linked. Drag the selection’s corner to resize all elements together.</p></details><div class="row"><button data-action="${group ? 'ungroup-artwork' : 'group-artwork'}">${group ? 'Ungroup' : 'Group selection'}</button><button data-action="duplicate">${icon('copy')}Duplicate</button></div><button class="wide primary" style="margin-top:10px" data-action="save-asset">${icon('folder')}Add to Library</button><p class="note" style="margin-top:8px">The library copy keeps each shape, colour, rotation and position separately.</p><div class="separator"></div><h3>Layers · ${M.LABELS[currentView]} view</h3><div class="layer-list"><div class="layer-row locked">${icon('eye')}Body details ${icon('lock')}</div>${artworkRows()}${paintLayerRows()}<div class="layer-row"><button data-action="base" class="layer-name">Base paint</button></div></div><div class="layer-actions"><button data-action="delete">${icon('trash')}Delete selection</button><button data-action="save-asset">Add to Library</button></div><p class="note">Shift-click layers or shapes to select several.</p>`;
   dockInspector();
 }
+/** @param {Livery.Layer[]} copies */
 function replaceScaledArtwork(copies) {
   const byId = new Map(copies.map(l => [l.id, l]));
   project.views[currentView] = layers().map(l => byId.get(l.id) || l);
 }
+/** @param {number} factor */
 function scaleSelectedArtwork(factor) {
   if (artworkSelection().some(l => l.locked)) return toast('Unlock the layer to resize it.');
   const copies = M.scaleArtwork(artworkSelection(), factor);
   mutate(() => replaceScaledArtwork(copies));
 }
+/** @param {Livery.Layer} l */
 function stripGroup(l) {
   M.bakeGroupPose(l);
   delete l.groupId;
@@ -205,6 +223,7 @@ function duplicateArtwork() {
     }
   });
 }
+/** @param {Livery.Layer} layer */
 function fontOptions(layer) {
   const fonts = [...(store.fonts || [])];
   if (layer.fontData && !fonts.some(f => f.fontData.family === layer.fontData.family))
@@ -216,9 +235,11 @@ function fontOptions(layer) {
       : '')
   );
 }
+/** @param {{ fontData: Livery.FontData }} item */
 function fontPreview(item) {
   return `<div style="font-family:'${item.fontData.family}';font-size:42px;font-weight:normal">Aa 27</div>`;
 }
+/** @param {Livery.FontAsset} item */
 function useFont(item) {
   const data = { ...M.clone(item.fontData), name: item.name },
     l = selection();
@@ -241,6 +262,7 @@ function useFont(item) {
     );
   else toast('This font is ready in the text typeface menu. Open a prepared car to use it.');
 }
+/** @param {Iterable<File>} files Font files the user chose. */
 async function importFonts(files) {
   const owner = project?.id,
     layerId = selection()?.kind === 'text' ? selection().id : null,
@@ -265,6 +287,7 @@ async function importFonts(files) {
   else render();
   toast(imported.length === 1 ? 'Font ready in My fonts.' : imported.length + ' fonts ready in My fonts.');
 }
+/** @param {Livery.Asset} a */
 function assetPreview(a) {
   if (a.type === 'image') return `<img src="${e(a.src)}" alt="">`;
   const items = a.type === 'group' ? a.layers : [a.layer],

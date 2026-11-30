@@ -12,6 +12,13 @@ function orderScope() {
     ? items[0].groupId
     : null;
 }
+/**
+ * The layers of this view with the selection moved; nothing changes yet.
+ * @param {string} action front, back, forward, backward or drop.
+ * @param {string | null} [target] For drop: the unit to drop next to.
+ * @param {string} [side] For drop: 'above' or 'below'.
+ * @param {string | null} [scope] A group id to reorder within.
+ */
 function reordered(action, target = null, side = 'above', scope = orderScope()) {
   return M.reorderArtwork(
     layers(),
@@ -22,6 +29,7 @@ function reordered(action, target = null, side = 'above', scope = orderScope()) 
     scope
   );
 }
+/** @param {Livery.Layer[]} next */
 function commitOrder(next) {
   if (next.every((l, i) => l.id === layers()[i]?.id)) return;
   const scroll = $('#layers-panel .layer-list')?.scrollTop || 0;
@@ -29,6 +37,7 @@ function commitOrder(next) {
   const list = $('#layers-panel .layer-list');
   if (list) list.scrollTop = scroll;
 }
+/** @param {string} action */
 function reorder(action) {
   commitOrder(reordered(action));
 }
@@ -46,9 +55,15 @@ function orderButtons() {
     )
     .join('')}</div>`;
 }
+/** @type {{ scope: string | null, ids: string[], projectId: string, view: Livery.ViewName } | null} A row being dragged in Layers. */
 let layerDrag = null;
 // A drag that starts on selected text has a text node as its target.
-const dragElement = ev => (ev.target.nodeType === 1 ? ev.target : ev.target.parentElement || document.body);
+const dragElement = (/** @type {DragEvent} */ ev) =>
+  /** @type {Element} */ (
+    /** @type {Node} */ (ev.target).nodeType === 1
+      ? ev.target
+      : /** @type {Node} */ (ev.target).parentElement || document.body
+  );
 function clearLayerDrop() {
   document
     .querySelectorAll('.layer-drop-above,.layer-drop-below,.layer-dragging')

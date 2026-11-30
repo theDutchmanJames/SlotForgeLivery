@@ -8,18 +8,31 @@
 // called "Name (2)", and the details show yours next to it. Each item has its next step (open it,
 // a new livery on a car, use the artwork); one item or the whole package can be sent back.
 'use strict';
-let garageArrival = null,
+/**
+ * One item that came in: clash is the id of your item with the same name, if any.
+ * @typedef {{ bucket: Livery.Bucket, id: string, clash: string | null }} ArrivalItem
+ */
+/**
+ * The package that came in: its file name, when it was exported, what was added and the ids
+ * of your own cars that were used instead of adding the same car again.
+ * @typedef {{ file: string, exported: string | null, items: ArrivalItem[], yours: string[] }} ArrivalPackage
+ */
+let /** @type {ArrivalPackage | null} */
+  garageArrival = null,
+  /** @type {string | null} The chosen item as 'bucket:id'. */
   arrivalPick = null;
+/** @type {Livery.Bucket[]} */
 const ARRIVAL_BUCKETS = ['projects', 'templates', 'liveries', 'assets', 'fonts'],
+  /** @type {Record<Livery.Bucket, string>} */
   ARRIVAL_LABEL = { projects: 'livery', templates: 'car', liveries: 'saved design', assets: 'artwork', fonts: 'font' };
 
 // The same car: the same name, scale, views and panels (their role, name and size). The drawing's
 // markup is rewritten when a package is checked, so it is not compared character by character.
-const carSignature = t =>
+const carSignature = (/** @type {Livery.Template} */ t) =>
   JSON.stringify([
     t.name,
     t.scale || '',
-    Object.keys(t.views || {})
+    /** @type {Livery.ViewName[]} */ (Object.keys(t.views || {}))
       .sort()
       .map(k => [
         k,
@@ -27,12 +40,16 @@ const carSignature = t =>
           r.role,
           r.name,
           r.partLabel || '',
-          ...['x', 'y', 'w', 'h'].map(n => Math.round(r.bounds?.[n] || 0))
+          .../** @type {const} */ (['x', 'y', 'w', 'h']).map(n => Math.round(r.bounds?.[n] || 0))
         ])
       ])
   ]);
+/**
+ * @param {Livery.Bucket} bucket
+ * @param {string} name
+ */
 function arrivalName(bucket, name) {
-  const taken = new Set(store[bucket].filter(x => !x.trashedAt).map(x => x.name));
+  const taken = new Set(/** @type {LibraryListEntry[]} */ (store[bucket]).filter(x => !x.trashedAt).map(x => x.name));
   if (!taken.has(name)) return name;
   const base = name.replace(/ \(\d+\)$/, '');
   for (let n = 2; ; n++) if (!taken.has(`${base} (${n})`)) return `${base} (${n})`;
@@ -40,15 +57,25 @@ function arrivalName(bucket, name) {
 // Adds the validated items of a package and opens the Garage on them. Imports run one at a
 // time, so the same package dropped twice cannot add its car twice.
 let arriving = Promise.resolve();
+/**
+ * @param {SharingAdditions} additions
+ * @param {{ file?: string, exported?: string }} [info] the file name and when it was exported
+ */
 function arrive(additions, info = {}) {
   const run = arriving.then(() => arriveNow(additions, info));
   arriving = run.catch(() => {});
   return run;
 }
+/**
+ * @param {SharingAdditions} additions
+ * @param {{ file?: string, exported?: string }} info
+ */
 async function arriveNow(additions, info) {
-  const yours = [],
+  const /** @type {string[]} */ yours = [],
+    /** @type {Map<string, string>} Car signature to the id of the car the liveries go on. */
     carIds = new Map();
   // A car you have already: keep yours. Only cars with the same name are compared.
+  /** @type {Livery.Template[]} */
   const kept = [];
   for (const t of additions.templates) {
     let mine = null;
@@ -69,13 +96,15 @@ async function arriveNow(additions, info) {
     const id = p.template && carIds.get(carSignature(p.template));
     if (id) p.template.id = id;
   }
+  /** @type {ArrivalItem[]} */
   const items = [];
   for (const bucket of ARRIVAL_BUCKETS)
-    for (const item of additions[bucket] || []) {
+    for (const item of /** @type {LibraryListEntry[]} */ (additions[bucket] || [])) {
       const clash =
-        ['projects', 'liveries'].includes(bucket) && store[bucket].find(x => !x.trashedAt && x.name === item.name);
+        ['projects', 'liveries'].includes(bucket) &&
+        /** @type {LibraryListEntry[]} */ (store[bucket]).find(x => !x.trashedAt && x.name === item.name);
       if (clash) item.name = arrivalName(bucket, item.name);
-      store[bucket].push(item);
+      /** @type {LibraryListEntry[]} */ (store[bucket]).push(item);
       // A livery that was in the Trash goes back there, not into Arrivals.
       if (!item.trashedAt) items.push({ bucket, id: item.id, clash: clash ? clash.id : null });
     }
@@ -91,9 +120,11 @@ async function arriveNow(additions, info) {
   );
 }
 const arrivalItems = () =>
-  (garageArrival?.items || []).map(x => ({ ...x, item: store[x.bucket].find(i => i.id === x.id) })).filter(x => x.item);
+  (garageArrival?.items || [])
+    .map(x => ({ ...x, item: /** @type {LibraryListEntry[]} */ (store[x.bucket]).find(i => i.id === x.id) }))
+    .filter(x => x.item);
 function arrivalSummary(list = arrivalItems()) {
-  const count = b => list.filter(x => x.bucket === b).length;
+  const count = (/** @type {string} */ b) => list.filter(x => x.bucket === b).length;
   const parts = [
     ['templates', 'car', 'cars'],
     ['projects', 'livery', 'liveries'],
@@ -106,9 +137,14 @@ function arrivalSummary(list = arrivalItems()) {
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0] || 'Nothing';
 }
 // Sends items back: they were only just added, so they are removed, not put in the Trash.
+/** @param {ArrivalItem[]} list */
 function sendBack(list) {
   const gone = new Set(list.map(x => x.bucket + ':' + x.id));
-  for (const bucket of ARRIVAL_BUCKETS) store[bucket] = store[bucket].filter(i => !gone.has(bucket + ':' + i.id));
+  for (const bucket of ARRIVAL_BUCKETS) {
+    /** @type {Record<Livery.Bucket, LibraryListEntry[]>} */ (store)[bucket] = /** @type {LibraryListEntry[]} */ (
+      store[bucket]
+    ).filter(i => !gone.has(bucket + ':' + i.id));
+  }
   if (project && gone.has('projects:' + project.id)) closeOpenProject(project.id);
   garageArrival.items = garageArrival.items.filter(x => !gone.has(x.bucket + ':' + x.id));
   if (arrivalPick && gone.has(arrivalPick))
@@ -127,17 +163,26 @@ function arrivalRailHTML() {
   const n = arrivalItems().length;
   return `<button class="gr-item gr-arrivals ${garageSection === 'arrivals' ? 'on' : ''}" data-garage-section="arrivals" ${garageSection === 'arrivals' ? 'aria-current="page"' : ''}>${icon('import')}<span class="gr-text">Arrivals</span><span class="gr-n">${n}</span></button>`;
 }
+/** @typedef {ReturnType<typeof arrivalItems>[number]} ArrivalShown An arrived item with the item itself. */
+/** @param {ArrivalShown} x */
 function arrivalPicture(x) {
+  // A saved font keeps its family in fontData, not on the item itself.
   if (x.bucket === 'fonts')
-    return `<span class="ar-font" style="font-family:'${String(x.item.family || x.item.name).replace(/[^\w \-]/g, '')}'">Aa 27</span>`;
+    return `<span class="ar-font" style="font-family:'${String(/** @type {Livery.FontAsset} */ (x.item).fontData?.family || x.item.name).replace(/[^\w \-]/g, '')}'">Aa 27</span>`;
   return cardPreview(x.item, x.bucket);
 }
+/** @param {ArrivalShown} x */
 function arrivalCard(x) {
   const key = x.bucket + ':' + x.id,
     where =
       x.bucket === 'projects'
-        ? `${projectCarName(x.item)} · ${garageArrival.yours.includes(projectCarKey(x.item)) ? 'on your car' : garageArrival.items.some(a => a.bucket === 'templates' && a.id === projectCarKey(x.item)) ? 'with its car' : 'a livery'}`
-        : { templates: 'A car', liveries: 'Saved designs', assets: 'Artwork & shapes', fonts: 'Fonts' }[x.bucket];
+        ? `${projectCarName(/** @type {Livery.Project} */ (x.item))} · ${garageArrival.yours.includes(projectCarKey(/** @type {Livery.Project} */ (x.item))) ? 'on your car' : garageArrival.items.some(a => a.bucket === 'templates' && a.id === projectCarKey(/** @type {Livery.Project} */ (x.item))) ? 'with its car' : 'a livery'}`
+        : /** @type {Partial<Record<Livery.Bucket, string>>} */ ({
+            templates: 'A car',
+            liveries: 'Saved designs',
+            assets: 'Artwork & shapes',
+            fonts: 'Fonts'
+          })[x.bucket];
   return `<button class="gr-card ar-card ${arrivalPick === key ? 'on' : ''}" data-arrival-pick="${e(key)}" aria-pressed="${arrivalPick === key}">${arrivalPicture(x)}<span class="ar-ribbon">${x.clash ? 'New · name in use' : 'New'}</span><span class="gr-card-body"><strong>${e(x.item.name)}</strong><small class="gr-card-car">${e(where)}</small></span></button>`;
 }
 function arrivalsMainHTML() {
@@ -158,7 +203,7 @@ function arrivalsDetailHTML() {
   if (!x)
     return `<div class="gr-dsec"><span class="gr-eyebrow">Arrivals</span><p>Choose something that came in to see what you can do with it.</p></div>`;
   const key = x.bucket + ':' + x.id,
-    mine = x.clash && store[x.bucket].find(i => i.id === x.clash),
+    mine = x.clash && /** @type {LibraryListEntry[]} */ (store[x.bucket]).find(i => i.id === x.clash),
     next = {
       projects: `<button class="primary" data-project-open="${e(x.id)}" data-arrival-open>${icon('brush')}Open in Paint Studio</button>`,
       templates: `<button class="primary" data-arrival-new="${e(x.id)}">${icon('plus')}New livery on this car</button>`,

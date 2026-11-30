@@ -235,8 +235,8 @@ function renderViews() {
     renderCompare();
     return;
   }
-  const have = M.VIEWS.filter(k => project.template.views[k]),
-    missing = M.VIEWS.filter(k => !project.template.views[k]),
+  const have = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => project.template.views[k]),
+    missing = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => !project.template.views[k]),
     signature = project.id + '|' + have.join() + '|' + missing.join();
   let stale = false;
   if (strip._signature !== signature) {
@@ -253,7 +253,7 @@ function renderViews() {
         : '');
     for (const slot of strip.querySelectorAll('.view-slot')) {
       slot._project = project.id;
-      paintThumbnail(slot, slot.dataset.slot);
+      paintThumbnail(slot, /** @type {Livery.ViewName} */ (slot.dataset.slot));
     }
   } else stale = have.length > 0;
   for (const tab of strip.querySelectorAll('.view-tab')) {
@@ -277,6 +277,10 @@ function renderViews() {
             : 'Middle-drag or Ctrl + drag to pan · Shift-click to select several · Right-click for more';
   renderCompare();
 }
+/**
+ * @param {Element} slot
+ * @param {Livery.ViewName} key
+ */
 function paintThumbnail(slot, key) {
   const markup = V.standalone(project, key, 'thumb-' + key, {
       preview: true,
@@ -293,12 +297,13 @@ function refreshThumbnails() {
   thumbnailTimer = 0;
   if (!project) return;
   for (const slot of $('#view-strip').querySelectorAll('.view-slot'))
-    if (slot._project === project.id && project.template.views[slot.dataset.slot])
-      paintThumbnail(slot, slot.dataset.slot);
+    if (slot._project === project.id && project.template.views[/** @type {Livery.ViewName} */ (slot.dataset.slot)])
+      paintThumbnail(slot, /** @type {Livery.ViewName} */ (slot.dataset.slot));
 }
 function resetViewSelection(keepMode = false) {
   const hadView = !!activeView();
-  if (!activeView()) currentView = M.VIEWS.find(k => project.template.views[k]) || 'left';
+  if (!activeView())
+    currentView = /** @type {Livery.ViewName[]} */ (M.VIEWS).find(k => project.template.views[k]) || 'left';
   selected = null;
   selectedPaint = null;
   selectedRegion = null;
@@ -312,25 +317,26 @@ function resetViewSelection(keepMode = false) {
   if (!keepMode || !hadView) preparing = !!activeView() && !activeView().regions.some(r => r.role === 'body');
   defaultPaintSelection();
 }
+/** @param {string} key A view name from the page. */
 function removeProjectView(key) {
-  if (!project?.template.views[key]) return;
+  if (!project?.template.views[/** @type {Livery.ViewName} */ (key)]) return;
   const owner = project.id,
-    count = (project.views[key] || []).length;
+    count = (project.views[/** @type {Livery.ViewName} */ (key)] || []).length;
   openDialog(
-    `Remove ${M.LABELS[key]} view?`,
-    `${M.LABELS[key]} will be removed from this project.`,
+    `Remove ${M.LABELS[/** @type {Livery.ViewName} */ (key)]} view?`,
+    `${M.LABELS[/** @type {Livery.ViewName} */ (key)]} will be removed from this project.`,
     `<p>This removes the imported drawing, its prepared areas and ${count} artwork ${count === 1 ? 'layer' : 'layers'} in this view.</p><p>Other views, saved library items and other projects stay unchanged. Use Undo to restore the removed view.</p>`,
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="remove-view-confirm">Remove view</button>`,
     'danger'
   );
   $('#remove-view-confirm').onclick = () => {
     closeDialog();
-    if (project?.id !== owner || !project.template.views[key]) return;
+    if (project?.id !== owner || !project.template.views[/** @type {Livery.ViewName} */ (key)]) return;
     mutate(() => {
-      delete project.template.views[key];
-      project.views[key] = [];
+      delete project.template.views[/** @type {Livery.ViewName} */ (key)];
+      project.views[/** @type {Livery.ViewName} */ (key)] = [];
       if (currentView === key) resetViewSelection();
     });
-    toast(`${M.LABELS[key]} view removed. Undo restores its drawing and artwork.`);
+    toast(`${M.LABELS[/** @type {Livery.ViewName} */ (key)]} view removed. Undo restores its drawing and artwork.`);
   };
 }

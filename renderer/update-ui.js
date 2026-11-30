@@ -5,30 +5,62 @@
 // Settings → Updates shows the versions, has Check now and turns the check at start off.
 // The browser edition has no update check, so this does nothing there.
 // UpdateUIExports is the same object as window.UpdateUI; it lets type checking see its shape.
+/**
+ * What the desktop side reports (Status in src/update-check.cjs).
+ * @typedef {object} UpdateUIStatus
+ * @property {boolean} enabled
+ * @property {boolean} automatic
+ * @property {string} current
+ * @property {'setup' | 'portable' | 'mac' | 'appimage' | 'deb' | null} kind
+ * @property {string | null} kindLabel
+ * @property {{ version: string, publishedAt: number | null, notes: { title?: string, text: string }[], file: { name: string, size: number } | null } | null} latest
+ * @property {boolean} upToDate
+ * @property {boolean} notify
+ * @property {number | null} lastCheck
+ * @property {string | null} lastError
+ * @property {boolean} checking
+ * @property {{ state: 'idle' | 'downloading' | 'done' | 'failed', name?: string, received?: number, total?: number, error?: string | null }} download
+ */
 const UpdateUIExports = (function (root) {
   'use strict';
   const desktop = root.desktop; // Livery exposes its preload as window.desktop
+  /** @type {UpdateUIStatus | null} */
   let state = null;
+  /** @type {HTMLElement | null} */
   let card = null;
   /** @type {(message: string, error?: boolean) => void} */
   let say = () => {};
+  /** @type {Promise<UpdateUIStatus | void> | null} */
   let loading = null;
   let app = 'Circuit'; // the app's name in the words below
   let kept = 'your tracks stay where they are'; // what an update keeps
   const dismissed = new Set(); // versions closed this session (they come back at the next start)
 
+  /**
+   * @template {keyof HTMLElementTagNameMap} K
+   * @param {K} tag
+   * @param {Partial<HTMLElementTagNameMap[K]>} [props]
+   * @param {(Node | string | null | undefined)[]} [children]
+   * @returns {HTMLElementTagNameMap[K]}
+   */
   const el = (tag, props = {}, children = []) => {
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children.filter(c => c != null));
     return node;
   };
-  const when = ms => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  const day = ms => new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
-  const mb = bytes =>
+  const when = (/** @type {number} */ ms) =>
+    new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const day = (/** @type {number} */ ms) => new Date(ms).toLocaleDateString(undefined, { dateStyle: 'long' });
+  const mb = (/** @type {number} */ bytes) =>
     bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(bytes / 1024))} KB`
       : `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
+  /**
+   * @param {string} action
+   * @param {object} [payload]
+   * @returns {Promise<UpdateUIStatus>} Every action answers with the new status.
+   */
   async function call(action, payload) {
     const answer = await desktop.updateCheck(action, payload);
     if (!answer || answer.error) throw Error(answer?.error || 'The update check is not available.');
@@ -70,6 +102,7 @@ const UpdateUIExports = (function (root) {
 
   // Opens by itself once per version and session, when nothing else is open (the welcome
   // screen on a first start, for example); it waits until that window is closed.
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let waiting = null;
   function maybeOpen() {
     const s = state;
@@ -89,7 +122,7 @@ const UpdateUIExports = (function (root) {
     if (!d.open) d.showModal();
   }
 
-  const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
+  const cap = (/** @type {string} */ text) => text.charAt(0).toUpperCase() + text.slice(1);
   const DONE = () => ({
     setup: `Close ${app}, then open the installer. It replaces this version; ${kept}.`,
     portable: `Close ${app}, then start the new portable app. You can delete the old one afterwards; ${kept}.`,
@@ -121,6 +154,12 @@ const UpdateUIExports = (function (root) {
     }
     d.dataset.rendered = key;
 
+    /**
+     * @param {string} text
+     * @param {string} className
+     * @param {() => void} onclick
+     * @param {string} [id]
+     */
     const button = (text, className, onclick, id) => {
       const b = el('button', { type: 'button', className, textContent: text, onclick });
       if (id) b.id = id;
@@ -201,6 +240,10 @@ const UpdateUIExports = (function (root) {
     d.replaceChildren(...parts.filter(Boolean)); // no progress area before a download
   }
 
+  /**
+   * @param {string} name
+   * @param {string} value
+   */
   function fact(name, value) {
     return el('div', { className: 'ss-row' }, [
       el('div', { className: 'ss-t' }, [el('b', { textContent: name })]),
@@ -291,6 +334,11 @@ const UpdateUIExports = (function (root) {
   // ---------------------------------------------------------------- Settings → Updates
 
   // Settings Sheet rows: name and a short line on the left, one control on the right.
+  /**
+   * @param {string} name
+   * @param {string | null} desc
+   * @param {...Node} controls
+   */
   function row(name, desc, ...controls) {
     const text = el('div', { className: 'ss-t' }, [el('b', { textContent: name })]);
     if (desc) text.append(el('span', { className: 'ss-desc', textContent: desc }));
@@ -353,7 +401,7 @@ const UpdateUIExports = (function (root) {
   }
 
   // appName: the app's name in the window ("Circuit"); keeps: what an update leaves alone.
-  /** @param {{ settings?: any, before?: any, say?: (message: string, error?: boolean) => void, appName?: string, keeps?: string }} [options] */
+  /** @param {{ settings?: HTMLElement, before?: Node | null, say?: (message: string, error?: boolean) => void, appName?: string, keeps?: string }} [options] */
   function start({ settings, before, say: message, appName, keeps } = {}) {
     if (!desktop?.updateCheck) return;
     say = message || say;

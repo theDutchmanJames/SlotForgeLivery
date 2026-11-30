@@ -2,6 +2,10 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
+/**
+ * The checked items of a package or backup, by library list, ready to add.
+ * @typedef {{ templates: Livery.Template[], liveries: Livery.SavedLivery[], assets: Livery.Asset[], fonts: Livery.FontAsset[], projects: Livery.Project[] }} SharingAdditions
+ */
 function openSharing() {
   openDialog(
     'Import & Export',
@@ -9,6 +13,7 @@ function openSharing() {
     `<div class="choice-grid"><button class="choice-card" data-action="import">${icon('import')}<strong>Import a package</strong><small>Add a shared car, livery, project or asset. Imports create independent copies.</small></button><button class="choice-card" data-action="export-selection">${icon('share')}<strong>Export a package</strong><small>Choose cars, liveries and artwork from your library, then share them in one editable file.</small></button></div><div class="row sharing-secondary"><button data-action="upload-image">Import decal artwork or Decals sheet</button><button data-action="export-all">${icon('save')}Back up my whole library</button>${project ? `<button data-action="export-project">${icon('share')}Export current project</button>` : ''}</div><div class="separator"></div><p class="note">The recipient opens Import a package in Livery. Images, custom fonts and editable shapes travel inside the file.</p>`
   );
 }
+/** @type {[Livery.Bucket, string][]} */
 const packageTabs = [
   ['templates', 'My Cars'],
   ['liveries', 'Liveries'],
@@ -16,11 +21,13 @@ const packageTabs = [
   ['fonts', 'Fonts'],
   ['projects', 'Projects']
 ];
-let packageChoices = new Set(),
+let /** @type {Set<string>} Chosen items as 'bucket:id'. */
+  packageChoices = new Set(),
+  /** @type {Livery.Bucket} */
   packageTab = 'templates';
 function packageItems() {
   const query = $('#package-search').value.toLowerCase().trim();
-  return store[packageTab]
+  return /** @type {LibraryListEntry[]} */ (store[packageTab])
     .filter(a => !a.trashedAt && a.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -42,7 +49,7 @@ function openPackageExport() {
   document.querySelectorAll('[data-package-tab]').forEach(
     b =>
       (b.onclick = () => {
-        packageTab = b.dataset.packageTab;
+        packageTab = /** @type {Livery.Bucket} */ (b.dataset.packageTab);
         packagePage = 0;
         renderPackageItems();
       })
@@ -60,16 +67,26 @@ function openPackageExport() {
 }
 // live: the preview stays on screen (shares on-screen image URLs); leave it
 // off for markup that will be rasterised.
+/**
+ * @param {LibraryListEntry} a
+ * @param {string} key the library bucket
+ * @param {string} index makes the drawing's ids unique
+ */
 function packagePreview(a, key, index, live = false) {
   return key === 'templates'
-    ? previewTemplate(a, 'package-' + index)
+    ? previewTemplate(/** @type {Livery.Template} */ (a), 'package-' + index)
     : key === 'assets'
-      ? assetPreview(a)
+      ? assetPreview(/** @type {Livery.Asset} */ (a))
       : key === 'fonts'
-        ? fontPreview(a)
+        ? fontPreview(/** @type {Livery.FontAsset} */ (a))
         : key === 'projects'
-          ? V.standalone(a, Object.keys(a.template.views)[0], 'package-' + index, { preview: true, live })
-          : `<span class="livery-colour" style="background:${M.colour(a.base, '#ffffff')}"></span>`;
+          ? V.standalone(
+              /** @type {Livery.Project} */ (a),
+              /** @type {Livery.ViewName} */ (Object.keys(/** @type {Livery.Project} */ (a).template.views)[0]),
+              'package-' + index,
+              { preview: true, live }
+            )
+          : `<span class="livery-colour" style="background:${M.colour(/** @type {Livery.SavedLivery} */ (a).base, '#ffffff')}"></span>`;
 }
 function updatePackageCount() {
   const counts = packageTabs
@@ -143,6 +160,11 @@ async function exportChosenPackage() {
     if (button.isConnected) button.disabled = false;
   }
 }
+/**
+ * @param {string} kind 'library', 'template', 'livery', 'asset', 'font' or 'project'
+ * @param {object} data one item, or lists by bucket for 'library'
+ * @param {string} name
+ */
 async function exportPackage(kind, data, name) {
   data = await libraryClient.materialize(store, data);
   const pkg = {
@@ -163,6 +185,10 @@ async function exportPackage(kind, data, name) {
     toast('Package downloaded.');
   }
 }
+/**
+ * @param {Blob} blob
+ * @param {string} name
+ */
 function download(blob, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement('a');
@@ -171,10 +197,16 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+/**
+ * @param {any} t an unchecked car from a package or backup
+ * @returns {Livery.Template}
+ */
 function validateTemplate(t, allowEmpty = false) {
   if (!t || !t.views || typeof t.views !== 'object') throw new Error('Missing car views.');
+  /** @type {Livery.Template['views']} */
   const views = {};
-  for (const k of M.VIEWS) if (t.views[k]) views[k] = V.validateView(t.views[k]);
+  for (const k of /** @type {Livery.ViewName[]} */ (M.VIEWS))
+    if (t.views[k]) views[k] = /** @type {Livery.CarView} */ (V.validateView(t.views[k]));
   if (allowEmpty !== true && !Object.keys(views).length) throw new Error('Car needs at least one view.');
   return {
     id: M.uid(),
@@ -186,15 +218,20 @@ function validateTemplate(t, allowEmpty = false) {
     updated: new Date().toISOString()
   };
 }
+/**
+ * @param {any} l an unchecked livery (or project) from a package or backup
+ * @returns {Livery.SavedLivery}
+ */
 function validateLivery(l) {
   if (!l || !l.views) throw new Error('Missing livery artwork.');
-  const views = {};
-  for (const k of M.VIEWS) {
+  const views = /** @type {Livery.ViewLayers} */ ({});
+  for (const k of /** @type {Livery.ViewName[]} */ (M.VIEWS)) {
     if (l.views[k] && !Array.isArray(l.views[k])) throw new Error('Invalid livery layers.');
     views[k] = (l.views[k] || []).map(M.validateLayer);
   }
+  /** @type {Livery.SavedLivery['bounds']} */
   const bounds = {};
-  for (const k of M.VIEWS) {
+  for (const k of /** @type {Livery.ViewName[]} */ (M.VIEWS)) {
     const b = l.bounds?.[k] || { x: 0, y: 0, w: 1000, h: 600 };
     bounds[k] = {
       x: M.number(b.x),
@@ -223,6 +260,10 @@ function validateLivery(l) {
     updated: new Date().toISOString()
   };
 }
+/**
+ * @param {any} a an unchecked asset from a package or backup
+ * @returns {Livery.Asset}
+ */
 function validateAsset(a) {
   if (!a || !['image', 'shape', 'group'].includes(a.type)) throw new Error('Unsupported library asset.');
   if (a.type === 'image') {
@@ -249,9 +290,17 @@ function validateAsset(a) {
     layer: stripGroup(M.validateLayer(a.layer))
   };
 }
+/**
+ * @param {any} a an unchecked font from a package or backup
+ * @returns {Livery.FontAsset}
+ */
 function validateFontAsset(a) {
   return { id: M.uid(), name: M.name(a.name), ...libraryMetadata(a), fontData: M.validateFontData(a.fontData) };
 }
+/**
+ * @param {any} p an unchecked project from a package or backup
+ * @returns {Livery.Project}
+ */
 function validateProject(p) {
   const t = validateTemplate(p.template, true),
     l = validateLivery(p);
@@ -264,6 +313,7 @@ function validateProject(p) {
     ...(trashed ? { trashedAt: new Date(p.trashedAt).toISOString() } : {})
   };
 }
+/** @param {File} file */
 async function readPackage(file) {
   if (file.size > 180 * 1024 * 1024) throw new Error('Package exceeds the 180 MB import limit.');
   let pkg;
@@ -281,10 +331,16 @@ async function readPackage(file) {
   rescueWindow('pick', { name: file.name, exported: pkg.exported, additions });
 }
 // Checks every item of a package and returns them as copies for the library.
+/**
+ * @param {any} pkg a parsed package file, not yet checked
+ * @returns {Promise<SharingAdditions>}
+ */
 async function packageAdditions(pkg) {
   if (pkg?.format !== 'slotforge-paintshop' || pkg.version !== 1)
     throw new Error('This is not a supported Livery package.');
+  /** @type {SharingAdditions} */
   const additions = { templates: [], liveries: [], assets: [], fonts: [], projects: [] };
+  /** @type {Record<string, [Livery.Bucket, (raw: any) => LibraryListEntry]>} */
   const map = {
     template: ['templates', validateTemplate],
     livery: ['liveries', validateLivery],
@@ -293,7 +349,7 @@ async function packageAdditions(pkg) {
     font: ['fonts', validateFontAsset]
   };
   if (pkg.kind === 'library') {
-    for (const [key, fn] of /** @type {[string, (raw: any) => any][]} */ ([
+    for (const [key, fn] of /** @type {[Livery.Bucket, (raw: any) => any][]} */ ([
       ['templates', validateTemplate],
       ['liveries', validateLivery],
       ['assets', validateAsset],
@@ -307,18 +363,21 @@ async function packageAdditions(pkg) {
   } else {
     const spec = map[pkg.kind];
     if (!spec) throw new Error('Unknown package type.');
-    additions[spec[0]].push(spec[1](pkg.data));
+    /** @type {LibraryListEntry[]} */ (additions[spec[0]]).push(spec[1](pkg.data));
   }
   await FontLibrary.loadAll(additions);
   return additions;
 }
 async function importConfirmed() {
-  const a = pendingPackage;
+  const a = /** @type {SharingAdditions} */ (pendingPackage);
   if (!a) return;
   const recovering = loadBlocked,
     next = recovering ? M.clone(store) : null,
     button = document.querySelector('[data-action="confirm-import"]');
-  if (recovering) for (const k of Object.keys(a)) next[k].push(...a[k]);
+  if (recovering)
+    for (const k of /** @type {Livery.Bucket[]} */ (Object.keys(a))) {
+      /** @type {LibraryListEntry[]} */ (next[k]).push(...a[k]);
+    }
   if (button) button.disabled = true;
   try {
     if (recovering) {
@@ -335,7 +394,10 @@ async function importConfirmed() {
       store = next;
       project = store.projects.find(p => p.id === project?.id) || null;
       loadBlocked = false;
-    } else for (const k of Object.keys(a)) store[k].push(...a[k]);
+    } else
+      for (const k of /** @type {Livery.Bucket[]} */ (Object.keys(a))) {
+        /** @type {LibraryListEntry[]} */ (store[k]).push(...a[k]);
+      }
     pendingPackage = null;
     closeDialog();
     if (recovering) render();

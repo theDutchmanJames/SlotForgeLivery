@@ -1,5 +1,9 @@
 // Colour themes: the list of themes, and the colours of the "Custom" theme that a person picks themselves.
 // Shared SlotForge theme behaviour, adapted from Paddock. Presets live in themes.css.
+/**
+ * The six colours of a theme, as '#aabbcc'.
+ * @typedef {{ bg: string, panel: string, ink: string, muted: string, line: string, accent: string }} ThemeColours
+ */
 (function (root) {
   const THEMES = [
     ['dark', 'Dark'],
@@ -21,6 +25,7 @@
     ['line', 'Lines', 'borders and dividers'],
     ['accent', 'Accent', 'selected tabs, main buttons and highlights']
   ];
+  /** @type {ThemeColours} */
   const DEFAULT = {
     bg: '#171b21',
     panel: '#222831',
@@ -31,6 +36,7 @@
   }; // the Dark theme
 
   // '#ABC' or '#aabbcc' -> '#aabbcc'; anything else -> '' (colours from a settings file are never trusted)
+  /** @type {(v: unknown) => string} */
   const hex6 = v => {
     const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v ?? '').trim());
     if (!m) return '';
@@ -38,11 +44,16 @@
     return '#' + (h.length === 3 ? [...h].map(c => c + c).join('') : h);
   };
   // the six colours of the Custom theme from the settings; a missing or unreadable one is the Dark colour
+  /** @type {(s: { customColors?: Record<string, unknown> } | null | undefined) => ThemeColours} */
   const customOf = s => {
     const c = (s && s.customColors) || {};
-    return Object.fromEntries(COLORS.map(([k]) => [k, hex6(c[k]) || DEFAULT[k]]));
+    return /** @type {ThemeColours} */ (
+      Object.fromEntries(COLORS.map(([k]) => [k, hex6(c[k]) || DEFAULT[/** @type {keyof ThemeColours} */ (k)]]))
+    );
   };
 
+  // relative brightness of a "#aabbcc" colour
+  /** @type {(h: string) => number} */
   const light = h => {
     const [r, g, b] = [1, 3, 5]
       .map(i => parseInt(h.slice(i, i + 2), 16) / 255)
@@ -50,20 +61,27 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   // how well two colours stand out from each other: 1 (identical) to 21 (black on white)
+  /** @type {(a: string, b: string) => number} */
   const ratio = (a, b) => {
     const x = light(a),
       y = light(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
   // a light colour (the panels of a light Custom theme): the depth of the page uses softer shadows on it (styles.css, data-tone)
+  /** @type {(h: unknown) => boolean} */
   const isLight = h => {
     const x = hex6(h);
     return !!x && light(x) > 0.35;
   };
   // the text on the accent colour (main buttons): white when that reads well, otherwise black. 3.7 gives the same choice as each ready-made theme makes for itself.
+  /** @type {(accent: string) => string} */
   const onAccent = accent => (ratio(accent, '#ffffff') >= 3.7 ? '#ffffff' : '#000000');
 
-  // warnings for a colour set that would be hard to read
+  /**
+   * Warnings for a colour set that would be hard to read.
+   * @param {ThemeColours} c
+   * @returns {string[]}
+   */
   function problems(c) {
     const out = [];
     if (Math.min(ratio(c.ink, c.bg), ratio(c.ink, c.panel)) < 3)

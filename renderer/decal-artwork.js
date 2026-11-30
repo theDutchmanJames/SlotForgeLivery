@@ -1,12 +1,27 @@
 // DecalArtworkExports is the same object as window.DecalArtwork; it lets type checking see its shape.
+/** @typedef {ReturnType<typeof DecalsArtExports.sanitize>} DecalArtworkClean A checked SVG and its measurements. */
+/**
+ * @typedef {object} DecalImportEntry One decal offered in the import dialog.
+ * @property {string} name
+ * @property {string} svg
+ * @property {boolean} selected
+ * @property {string} [sheet] The Decals sheet it came from.
+ * @property {number} [page]
+ * @property {Livery.Box} [crop] The marked area of a larger sheet.
+ */
 const DecalArtworkExports = (function () {
   'use strict';
   const M = window.Model,
     A = window.DecalsArt,
     D = window.DecalsModel;
+  /** @type {Map<string, DecalArtworkClean>} */
   const cache = new Map();
   let bytes = 0,
     sequence = 0;
+  /**
+   * @param {string} source
+   * @returns {DecalArtworkClean}
+   */
   function sanitize(source) {
     if (cache.has(source)) {
       const value = cache.get(source);
@@ -24,9 +39,19 @@ const DecalArtworkExports = (function () {
     }
     return clean;
   }
+  /**
+   * @param {string} source
+   * @param {Livery.Box} [box]
+   * @returns {string}
+   */
   function markup(source, box) {
     return A.svgBody(box ? crop(source, box) : sanitize(source).svg, 'decal-' + ++sequence);
   }
+  /**
+   * @param {string} source
+   * @param {Livery.Box} [box]
+   * @returns {number[]} The viewBox: x, y, width, height.
+   */
   function dimensions(source, box) {
     if (box) {
       validateCrop(source, box);
@@ -34,6 +59,13 @@ const DecalArtworkExports = (function () {
     }
     return sanitize(source).viewBox;
   }
+  /**
+   * @param {string} source
+   * @param {string} name
+   * @param {number} [width]
+   * @param {Livery.Box} [box]
+   * @returns {Livery.Layer}
+   */
   function layer(source, name, width = 240, box) {
     const clean = sanitize(source),
       v = dimensions(source, box),
@@ -50,6 +82,11 @@ const DecalArtworkExports = (function () {
       y: 300 - h / 2
     });
   }
+  /**
+   * @param {string} source
+   * @param {Livery.Box} box
+   * @returns {Livery.Box}
+   */
   function validateCrop(source, box) {
     const clean = sanitize(source),
       [x, y, w, h] = clean.viewBox;
@@ -66,6 +103,11 @@ const DecalArtworkExports = (function () {
       throw Error('Select an area inside the sheet.');
     return box;
   }
+  /**
+   * @param {string} source
+   * @param {Livery.Box} box
+   * @returns {string}
+   */
   function crop(source, box) {
     validateCrop(source, box);
     const clean = sanitize(source);
@@ -77,6 +119,10 @@ const DecalArtworkExports = (function () {
     svg.setAttribute('overflow', 'hidden');
     return new XMLSerializer().serializeToString(svg);
   }
+  /**
+   * @param {string} source
+   * @returns {string}
+   */
   function removePageBackground(source) {
     const clean = sanitize(source),
       doc = new DOMParser().parseFromString(clean.svg, 'image/svg+xml'),
@@ -84,8 +130,8 @@ const DecalArtworkExports = (function () {
     const [x, y, w, h] = clean.viewBox;
     svg.style.position = 'absolute';
     svg.style.left = '-100000px';
-    svg.setAttribute('width', w);
-    svg.setAttribute('height', h);
+    svg.setAttribute('width', String(w));
+    svg.setAttribute('height', String(h));
     document.body.append(svg);
     try {
       // Remove only a first, solid white shape covering the page. White artwork stays.
@@ -142,7 +188,12 @@ const DecalArtworkExports = (function () {
     }
     return sanitize(new XMLSerializer().serializeToString(svg)).svg;
   }
+  /**
+   * @param {any} raw An untrusted .sfsheet or .sfdecal file; checked by the Decals model.
+   * @returns {Promise<DecalImportEntry[]>}
+   */
   async function readPackage(raw) {
+    /** @type {DecalsSheet[]} */
     let sheets;
     if (raw?.format === 'slotforge-decals-sheet' && [1, 2].includes(raw.version))
       sheets = [D.validateProject(raw.project)];
@@ -153,7 +204,7 @@ const DecalArtworkExports = (function () {
       raw.sheets.length &&
       raw.sheets.length <= 100
     )
-      sheets = raw.sheets.map(s => D.validateProject(s.project));
+      sheets = raw.sheets.map((/** @type {any} */ s) => D.validateProject(s.project));
     else if (raw?.format === 'slotforge-decals') {
       const pack = D.readPack(raw);
       sheets = [
@@ -168,6 +219,7 @@ const DecalArtworkExports = (function () {
       throw Error('Import up to 2,000 decals at a time. Export a smaller selection from Decals.');
     // Validate the complete selection before producing any importable objects.
     for (const p of sheets) A.inspectItems(p.items);
+    /** @type {DecalImportEntry[]} */
     const entries = [];
     for (const p of sheets) {
       await A.loadFonts(p.fonts);

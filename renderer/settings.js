@@ -1,25 +1,42 @@
 'use strict';
 // Interface preferences are independent of project paint and exported artwork.
+/** @typedef {import('./theme.js').ThemeColours} SettingsThemeColours */
+/**
+ * @param {{ read: () => Livery.Settings, save: (patch: Livery.Settings) => void }} hooks
+ *   read gives the saved settings; save stores a change to them
+ */
 const LiverySettingsExports = function ({ read, save }) {
   const page = document.querySelector('#settings-page');
+  /** @type {SettingsThemeColours | null} the Custom colours being edited */
   let draft = null;
+  /** @type {(key: string) => SettingsThemeColours} */
   const palette = key => {
     if (!Theme.THEMES.some(([k]) => k === key)) key = 'dark';
     const tile = page.querySelector(`[data-theme-pick="${key}"]`);
     if (!tile) return { ...Theme.DEFAULT };
     const css = getComputedStyle(tile);
-    return Object.fromEntries(
-      Theme.COLORS.map(([k]) => [k, Theme.hex6(css.getPropertyValue('--' + k)) || Theme.DEFAULT[k]])
+    return /** @type {SettingsThemeColours} */ (
+      Object.fromEntries(
+        Theme.COLORS.map(([k]) => [
+          k,
+          Theme.hex6(css.getPropertyValue('--' + k)) || Theme.DEFAULT[/** @type {keyof SettingsThemeColours} */ (k)]
+        ])
+      )
     );
   };
+  /**
+   * @param {HTMLElement} el
+   * @param {SettingsThemeColours | null} colors null clears them
+   */
   function setColors(el, colors) {
     for (const [k] of Theme.COLORS) {
-      if (colors) el.style.setProperty('--' + k, colors[k]);
+      if (colors) el.style.setProperty('--' + k, colors[/** @type {keyof SettingsThemeColours} */ (k)]);
       else el.style.removeProperty('--' + k);
     }
     if (colors) el.style.setProperty('--on-accent', Theme.onAccent(colors.accent));
     else el.style.removeProperty('--on-accent');
   }
+  /** @param {Livery.Settings} [settings] */
   function apply(settings = read()) {
     const theme = Theme.THEMES.some(([k]) => k === settings?.theme) ? settings.theme : 'dark';
     const colors = Theme.customOf(settings),
@@ -61,7 +78,7 @@ const LiverySettingsExports = function ({ read, save }) {
   }
   function updateInputs() {
     page.querySelectorAll('[data-theme-color]').forEach(input => {
-      input.value = draft[input.dataset.themeColor];
+      input.value = draft[/** @type {keyof SettingsThemeColours} */ (input.dataset.themeColor)];
     });
     preview();
   }
@@ -81,6 +98,7 @@ const LiverySettingsExports = function ({ read, save }) {
     if (editor) editor.hidden = true;
     apply();
   }
+  /** @param {string} theme */
   function choose(theme) {
     cancel();
     if (theme === 'custom' && !read()?.customColors) {
@@ -109,7 +127,7 @@ const LiverySettingsExports = function ({ read, save }) {
     const key = eventField(ev).dataset.themeColor,
       value = Theme.hex6(eventField(ev).value);
     if (draft && Theme.COLORS.some(([k]) => k === key) && value) {
-      draft[key] = value;
+      draft[/** @type {keyof SettingsThemeColours} */ (key)] = value;
       preview();
     }
   });

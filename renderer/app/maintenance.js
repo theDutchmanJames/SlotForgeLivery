@@ -2,12 +2,15 @@
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
-const BACKUP_EVERY = { off: 0, daily: 24 * 3600e3, weekly: 7 * 24 * 3600e3 },
+// How long between automatic backups (ms), by Livery.BackupSettings.every.
+const BACKUP_EVERY = /** @type {Record<string, number>} */ ({ off: 0, daily: 24 * 3600e3, weekly: 7 * 24 * 3600e3 }),
   BACKUP_KEEP = [5, 10, 20, 50];
 const backupSettings = () => ({ every: 'off', keep: 10, folder: '', ...(store.settings?.backup || {}) });
+/** @param {Livery.BackupSettings} patch */
 function setBackup(patch) {
   setPreference('backup', { ...backupSettings(), ...patch });
 }
+/** @param {string} [iso] */
 function when(iso) {
   return iso ? new Date(iso).toLocaleString() : 'never';
 }

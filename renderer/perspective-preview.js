@@ -1,16 +1,38 @@
+/**
+ * A warped layer drawn to a picture, placed at bounds.
+ * @typedef {{ bounds: Livery.Box, href: string }} PerspectiveOutput
+ */
+/**
+ * A layer's artwork as a WebGL texture, and its last two warped pictures.
+ * @typedef {object} PerspectiveSource
+ * @property {Livery.Box} bounds the artwork's own bounds
+ * @property {'loading' | 'ready' | 'failed'} status
+ * @property {Map<string, PerspectiveOutput>} outputs pictures by the JSON of their matrix
+ * @property {number} bytes the texture's estimated size
+ * @property {number} lastUse when it was last asked for (performance.now())
+ * @property {WebGLTexture} [texture] set once it is ready
+ */
 // PerspectivePreviewExports is the same object as window.PerspectivePreview; it lets type checking see its shape.
 const PerspectivePreviewExports = (function () {
   'use strict';
   const M = window.Model,
     canvas = document.createElement('canvas'),
+    /** @type {Map<string, PerspectiveSource>} by the JSON of the plain layer */
     entries = new Map(),
+    /** @type {Map<string, string>} each layer's current entry key */
     owners = new Map();
-  let gl,
+  let /** @type {WebGLRenderingContext | null} */ gl,
+    /** @type {WebGLProgram} */
     program,
+    /** @type {number} */
     position,
+    /** @type {number} */
     uv,
+    /** @type {WebGLUniformLocation} */
     matrix,
+    /** @type {WebGLUniformLocation} */
     box,
+    /** @type {WebGLUniformLocation} */
     textureUniform,
     failed = false,
     notification = 0,
@@ -33,6 +55,7 @@ const PerspectivePreviewExports = (function () {
         preserveDrawingBuffer: true
       });
       if (!gl) throw new Error('No WebGL');
+      /** @type {(type: number, source: string) => WebGLShader} */
       const shader = (type, source) => {
         const s = gl.createShader(type);
         gl.shaderSource(s, source);
@@ -85,7 +108,15 @@ const PerspectivePreviewExports = (function () {
     }
   }
 
+  /**
+   * @param {Livery.Layer} l
+   * @param {{ effects?: boolean }} opts
+   * @param {(plain: Livery.Layer) => string} markup draws the layer unplaced, as SVG
+   * @returns {PerspectiveSource | { status: 'fallback' }} fallback when the texture memory is full
+   */
   function getSource(l, opts, markup) {
+    // the layer at the origin, without its identity, placement or warp
+    /** @type {Livery.Layer} */
     const plain = {
       ...l,
       id: undefined,
@@ -173,6 +204,14 @@ const PerspectivePreviewExports = (function () {
       });
     return entry;
   }
+  /**
+   * The layer warped by m as a picture, or null until it is ready (or if WebGL fails).
+   * @param {Livery.Layer} l
+   * @param {Livery.Matrix} m
+   * @param {{ effects?: boolean }} opts
+   * @param {(plain: Livery.Layer) => string} markup
+   * @returns {PerspectiveOutput | null}
+   */
   function render(l, m, opts, markup) {
     if (!init()) return null;
     const entry = getSource(l, opts, markup);

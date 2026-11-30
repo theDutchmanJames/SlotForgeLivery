@@ -5,9 +5,14 @@
 // Rulers and guides are shown together; guides are stored per view in the
 // project as artboard coordinates: project.guides[view] = { x: [...], y: [...] }.
 const RULER_SIZE = 18;
-let snapLines = null,
+/** A guide being dragged: its axis, its place in the list and the pointer moving it. */
+/** @typedef {{ axis: 'x' | 'y', index: number, pointerId: number, target: EventTarget }} GuidesDrag */
+let /** @type {{ x: number | null, y: number | null } | null} The lines a moved selection snapped to. */
+  snapLines = null,
+  /** @type {GuidesDrag | null} */
   guideDrag = null;
 const rulersOn = () => !!project && !!activeView() && store.settings?.showRulers === true;
+/** @returns {Livery.Guides} */
 function viewGuides(create = false) {
   if (!project) return { x: [], y: [] };
   const all = project.guides || (create ? (project.guides = {}) : {});
@@ -17,10 +22,10 @@ function viewGuides(create = false) {
 // and the edges and centres of paintable panels.
 function snapTargets() {
   const v = activeView(),
-    x = [],
-    y = [];
+    x = /** @type {number[]} */ ([]),
+    y = /** @type {number[]} */ ([]);
   if (!v) return { x, y };
-  const add = b => {
+  const add = (/** @type {Livery.Box} */ b) => {
     x.push(b.x, b.x + b.w / 2, b.x + b.w);
     y.push(b.y, b.y + b.h / 2, b.y + b.h);
   };
@@ -35,6 +40,10 @@ function snapTargets() {
 }
 // With Snap on, a moved selection snaps to the nearest target line; axes
 // without a nearby line fall back to the 10-unit grid.
+/**
+ * @param {PointerEvent} ev
+ * @param {Livery.Layer[]} originals The selection as it was when the drag began.
+ */
 function snapMoveDelta(ev, originals) {
   const p = canvasPoint(ev);
   let dx = p.x - drag.start.x,
@@ -57,10 +66,10 @@ function guidesMarkup() {
   if (rulersOn()) {
     const g = viewGuides(),
       hit = screenUnits(6);
-    for (const [axis, list] of [
+    for (const [axis, list] of /** @type {[string, number[]][]} */ ([
       ['x', g.x],
       ['y', g.y]
-    ])
+    ]))
       list.forEach((value, i) => {
         const [x1, y1, x2, y2] = axis === 'x' ? [value, -far, value, far] : [-far, value, far, value];
         markup += `<g class="guide" data-guide="${axis}:${i}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="guide-hit" stroke-width="${hit}"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="guide-line" stroke-width="${screenUnits(1)}"/></g>`;
@@ -75,6 +84,7 @@ function guidesMarkup() {
   }
   return markup;
 }
+/** @param {number} pxPerUnit */
 function rulerStep(pxPerUnit) {
   return [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => s * pxPerUnit >= 60) || 1000;
 }
@@ -91,7 +101,7 @@ function renderRulers() {
   const mm = M.mmPerUnit(activeView()),
     bounds = activeView().bounds;
   $('#ruler-corner').textContent = mm ? 'mm' : '';
-  const draw = (svg, horizontal) => {
+  const draw = (/** @type {Element} */ svg, /** @type {boolean} */ horizontal) => {
     const length = horizontal ? wrap.width : wrap.height,
       pxPerUnit = horizontal ? m.a : m.d,
       scale = mm ? pxPerUnit / mm : pxPerUnit,
@@ -129,6 +139,11 @@ function renderRulers() {
 }
 // Drag from the top ruler for a horizontal guide, from the left ruler for a
 // vertical one. Dropping a guide back on a ruler removes it.
+/**
+ * @param {PointerEvent} ev
+ * @param {'x' | 'y'} axis
+ * @param {number | null} index Null for a new guide.
+ */
 function startGuideDrag(ev, axis, index) {
   ev.preventDefault();
   ev.stopImmediatePropagation();
@@ -140,9 +155,13 @@ function startGuideDrag(ev, axis, index) {
     index = g[axis].length - 1;
   }
   guideDrag = { axis, index, pointerId: ev.pointerId, target: ev.target };
-  ev.target.setPointerCapture?.(ev.pointerId);
+  /** @type {Element} */ (ev.target).setPointerCapture?.(ev.pointerId);
   renderCanvas();
 }
+/**
+ * @param {PointerEvent} ev
+ * @param {'x' | 'y'} axis
+ */
 function overRuler(ev, axis) {
   const wrap = $('#canvas-wrap').getBoundingClientRect();
   return axis === 'y' ? ev.clientY < wrap.top + RULER_SIZE : ev.clientX < wrap.left + RULER_SIZE;
@@ -159,7 +178,7 @@ art.addEventListener(
     const guide = eventClosest(ev, '[data-guide]');
     if (!guide || !rulersOn() || ev.button !== 0) return;
     const [axis, index] = guide.dataset.guide.split(':');
-    startGuideDrag(ev, axis, Number(index));
+    startGuideDrag(ev, /** @type {'x' | 'y'} */ (axis), Number(index));
   },
   true
 );

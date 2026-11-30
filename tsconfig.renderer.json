@@ -13,6 +13,8 @@
     "types": [],
     "skipLibCheck": false,
     "strict": false,
+    // Every parameter and variable needs a known type, written as JSDoc.
+    "noImplicitAny": true,
     "strictFunctionTypes": true,
     "strictBindCallApply": true,
     "noImplicitThis": true,
