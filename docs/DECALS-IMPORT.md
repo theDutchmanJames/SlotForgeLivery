@@ -16,4 +16,4 @@ Manual sheet selection stores the sanitized SVG and a validated `crop` rectangle
 
 Selection scaling works on independent layer copies and updates the complete selection atomically. It retains IDs and editable elements, scales stripe widths/gaps, and preserves normalized geometry and group perspective poses. The corner handle anchors at the selection's top-left; numeric controls scale around its centre.
 
-Run `npm run check`, `npm test`, and `node tests/decal-import.cjs`. The desktop test uses an isolated profile and covers native formats, embedded fonts, vector crop pixels, hostile SVGs, EPS/mixed PDF, selection scaling/undo, SQLite reopening and `.sfpaint` sharing. The full desktop regression command is `npm run test:integration`.
+Run `npm run check`, `npm test`, and `node tests/decal-import.cts`. The desktop test uses an isolated profile and covers native formats, embedded fonts, vector crop pixels, hostile SVGs, EPS/mixed PDF, selection scaling/undo, SQLite reopening and `.sfpaint` sharing. The full desktop regression command is `npm run test:integration`.

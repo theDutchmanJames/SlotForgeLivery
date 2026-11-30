@@ -58,7 +58,7 @@ function reportParts(p: Livery.Project = openProject(), { shopping = true, notes
         add(l.name, M.paintOf(l), l.paintRef);
         if (l.kind === 'line')
           // Lines always have stripes (the model checks this on load).
-          (l.lineStripes as Livery.LineStripe[]).forEach((s, i) => {
+          l.lineStripes.forEach((s, i) => {
             if (s.colour) add(l.name + ' · stripe ' + (i + 1), { ...M.paintOf(l), fill: s.colour, fillType: 'solid' });
           });
       }

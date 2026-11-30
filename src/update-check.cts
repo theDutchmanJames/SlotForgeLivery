@@ -280,7 +280,7 @@ export type UpdateCheckOptions = {
   /** The running app version. */
   current: string;
   /** package.json "homepage" (the GitHub repository). */
-  homepage: string;
+  homepage?: string;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   /** Name in messages ("Circuit"). */
   appName?: string;

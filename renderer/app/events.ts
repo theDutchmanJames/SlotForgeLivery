@@ -503,7 +503,7 @@ document.addEventListener('change', async ev => {
     if (el.dataset.num && selection()) {
       const k = el.dataset.num;
       mutate(() => {
-        const l = selection() as Livery.Layer;
+        const l = selection() as unknown as Record<string, number>;
         l[k] =
           k === 'rotation'
             ? M.angle(el.value)

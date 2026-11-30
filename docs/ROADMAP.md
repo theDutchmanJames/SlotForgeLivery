@@ -44,6 +44,6 @@ The improvement programme agreed on 2026-11-16. Each phase is committed locally 
 - [x] Automatic backups to a chosen folder: daily or weekly, keep 5–50, only Livery backups pruned
 - [x] Update check against GitHub releases once a day, header notice, can be switched off
 - ~~Translations (Dutch, German, French)~~ — dropped at the owner's request; Livery stays English-only
-- [x] Integration test that works at human pace (tests/systems.cjs)
+- [x] Integration test that works at human pace (tests/systems.cts)
 - [x] Timing-sensitive suites: the runner retries a failed suite once and reports passes on retry as FLAKY
 - [ ] Code signing for Windows/macOS (needs a paid certificate; owner's decision)

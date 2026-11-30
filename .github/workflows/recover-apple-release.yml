@@ -35,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_RUN: ${{ inputs.source_run }}
-        run: node --test tests/apple-recovery.test.cjs && node scripts/validate-apple-recovery.cjs
+        run: node --test tests/apple-recovery.test.cts && node scripts/validate-apple-recovery.cts
       - name: Check out the exact original release source
         uses: actions/checkout@v6
         with:
@@ -44,10 +44,10 @@ jobs:
       - run: npm ci
       - run: npm run check && npm test
       - run: npm run setup:converter
-      - run: node scripts/converter-smoke.cjs
+      - run: node scripts/converter-smoke.cts
       - run: npm run dist:mac -- --arm64 --publish never
-      - run: node scripts/package-smoke.cjs
-      - run: node scripts/release-manifest.cjs mac arm64
+      - run: node scripts/package-smoke.cts
+      - run: node scripts/release-manifest.cts mac arm64
       - uses: actions/upload-artifact@v6
         with:
           name: release-mac-arm64
@@ -89,5 +89,5 @@ jobs:
           cd release-assets
           for manifest in SHA256SUMS-*.txt; do sha256sum -c "$manifest"; done
           cd ..
-          node --test tests/release-publish.test.cjs
-          node scripts/publish-release.cjs
+          node --test tests/release-publish.test.cts
+          node scripts/publish-release.cts

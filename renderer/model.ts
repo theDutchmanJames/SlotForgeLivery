@@ -183,6 +183,14 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
   }
   // Real-world scale: each view can record how wide the car is on the real
   // shell, in mm. That gives millimetres per artboard unit for the view.
+  /**
+   * Where the car sits on the artboard in a view: its bounds, or the standard car
+   * box for a view saved without them. Always a new object, safe to change.
+   */
+  function viewBounds(view?: Livery.CarView | null): Livery.Box {
+    const b = view?.bounds;
+    return b ? { x: b.x, y: b.y, w: b.w, h: b.h } : { x: 50, y: 50, w: 900, h: 500 };
+  }
   function mmPerUnit(view?: Livery.CarView): number | null {
     const mm = Number(view?.realWidthMm),
       w = Number(view?.bounds?.w);
@@ -337,7 +345,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       updated: new Date().toISOString()
     };
   }
-  function layer(kind: Livery.LayerKind, props: Partial<Livery.Layer> = {}): Livery.Layer {
+  function layer(kind: Livery.LayerKind, props: Livery.LayerProps = {}): Livery.Layer {
     return {
       id: uid(),
       kind,
@@ -365,7 +373,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       visible: true,
       ...(kind === 'line' ? { h: 12, lineStripes: [{ width: 12 }], lineGap: 4, lineCap: 'butt' } : {}),
       ...props
-    };
+    } as Livery.Layer;
   }
   /**
    * @param item A layer from an imported file or the clipboard, checked here.
@@ -703,7 +711,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
         ])
       ) as Livery.SavedLivery['panelPaints'],
       bounds: Object.fromEntries(
-        Object.entries(p.template.views).map(([k, v]) => [k, v.bounds || { x: 50, y: 50, w: 900, h: 500 }])
+        Object.entries(p.template.views).map(([k, v]) => [k, viewBounds(v)])
       ) as Livery.SavedLivery['bounds'],
       notes: p.notes,
       paints: p.paints,
@@ -744,11 +752,11 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
         if (n.kind === 'line' && n.points) {
           const scale = Math.min(sx, sy);
           // Validated lines always have stripes and a gap.
-          n.lineStripes = (n.lineStripes as Livery.LineStripe[]).map(s => ({
+          n.lineStripes = n.lineStripes.map(s => ({
             ...s,
             width: s.width * scale
           }));
-          n.lineGap = (n.lineGap as number) * scale;
+          n.lineGap = n.lineGap * scale;
         }
         return n;
       });
@@ -912,8 +920,8 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       if (n.kind === 'line') {
         const scale = Math.sqrt(sx * sy);
         // Validated lines always have stripes and a gap.
-        n.lineStripes = (n.lineStripes as Livery.LineStripe[]).map(s => ({ ...s, width: s.width * scale }));
-        n.lineGap = (n.lineGap as number) * scale;
+        n.lineStripes = n.lineStripes.map(s => ({ ...s, width: s.width * scale }));
+        n.lineGap = n.lineGap * scale;
       }
       if (n.shadowX && mirror) n.shadowX = -n.shadowX;
       if (n.groupId) {
@@ -1082,11 +1090,11 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       l.h *= factor;
       if (l.kind === 'line') {
         // Validated lines always have stripes and a gap.
-        l.lineStripes = (l.lineStripes as Livery.LineStripe[]).map(s => ({
+        l.lineStripes = l.lineStripes.map(s => ({
           ...s,
           width: s.width * factor
         }));
-        l.lineGap = (l.lineGap as number) * factor;
+        l.lineGap = l.lineGap * factor;
       }
       if (l.outlineWidth) l.outlineWidth *= factor;
       if (l.shadowX) l.shadowX *= factor;
@@ -1215,7 +1223,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       }
       if (n.points) {
         n.points = mapPathPoints(n.points, p => ({ x: 1 - p.x, y: p.y }));
-        if (n.kind === 'line') (n.lineStripes as Livery.LineStripe[]).reverse();
+        if (n.kind === 'line') n.lineStripes.reverse();
       }
     }
     return n;
@@ -1299,6 +1307,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     validateLayer,
     OUTLINE_KINDS,
     mmPerUnit,
+    viewBounds,
     paintRef,
     shadowValues,
     textValues,

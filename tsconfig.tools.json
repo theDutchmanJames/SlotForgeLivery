@@ -1,0 +1,31 @@
+// The tests and scripts: tests/**/*.cts and scripts/*.cts, which Node 24 runs directly
+// (it strips the types; nothing is compiled). Code inside page.evaluate() runs in the
+// app window and is checked against the window scripts' declarations, which
+// `npm run build` writes to .types/renderer.
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node"],
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    // The generated declarations are checked where they come from.
+    "skipLibCheck": true,
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": [
+    "types/livery.d.ts",
+    "types/library.d.ts",
+    "types/window.d.ts",
+    ".types/renderer/**/*.d.ts",
+    "tests/**/*.cts",
+    "scripts/*.cts"
+  ]
+}

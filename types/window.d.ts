@@ -94,7 +94,3 @@ declare var STOCK_CARS: { key: string; kind: string; template: any }[];
 declare var SAMPLE_CAR_SVG: string;
 declare var EyeDropper: any;
 declare var DecalImport: typeof DecalImportExports;
-
-// Shared scripts end with `if (typeof module !== 'undefined') module.exports = …`
-// so the desktop side and the tests can require them too.
-declare var module: { exports: unknown } | undefined;

@@ -26,7 +26,7 @@ function currentPaint() {
 }
 function setPaintProperty(key: 'fillType' | 'gradient' | 'finish' | 'effect', value: string | Livery.Gradient) {
   for (const target of paintTargets()) {
-    (target as Record<string, unknown>)[key] = M.clone(value);
+    (target as unknown as Record<string, unknown>)[key] = M.clone(value);
     // Only a template area has a role.
     if ((target as Livery.Region).role) (target as Livery.Region).paintVisible = true;
   }
@@ -357,36 +357,33 @@ function appearanceTargets(): { item: Livery.Paintable; mode: 'layer' | 'panel' 
         : [];
 }
 function canPasteAppearance() {
+  const copied = appearanceClipboard;
   return (
-    !!appearanceClipboard &&
+    !!copied &&
     appearanceTargets().some(
       ({ item, mode }) =>
         item &&
-        ((mode === 'layer' && (appearanceClipboard as unknown as InspectorCopiedStyle).style.opacity !== undefined) ||
-          (!['image', 'vector'].includes(item.kind ?? '') &&
-            (appearanceClipboard as unknown as InspectorCopiedStyle).style.paint))
+        ((mode === 'layer' && copied.style.opacity !== undefined) ||
+          (!['image', 'vector'].includes(item.kind ?? '') && copied.style.paint))
     )
   );
 }
 function appearanceButtons() {
   const source = copyableAppearance();
-  return `<div class="appearance-buttons"><button data-action="copy-appearance" ${source ? '' : 'disabled'} title="${source ? 'Copy colour, gradient, finish and opacity; lines include stripe settings and text includes typeface.' : 'Select one artwork layer or a paint group with matching appearances.'}">Copy Appearance</button><button data-action="paste-appearance" ${canPasteAppearance() ? '' : 'disabled'} title="${appearanceClipboard ? 'Apply compatible settings from ' + e((appearanceClipboard as unknown as InspectorCopiedStyle).name) : 'Copy an appearance first.'}">Paste Appearance</button></div>`;
+  return `<div class="appearance-buttons"><button data-action="copy-appearance" ${source ? '' : 'disabled'} title="${source ? 'Copy colour, gradient, finish and opacity; lines include stripe settings and text includes typeface.' : 'Select one artwork layer or a paint group with matching appearances.'}">Copy Appearance</button><button data-action="paste-appearance" ${canPasteAppearance() ? '' : 'disabled'} title="${appearanceClipboard ? 'Apply compatible settings from ' + e(appearanceClipboard.name) : 'Copy an appearance first.'}">Paste Appearance</button></div>`;
 }
 function copyAppearance() {
   const value = copyableAppearance();
   if (!value) return;
-  appearanceClipboard = M.clone(value) as unknown as Livery.Appearance;
+  appearanceClipboard = M.clone(value);
   renderInspector();
   toast('Appearance copied from ' + value.name + '.');
 }
 function pasteAppearance() {
-  if (!canPasteAppearance()) return;
+  const copied = appearanceClipboard;
+  if (!copied || !canPasteAppearance()) return;
   const targets = appearanceTargets();
-  mutate(() =>
-    targets.forEach(({ item, mode }) =>
-      M.applyAppearance(item, (appearanceClipboard as unknown as InspectorCopiedStyle).style, mode)
-    )
-  );
+  mutate(() => targets.forEach(({ item, mode }) => M.applyAppearance(item, copied.style, mode)));
   toast('Appearance pasted.');
 }
 function dockInspector() {

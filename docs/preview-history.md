@@ -90,13 +90,13 @@ The desktop app writes `paintshop-library.json` inside Electron's app-specific u
 
 ## Development and verification
 
-Run `npm install`, `node scripts/setup-converter.cjs`, then `npm start`. Converter setup requires 7-Zip installed at its usual Windows location (or the SEVEN_ZIP environment variable). Run `npm run check` and `npm test` for syntax and model checks.
+Run `npm install`, `node scripts/setup-converter.cts`, then `npm start`. Converter setup requires 7-Zip installed at its usual Windows location (or the SEVEN_ZIP environment variable). Run `npm run check` and `npm test` for syntax and model checks.
 
-`node scripts/pack.cjs --runtime <path-to-Electron-dist>` prepares a Windows folder build using an existing Electron runtime. Otherwise it uses the installed Electron dependency. The packaged runtime retains its Electron licence and third-party notices.
+`node scripts/pack.cts --runtime <path-to-Electron-dist>` prepares a Windows folder build using an existing Electron runtime. Otherwise it uses the installed Electron dependency. The packaged runtime retains its Electron licence and third-party notices.
 
-`tests/smoke.cjs` runs a Playwright Electron integration test against an isolated test library. It covers import, protected areas, editing, reuse, packages, photo tracing, PDF generation and restart persistence. Its fixture SVG is test-only and is not shipped in the app.
+`tests/smoke.cts` runs a Playwright Electron integration test against an isolated test library. It covers import, protected areas, editing, reuse, packages, photo tracing, PDF generation and restart persistence. Its fixture SVG is test-only and is not shipped in the app.
 
-`node tests/vector-import.cjs` checks EPS (including binary-preview EPS), PDF page selection, outlined text, clipping, package round-trips, invalid documents and the restricted EPS interpreter. The packaged app includes its converters; users do not need Illustrator, Ghostscript or another app installed separately. See `THIRD-PARTY-NOTICES.txt` for converter licenses and distribution considerations.
+`node tests/vector-import.cts` checks EPS (including binary-preview EPS), PDF page selection, outlined text, clipping, package round-trips, invalid documents and the restricted EPS interpreter. The packaged app includes its converters; users do not need Illustrator, Ghostscript or another app installed separately. See `THIRD-PARTY-NOTICES.txt` for converter licenses and distribution considerations.
 
 ## Editable artwork groups (preview 0.11)
 

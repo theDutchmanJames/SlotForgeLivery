@@ -246,9 +246,7 @@ function paintingSteps(p: Livery.Project = openProject()): WorkshopPaintStep[] {
       add(l.fill, l.paintRef, `${l.name} (${M.LABELS[k]})`);
       // Lines always have stripes (the model checks this on load).
       if (l.kind === 'line')
-        (l.lineStripes as Livery.LineStripe[]).forEach(
-          (s, i) => s.colour && add(s.colour, '', `${l.name} stripe ${i + 1} (${M.LABELS[k]})`)
-        );
+        l.lineStripes.forEach((s, i) => s.colour && add(s.colour, '', `${l.name} stripe ${i + 1} (${M.LABELS[k]})`));
       const outline = M.outlineValues(l),
         shadow = M.shadowValues(l);
       if (outline.outlineColour) add(outline.outlineColour, '', `${l.name} outline (${M.LABELS[k]})`);

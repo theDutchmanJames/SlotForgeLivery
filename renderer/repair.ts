@@ -116,7 +116,7 @@ const TemplateRepairExports = (function () {
     const candidates: Livery.Region[] = [],
       backgrounds: string[] = [];
     // a view without bounds uses the usual default car area
-    const viewBounds = view.bounds || { x: 50, y: 50, w: 900, h: 500 };
+    const viewBounds = M.viewBounds(view);
     try {
       for (const region of view.regions) {
         const group = document.createElementNS(NS, 'g');

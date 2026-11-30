@@ -104,8 +104,7 @@ function alignArtwork(mode: string) {
     return toast('Select at least three items to space them evenly.');
   const boxes = units.map(u => M.artworkBounds(u)),
     // A view without bounds is drawn in the default box (svg.js).
-    target =
-      units.length > 1 ? M.artworkBounds(units.flat()) : activeView()?.bounds || { x: 50, y: 50, w: 900, h: 500 },
+    target = units.length > 1 ? M.artworkBounds(units.flat()) : M.viewBounds(activeView()),
     moves = M.alignmentMoves(boxes, mode, target);
   mutate(() => units.forEach((u, i) => moveArtwork(M.clone(u), moves[i].dx, moves[i].dy)));
 }

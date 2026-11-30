@@ -126,10 +126,9 @@ declare namespace Livery {
     src: string;
   }
 
-  /** One piece of artwork on a view of the car. */
-  interface Layer extends Box, FillSettings, Partial<FitValues>, Partial<PinchValues> {
+  /** What every layer has, whatever its kind. */
+  interface LayerBase extends Box, FillSettings, Partial<FitValues>, Partial<PinchValues> {
     id: string;
-    kind: LayerKind;
     name: string;
     rotation: number;
     fill: string;
@@ -147,26 +146,6 @@ declare namespace Livery {
     shadowY?: number;
     shadowColour?: string;
 
-    // Text
-    text?: string;
-    textFrom?: string;
-    fieldFill?: string;
-    font?: string;
-    fontData?: FontData;
-    textFit?: string;
-    textBend?: number;
-
-    // Image and vector decals
-    src?: string;
-    svg?: string;
-    crop?: Box;
-
-    // Custom shapes and racing stripes
-    points?: ShapePoint[];
-    lineStripes?: LineStripe[];
-    lineGap?: number;
-    lineCap?: 'butt' | 'round';
-
     // Side by side (the pair) and groups
     pairLink?: string;
     /** 'mirror' (the default) or 'same'. */
@@ -179,10 +158,61 @@ declare namespace Livery {
     // Transforms
     affine?: number[];
     projective?: number[];
-
-    /** Settings not yet typed one by one. */
-    [setting: string]: unknown;
   }
+  /** Fields of a text layer. */
+  interface TextFields {
+    text: string;
+    font: string;
+    /** Follows the race number, driver or team of the shown entry. */
+    textFrom?: string;
+    fieldFill?: string;
+    fontData?: FontData;
+    textFit?: string;
+    textBend?: number;
+  }
+  /** Fields of an image decal. */
+  interface ImageFields {
+    src: string;
+  }
+  /** Fields of a vector decal. */
+  interface VectorFields {
+    svg: string;
+    crop?: Box;
+  }
+  /** The points of a custom shape (and of a curved racing stripe). */
+  interface PointFields {
+    points: ShapePoint[];
+  }
+  /** Fields of a racing stripe. */
+  interface LineFields {
+    lineStripes: LineStripe[];
+    lineGap: number;
+    lineCap: 'butt' | 'round';
+  }
+  /** Fields another kind of layer has: on this kind they are always missing. */
+  type Absent<T> = { [K in keyof T]?: undefined };
+
+  type TextLayer = LayerBase & { kind: 'text' } & TextFields &
+    Absent<ImageFields & VectorFields & PointFields & LineFields>;
+  type ImageLayer = LayerBase & { kind: 'image' } & ImageFields &
+    Absent<TextFields & VectorFields & PointFields & LineFields>;
+  type VectorLayer = LayerBase & { kind: 'vector' } & VectorFields &
+    Absent<TextFields & ImageFields & PointFields & LineFields>;
+  type ShapeLayer = LayerBase & { kind: 'rect' | 'ellipse' } & Absent<
+      TextFields & ImageFields & VectorFields & PointFields & LineFields
+    >;
+  type PolygonLayer = LayerBase & { kind: 'polygon' } & PointFields &
+    Absent<TextFields & ImageFields & VectorFields & LineFields>;
+  type LineLayer = LayerBase & { kind: 'line' } & LineFields &
+    Partial<PointFields> &
+    Absent<TextFields & ImageFields & VectorFields>;
+  /**
+   * One piece of artwork on a view of the car. Each kind has its own fields;
+   * checking l.kind tells TypeScript which ones are there.
+   */
+  type Layer = TextLayer | ImageLayer | VectorLayer | ShapeLayer | PolygonLayer | LineLayer;
+  /** Settings for a new layer of any kind (Model.layer). */
+  type LayerProps = Partial<LayerBase & TextFields & ImageFields & VectorFields & PointFields & LineFields>;
 
   /** The layers of every view. */
   type ViewLayers = Record<ViewName, Layer[]>;

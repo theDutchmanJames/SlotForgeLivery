@@ -68,7 +68,7 @@ function pairCopies(items: Livery.Layer[], from: Livery.ViewName, to: Livery.Vie
   // Both sides are views of the open car (checked by the callers with pairHas()). A view without
   // bounds is drawn in the default box (svg.js), so it is fitted to that one.
   const views = openProject().template.views;
-  return M.mirrorView(items, views[from]?.bounds || { x: 50, y: 50, w: 900, h: 500 }, views[to]?.bounds, mirror);
+  return M.mirrorView(items, M.viewBounds(views[from]), views[to]?.bounds, mirror);
 }
 // Puts the items of the current side on side `to`. Call inside mutate().
 /**

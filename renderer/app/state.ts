@@ -103,7 +103,7 @@ let store = M.emptyStore() as Livery.Store,
   selectedRegion: string | null = null,
   preparing = false,
   traceRole = 'body',
-  drawPoints: Livery.Point[] = [],
+  drawPoints: Livery.ShapePoint[] = [],
   drag: Drag | null = null,
   viewBox = { x: 0, y: 0, w: 1000, h: 600 },
   colour = '#f28a35',
@@ -161,7 +161,7 @@ let penCursor: Livery.Point | null = null,
   closeSnap = false,
   selectedNode: number | null = null;
 let selectedPaint: string | null = null,
-  appearanceClipboard: Livery.Appearance | null = null,
+  appearanceClipboard: InspectorCopiedStyle | null = null,
   libraryDetailsReturn: (() => void) | null = null;
 const multiSelected: Set<string> = new Set(),
   expandedArtworkGroups: Set<string> = new Set();

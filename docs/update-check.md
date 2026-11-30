@@ -17,10 +17,10 @@ switch for the check at start.
 | `src/update-check.cjs`          | `desktop/update-check.cjs`               | the `fileNames` option (below); Circuit's names stay the default   |
 | `renderer/update-ui.js`         | `app/update-ui.js`                       | `const desktop = root.desktop;` (Livery's preload is `window.desktop`) |
 | `renderer/update-window.css`    | `app/update-window.css`                  | none                                                               |
-| `tests/update-check.test.cjs`   | `desktop/update-check.test.cjs`          | the `require` path                                                 |
+| `tests/update-check.test.cts`   | `desktop/update-check.test.cts`          | the `require` path                                                 |
 | `src/update-names.cjs`          | (Livery's own)                           | Livery's names and release file names                              |
-| `tests/update-livery.test.cjs`  | (Livery's own)                           | every kind of copy finds its file among real Livery release names  |
-| `tests/update-window.cjs`       | Circuit's interface test, as a Playwright suite | the window, Download, Settings, Check now, Skip                |
+| `tests/update-livery.test.cts`  | (Livery's own)                           | every kind of copy finds its file among real Livery release names  |
+| `tests/update-window.cts`       | Circuit's interface test, as a Playwright suite | the window, Download, Settings, Check now, Skip                |
 
 The wiring is in `src/main.cjs` (`startUpdateCheck()`, the `update:action` handler, which answers only
 Livery's own `index.html`), `src/preload.cjs` (`updateCheck`, `onUpdateChange`) and
@@ -42,7 +42,7 @@ Livery's electron-builder `artifactName`s differ from Circuit's, so `update-name
 | Linux AppImage       | `SlotForgeLivery-X.Y.Z-linux-x86_64.AppImage` (`-linux-arm64.AppImage`) |
 | Linux .deb           | `SlotForgeLivery-X.Y.Z-linux-amd64.deb` (`-linux-arm64.deb`)        |
 
-If `artifactName` in `package.json` changes, change `update-names.cjs` too; `tests/update-livery.test.cjs`
+If `artifactName` in `package.json` changes, change `update-names.cjs` too; `tests/update-livery.test.cts`
 fails until both agree.
 
 ## Checks at start

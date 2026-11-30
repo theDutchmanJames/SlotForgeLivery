@@ -240,7 +240,7 @@ function addPresetGroup(name: string, parts: Livery.Layer[]) {
   if (!activeView()?.regions.some(r => r.role === 'body'))
     return toast('Prepare at least one paintable body region first.');
   // A view without bounds is drawn in the default box (svg.js).
-  const b = activeView()?.bounds || { x: 50, y: 50, w: 900, h: 500 },
+  const b = M.viewBounds(activeView()),
     box = M.boundsOfPoints(
       parts.flatMap(l => [
         { x: l.x, y: l.y },

@@ -578,7 +578,7 @@ const VectorExports = (function () {
     if (l.kind === 'vector')
       return `<g ${interactive ? `data-layer="${l.id}"` : ''} transform="matrix(${matrix.join(' ')})" opacity="${l.opacity ?? 1}" fill="black"><svg width="${l.w}" height="${l.h}" overflow="hidden">${window.DecalArtwork.markup(l.svg as string, l.crop)}</svg></g>`;
     if (l.kind === 'image')
-      shape = `<image width="${l.w}" height="${l.h}" href="${e(opts.live ? liveHref(l.src as string) : (l.src as string))}" preserveAspectRatio="xMidYMid meet"/>`;
+      shape = `<image width="${l.w}" height="${l.h}" href="${e(opts.live ? liveHref(l.src as string) : l.src)}" preserveAspectRatio="xMidYMid meet"/>`;
     if (l.kind === 'line') {
       const style = M.lineStyle(l),
         samples = l.points ? M.lineSamples(l) : null,
@@ -877,7 +877,7 @@ const VectorExports = (function () {
         bounds: { x: M.number(b.x), y: M.number(b.y), w: M.number(b.w, 100, 1, 10000), h: M.number(b.h, 100, 1, 10000) }
       };
     });
-    const b = v.bounds || { x: 50, y: 50, w: 900, h: 500 };
+    const b = M.viewBounds(v);
     let photo: Livery.ReferencePhoto | null = null;
     if (v.photo) {
       if (!M.validImage(v.photo.src)) throw new Error('Invalid reference photo.');

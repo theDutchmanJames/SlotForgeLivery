@@ -7,6 +7,10 @@
     "noEmit": false,
     // Fields without a value are only types, as in the JavaScript Livery had before.
     "useDefineForClassFields": false,
+    // Declarations of the window scripts, for the tests (tsconfig.tools.json).
+    "declaration": true,
+    "declarationDir": ".types/renderer",
+    "rootDir": "renderer",
     "target": "es2024",
     "module": "preserve",
     "moduleDetection": "legacy",

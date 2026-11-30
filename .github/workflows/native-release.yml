@@ -75,7 +75,7 @@ jobs:
       - name: Build bundled EPS converter
         run: npm run setup:converter
       - name: Test conversion
-        run: node scripts/converter-smoke.cjs
+        run: node scripts/converter-smoke.cts
       - name: Linux GUI dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2t64 libgbm1
@@ -83,7 +83,7 @@ jobs:
         run: npm run dist:${{ matrix.target }} -- --${{ matrix.arch }} --publish never
       - name: Test packaged desktop and bundled EPS import (Windows/macOS)
         if: runner.os != 'Linux'
-        run: node scripts/package-smoke.cjs && node scripts/package-decal-tests.cjs
+        run: node scripts/package-smoke.cts && node scripts/package-decal-tests.cts
       - name: Test packaged desktop and bundled EPS import (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -92,12 +92,12 @@ jobs:
           test -n "$sandbox"
           sudo chown root:root "$sandbox"
           sudo chmod 4755 "$sandbox"
-          xvfb-run -a node scripts/package-smoke.cjs
-          xvfb-run -a node scripts/package-decal-tests.cjs
+          xvfb-run -a node scripts/package-smoke.cts
+          xvfb-run -a node scripts/package-decal-tests.cts
       - name: Test portable app and installer
-        run: node scripts/installer-smoke.cjs ${{ matrix.arch }}
+        run: node scripts/installer-smoke.cts ${{ matrix.arch }}
       - name: Hash expected installers
-        run: node scripts/release-manifest.cjs ${{ matrix.platform }} ${{ matrix.arch }}
+        run: node scripts/release-manifest.cts ${{ matrix.platform }} ${{ matrix.arch }}
       - uses: actions/upload-artifact@v6
         with:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}
@@ -125,7 +125,7 @@ jobs:
           RESUME_RUN: ${{ inputs.resume_run }}
           CURRENT_SHA: ${{ github.sha }}
           OMIT_MACOS: ${{ inputs.omit_macos }}
-        run: node --test tests/release-publish.test.cjs tests/release-resume.test.cjs && node scripts/validate-release-run.cjs
+        run: node --test tests/release-publish.test.cts tests/release-resume.test.cts && node scripts/validate-release-run.cts
       - uses: actions/download-artifact@v6
         with:
           github-token: ${{ github.token }}
@@ -143,4 +143,4 @@ jobs:
           cd release-assets
           for manifest in SHA256SUMS-*.txt; do sha256sum -c "$manifest"; done
           cd ..
-          node scripts/publish-release.cjs
+          node scripts/publish-release.cts
