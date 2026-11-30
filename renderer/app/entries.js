@@ -92,9 +92,9 @@ function setTextFrom(field) {
   });
 }
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-text-from]');
+  const b = eventClosest(ev, '[data-text-from]');
   if (b) setTextFrom(b.dataset.textFrom);
-  const show = ev.target.closest('[data-entry-show]');
+  const show = eventClosest(ev, '[data-entry-show]');
   if (show) {
     showEntry(show.dataset.entryShow);
     if (show.closest('#dialog')) renderEntriesDialog();
@@ -104,11 +104,11 @@ document.addEventListener('click', ev => {
 document.addEventListener(
   'change',
   ev => {
-    if (ev.target.id !== 'text-value') return;
+    if (eventField(ev).id !== 'text-value') return;
     const l = selection();
     if (!l?.textFrom || !activeEntry()) return;
     ev.stopImmediatePropagation();
-    const value = ev.target.value.trim();
+    const value = eventField(ev).value.trim();
     mutate(() => {
       activeEntry()[l.textFrom] = value.slice(0, l.textFrom === 'number' ? 12 : 80);
       applyEntryTo(project, activeEntry());
@@ -195,7 +195,7 @@ function parseEntries(text) {
     .filter(x => x.number || x.driver || x.team);
 }
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('#dialog button');
+  const b = eventClosest(ev, '#dialog button');
   if (!b || !$('#dialog').classList.contains('entries-dialog') || !project) return;
   const d = b.dataset;
   try {
@@ -241,7 +241,7 @@ document.addEventListener('click', async ev => {
   }
 });
 document.addEventListener('change', ev => {
-  const t = ev.target;
+  const t = /** @type {HTMLInputElement} */ (ev.target);
   if (!project || !t.closest?.('#dialog.entries-dialog')) return;
   const id = t.dataset.entryId || t.dataset.entryColour || t.dataset.entryColourOn;
   if (!id) return;

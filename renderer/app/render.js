@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Top-level render: toolbox, header, canvas and view strip.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

@@ -151,8 +151,13 @@
     svg.style.cssText = 'position:fixed;left:-20000px;top:0;width:1000px;height:600px;visibility:hidden';
     document.body.append(svg);
     try {
-      const shapes = [...svg.querySelectorAll('*')].filter(
-        n => leaves.has(n.localName) && !n.closest('defs,clipPath') && !(n.localName !== 'text' && n.closest('text'))
+      const shapes = /** @type {SVGGraphicsElement[]} */ (
+        /** @type {unknown} */ (
+          [...svg.querySelectorAll('*')].filter(
+            n =>
+              leaves.has(n.localName) && !n.closest('defs,clipPath') && !(n.localName !== 'text' && n.closest('text'))
+          )
+        )
       );
       if (!shapes.length)
         throw new Error(
@@ -176,9 +181,10 @@
           [bb.x + bb.width, bb.y + bb.height]
         ].map(([x, y]) => new DOMPoint(x, y).matrixTransform(mat));
         const b = M.boundsOfPoints(corners),
-          copy = el.cloneNode(true);
+          copy = /** @type {SVGElement} */ (el.cloneNode(true));
         copy.removeAttribute('id');
         for (const k of paintAttrs) {
+          /** @type {Element} */
           let node = el;
           while (node && !node.hasAttribute(k) && node !== svg) node = node.parentElement;
           if (node?.hasAttribute(k)) copy.setAttribute(k, node.getAttribute(k));
@@ -196,9 +202,14 @@
           if (!/[zZ]\s*$/.test(d)) d += ' Z';
           copy.setAttribute('d', d);
         }
+        /** @type {Element} */
         let branch = copy;
-        for (let ancestor = el.parentElement; ancestor && ancestor !== svg; ancestor = ancestor.parentElement) {
-          const wrap = ancestor.cloneNode(false);
+        for (
+          let ancestor = /** @type {Element} */ (el.parentElement);
+          ancestor && ancestor !== svg;
+          ancestor = ancestor.parentElement
+        ) {
+          const wrap = /** @type {Element} */ (ancestor.cloneNode(false));
           wrap.removeAttribute('id');
           wrap.append(branch);
           branch = wrap;
@@ -616,7 +627,7 @@
   }
   function renderViewRaw(project, key, opts = {}) {
     const v = project?.template.views[key];
-    if (!v) return '';
+    if (!v) return opts.parts ? { under: '', over: '', art: '' } : '';
     const id = 'mask-' + (opts.id || key),
       regions = v.regions.filter(
         r => r.role !== 'hidden' && (opts.prepare || r.role !== 'body' || r.paintVisible !== false)
@@ -724,7 +735,10 @@
       cached.heavy.length === heavy.length &&
       cached.heavy.every((h, i) => h === heavy[i]);
     if (!same) {
-      cached = { signature, heavy, ...renderViewRaw(project, key, { ...opts, parts: true, staticOnly: true }) };
+      const parts = /** @type {{ under: string, over: string, art: string }} */ (
+        renderViewRaw(project, key, { ...opts, parts: true, staticOnly: true })
+      );
+      cached = { signature, heavy, ...parts };
       viewCache.set(slot, cached);
       while (viewCache.size > 8) viewCache.delete(viewCache.keys().next().value);
     }

@@ -447,8 +447,9 @@ function copyToViewDialog() {
 // ------------------------------------------------------------------------ Events
 document.addEventListener('click', ev => {
   const pop = document.getElementById('pair-pop');
-  if (pop && !pop.contains(ev.target) && !ev.target.closest('[data-pair-dot],[data-pair-open]')) closePairPop();
-  const b = ev.target.closest('button');
+  if (pop && !pop.contains(/** @type {Node} */ (ev.target)) && !eventClosest(ev, '[data-pair-dot],[data-pair-open]'))
+    closePairPop();
+  const b = eventClosest(ev, 'button');
   if (b?.dataset.pair) {
     if (b.dataset.pair === 'off') return choosePair(false);
     const [a, c] = b.dataset.pair.split(':');
@@ -473,15 +474,15 @@ document.addEventListener('click', ev => {
   }
   if (b?.hasAttribute('data-pair-cancel')) return closePairPop();
   if (b?.id === 'pair-apply') return applyPairPop();
-  const side = ev.target.closest('#compare-pane .compare-art');
-  if (side) workOnSide(side.dataset.pairView, ev.target.closest('[data-layer]')?.dataset.layer);
+  const side = eventClosest(ev, '#compare-pane .compare-art');
+  if (side) workOnSide(side.dataset.pairView, eventClosest(ev, '[data-layer]')?.dataset.layer);
 });
 document.addEventListener('change', ev => {
-  if (ev.target.id === 'compare-view' && ev.target.value) choosePair(true, ev.target.value);
-  if (ev.target.name === 'pair-mode')
+  if (eventField(ev).id === 'compare-view' && eventField(ev).value) choosePair(true, eventField(ev).value);
+  if (eventField(ev).name === 'pair-mode')
     document
       .querySelectorAll('#pair-pop .pair-modes label')
-      .forEach(l => l.classList.toggle('on', l.contains(ev.target)));
+      .forEach(l => l.classList.toggle('on', l.contains(/** @type {Node} */ (ev.target))));
 });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && document.getElementById('pair-pop')) {

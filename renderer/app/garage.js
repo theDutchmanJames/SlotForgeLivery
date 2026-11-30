@@ -55,7 +55,7 @@ function ago(iso) {
   if (minutes < 60) return minutes + ' min ago';
   if (d.toDateString() === today.toDateString())
     return 'today ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (new Date(today - 864e5).toDateString() === d.toDateString()) return 'yesterday';
+  if (new Date(today.getTime() - 864e5).toDateString() === d.toDateString()) return 'yesterday';
   return d.toLocaleDateString([], {
     day: 'numeric',
     month: 'short',
@@ -410,6 +410,7 @@ async function loadGarageBackups() {
   const box = $('#garage-backups');
   if (box && garageSection === 'backups') box.innerHTML = backupRowsHTML();
 }
+/** @type {[string, () => (raw: any) => any][]} */
 const RESTORE_BUCKETS = [
   ['templates', () => validateTemplate],
   ['liveries', () => validateLivery],
@@ -455,7 +456,7 @@ async function restoreGarageBackup() {
 
 // ----------------------------------------------------------------------- Events
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('#garage-page button, #dialog button');
+  const b = eventClosest(ev, '#garage-page button, #dialog button');
   if (!b || b.disabled || (!garageOpen && !b.id?.startsWith('garage'))) return;
   const d = b.dataset;
   try {
@@ -552,13 +553,13 @@ document.addEventListener('click', async ev => {
   }
 });
 document.addEventListener('dblclick', ev => {
-  const card = ev.target.closest('#garage-page [data-garage-select]');
+  const card = eventClosest(ev, '#garage-page [data-garage-select]');
   if (!card) return;
   document.querySelector(`#garage-page [data-project-open="${CSS.escape(card.dataset.garageSelect)}"]`)?.click();
 });
 document.addEventListener('input', ev => {
-  if (ev.target.id !== 'garage-search') return;
-  garageQuery = ev.target.value;
+  if (eventField(ev).id !== 'garage-search') return;
+  garageQuery = eventField(ev).value;
   const cars = garageCars(),
     car = cars.find(c => 'car:' + c.key === garageSection),
     grid = $('#garage-grid');
@@ -570,11 +571,11 @@ document.addEventListener('input', ev => {
   loadCardPreviews().catch(reportError);
 });
 document.addEventListener('change', async ev => {
-  if (ev.target.id === 'garage-sort') {
-    setPreference('garageSort', ev.target.value);
+  if (eventField(ev).id === 'garage-sort') {
+    setPreference('garageSort', eventField(ev).value);
     renderGarage();
-  } else if (ev.target.id === 'garage-name') {
-    const value = ev.target.value.trim(),
+  } else if (eventField(ev).id === 'garage-name') {
+    const value = eventField(ev).value.trim(),
       p = value && (await loadedProject(garageSelected));
     if (!p) return renderGarage();
     p.name = M.name(value);

@@ -1,4 +1,3 @@
-// @ts-check
 (function (root) {
   'use strict';
   const VIEWS = ['front', 'top', 'left', 'right', 'rear', 'angled'];

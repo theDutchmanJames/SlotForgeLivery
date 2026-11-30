@@ -9,6 +9,7 @@
   const desktop = root.desktop; // Livery exposes its preload as window.desktop
   let state = null;
   let card = null;
+  /** @type {(message: string, error?: boolean) => void} */
   let say = () => {};
   let loading = null;
   let app = 'Circuit'; // the app's name in the words below
@@ -53,7 +54,7 @@
 
   // ---------------------------------------------------------------- the window
 
-  const dialog = () => document.getElementById('update-dialog');
+  const dialog = () => /** @type {HTMLDialogElement} */ (document.getElementById('update-dialog'));
 
   function ensureDialog() {
     let d = dialog();
@@ -108,7 +109,9 @@
     // While downloading only the bar and its words change, so the focus stays on Cancel.
     const key = `${v}:${phase}`;
     if (phase === 'downloading' && d.dataset.rendered === key) {
-      const bar = d.querySelector('.update-progress progress');
+      const bar = /** @type {HTMLProgressElement} */ (
+        /** @type {unknown} */ (d.querySelector('.update-progress progress'))
+      );
       bar.max = dl.total || 1;
       bar.value = dl.received || 0;
       d.querySelector('.update-progress span').textContent =
@@ -349,6 +352,7 @@
   }
 
   // appName: the app's name in the window ("Circuit"); keeps: what an update leaves alone.
+  /** @param {{ settings?: any, before?: any, say?: (message: string, error?: boolean) => void, appName?: string, keeps?: string }} [options] */
   function start({ settings, before, say: message, appName, keeps } = {}) {
     if (!desktop?.updateCheck) return;
     say = message || say;

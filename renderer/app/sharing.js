@@ -293,13 +293,13 @@ async function packageAdditions(pkg) {
     font: ['fonts', validateFontAsset]
   };
   if (pkg.kind === 'library') {
-    for (const [key, fn] of [
+    for (const [key, fn] of /** @type {[string, (raw: any) => any][]} */ ([
       ['templates', validateTemplate],
       ['liveries', validateLivery],
       ['assets', validateAsset],
       ['projects', validateProject],
       ['fonts', validateFontAsset]
-    ]) {
+    ])) {
       if (key === 'fonts' && pkg.data?.fonts === undefined) continue;
       if (!Array.isArray(pkg.data?.[key])) throw new Error('Invalid library package.');
       additions[key] = pkg.data[key].map(fn);

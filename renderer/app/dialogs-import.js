@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Dialog helpers, Help, Add car, and car/image import.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

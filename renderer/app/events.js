@@ -34,7 +34,7 @@ function zoom(factor, point = { x: viewBox.x + viewBox.w / 2, y: viewBox.y + vie
   zoomTimer = setTimeout(() => renderCanvas(), 160);
 }
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('button');
+  const b = eventClosest(ev, 'button');
   if (!b || b.disabled) return;
   if (b.closest('.app-menu')) hideToast();
   try {
@@ -154,7 +154,7 @@ document.addEventListener('click', async ev => {
       setPreference('libraryView', b.dataset.libraryView);
       document
         .querySelectorAll('[data-library-view]')
-        .forEach(x => x.setAttribute('aria-pressed', x.dataset.libraryView === b.dataset.libraryView));
+        .forEach(x => x.setAttribute('aria-pressed', String(x.dataset.libraryView === b.dataset.libraryView)));
       renderLibraryItems();
       return;
     }
@@ -332,7 +332,7 @@ document.addEventListener('click', async ev => {
   }
 });
 document.addEventListener('change', async ev => {
-  const el = ev.target;
+  const el = /** @type {HTMLInputElement} */ (ev.target);
   // A field removed while the inspector is rebuilt for another selection reports
   // its last edit here; it belonged to what was selected before, so it is dropped.
   if (rebuildingInspector) return;
@@ -542,8 +542,8 @@ document.addEventListener('change', async ev => {
   }
 });
 $('#car-file').onchange = async ev => {
-  const file = ev.target.files[0];
-  ev.target.value = '';
+  const file = eventField(ev).files[0];
+  eventField(ev).value = '';
   if (file)
     try {
       await importCar(file);
@@ -560,8 +560,8 @@ $('#dialog').addEventListener('cancel', ev => {
   pendingAdd = null;
 });
 $('#font-file').onchange = async ev => {
-  const files = [...ev.target.files];
-  ev.target.value = '';
+  const files = [...eventField(ev).files];
+  eventField(ev).value = '';
   if (files.length)
     try {
       await importFonts(files);
@@ -570,8 +570,8 @@ $('#font-file').onchange = async ev => {
     }
 };
 $('#image-file').onchange = async ev => {
-  const file = ev.target.files[0];
-  ev.target.value = '';
+  const file = eventField(ev).files[0];
+  eventField(ev).value = '';
   if (file)
     try {
       await addImage(file);
@@ -580,8 +580,8 @@ $('#image-file').onchange = async ev => {
     }
 };
 $('#package-file').onchange = async ev => {
-  const file = ev.target.files[0];
-  ev.target.value = '';
+  const file = eventField(ev).files[0];
+  eventField(ev).value = '';
   if (file)
     try {
       await readPackage(file);
@@ -596,7 +596,7 @@ $('#home-link').onclick = ev => {
 
 // Right-click a team colour to remove it from the design's palette.
 document.addEventListener('contextmenu', ev => {
-  const b = ev.target.closest('[data-team-colour],[data-layer-team]');
+  const b = eventClosest(ev, '[data-team-colour],[data-layer-team]');
   if (!b || !project) return;
   ev.preventDefault();
   removeLiveryColour(b.dataset.teamColour || b.dataset.layerTeam);
@@ -605,13 +605,13 @@ document.addEventListener('contextmenu', ev => {
 // Text bend updates live while dragging; one undo step per drag.
 let textBendDraft = false;
 document.addEventListener('input', ev => {
-  if (ev.target.id !== 'text-bend' || selection()?.kind !== 'text') return;
+  if (eventField(ev).id !== 'text-bend' || selection()?.kind !== 'text') return;
   if (!textBendDraft) {
     record();
     textBendDraft = true;
   }
   const l = selection(),
-    bend = M.number(ev.target.value, 0, -100, 100) / 100;
+    bend = M.number(eventField(ev).value, 0, -100, 100) / 100;
   if (bend) l.textBend = bend;
   else delete l.textBend;
   const output = document.querySelector('[data-bend-output]');

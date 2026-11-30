@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Rulers, guides and smart snapping.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

@@ -69,9 +69,9 @@
         const group = document.createElementNS(NS, 'g');
         group.innerHTML = V.sanitize(`<svg xmlns="${NS}">${region.markup}</svg>`).innerHTML;
         svg.append(group);
-        const shapes = [...group.querySelectorAll('path,rect,circle,ellipse,polygon')].filter(
-          n => !n.closest('defs,clipPath')
-        );
+        const shapes = /** @type {SVGGeometryElement[]} */ (
+          /** @type {unknown} */ ([...group.querySelectorAll('path,rect,circle,ellipse,polygon')])
+        ).filter(n => !n.closest('defs,clipPath'));
         for (const original of shapes) {
           const style = getComputedStyle(original),
             box = original.getBBox();
@@ -186,10 +186,10 @@
               if (inside < 8 || empty / inside < 0.9) continue;
               // Preserve ancestor transforms and local clipping definitions by
               // replacing just this path inside a sanitized copy of the region.
-              const clone = group.cloneNode(true),
+              const clone = /** @type {Element} */ (group.cloneNode(true)),
                 originals = [...group.querySelectorAll('path,rect,circle,ellipse,polygon')],
                 clones = [...clone.querySelectorAll('path,rect,circle,ellipse,polygon')];
-              const replacement = clones[originals.indexOf(original)];
+              const replacement = clones[originals.indexOf(/** @type {any} */ (original))];
               for (const node of clones) if (node !== replacement && !node.closest('defs,clipPath')) node.remove();
               replacement.setAttribute('d', contour);
               replacement.setAttribute('data-geometry', 'true');

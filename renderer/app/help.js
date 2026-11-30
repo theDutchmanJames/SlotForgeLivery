@@ -16,6 +16,7 @@ let helpOpen = false,
 
 // --------------------------------------------------------------------------- Keys
 // The one list of keys: the sheet, the drawer and the tool tips all agree with main.js.
+/** @type {[string, [string, string][]][]} */
 const HELP_KEYS = [
   [
     'Tools',
@@ -104,6 +105,7 @@ const firstVisible = selector =>
 // Paints the selection with the first livery colour, or points at the cards when there are none.
 // What Help here shows: where you are, what you can do now, what is good to know, a tour and keys.
 // An item with run does it; an item with point shows where the control is.
+/** @returns {{ where: string, sub: string, can?: any[], know?: string[], tour?: string, keys?: any }} */
 function helpContext() {
   if (settingsOpen)
     return {
@@ -562,8 +564,8 @@ function toggleKeys(open = !helpKeysOpen) {
 
 // ------------------------------------------------------------------------ Events
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('button');
-  if (ev.target.id === 'help-keys') return toggleKeys(false);
+  const b = eventClosest(ev, 'button');
+  if (eventField(ev).id === 'help-keys') return toggleKeys(false);
   if (!b) return;
   if (b.hasAttribute('data-help-close')) toggleHelp(false);
   else if (b.dataset.helpDo !== undefined) {
@@ -590,7 +592,7 @@ document.addEventListener('click', ev => {
 window.addEventListener(
   'keydown',
   ev => {
-    const typing = ev.target.matches?.('input,textarea,select,[contenteditable]');
+    const typing = eventField(ev).matches?.('input,textarea,select,[contenteditable]');
     if (helpTour) {
       const go = { Escape: 'end', ArrowRight: 'next', ArrowLeft: 'back' }[ev.key];
       if (!go) return;

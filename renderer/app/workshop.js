@@ -24,8 +24,8 @@ function mmReadout(l) {
   return `<p class="note mm-readout">≈ ${formatMm(b.w * mm)} × ${formatMm(b.h * mm)} mm on the real car</p>`;
 }
 document.addEventListener('change', ev => {
-  if (ev.target.id !== 'real-width' || !project) return;
-  const value = Number(ev.target.value);
+  if (eventField(ev).id !== 'real-width' || !project) return;
+  const value = Number(eventField(ev).value);
   mutate(() => {
     if (value > 0) activeView().realWidthMm = M.number(value, 0, 1, 3000);
     else delete activeView().realWidthMm;
@@ -156,7 +156,7 @@ function renderPaintSide() {
   }</div><p class="note">The shopping list is part of the workshop plan.</p>`;
 }
 document.addEventListener('click', ev => {
-  const remove = ev.target.closest('[data-paint-remove]');
+  const remove = eventClosest(ev, '[data-paint-remove]');
   if (remove) {
     ev.stopPropagation();
     const i = Number(remove.dataset.paintRemove);
@@ -167,13 +167,13 @@ document.addEventListener('click', ev => {
     renderPaintList();
     return;
   }
-  const own = ev.target.closest('[data-paint-own]');
+  const own = eventClosest(ev, '[data-paint-own]');
   if (own) {
     setOwned(own.dataset.paintOwn, !ownedPaints().has(own.dataset.paintOwn));
     renderPaintList();
     return;
   }
-  const pick = ev.target.closest('[data-paint-pick]');
+  const pick = eventClosest(ev, '[data-paint-pick]');
   if (!pick) return;
   const paint = allPaints()[Number(pick.dataset.paintPick)];
   if (!paint) return;
@@ -454,14 +454,14 @@ async function sendToDecals() {
 
 // ------------------------------------------------------- Photo tracing aids
 document.addEventListener('input', ev => {
-  if (ev.target.id !== 'photo-opacity' || !activeView()?.photo) return;
-  activeView().photoOpacity = M.number(ev.target.value, 65, 10, 100) / 100;
-  const output = ev.target.previousElementSibling;
+  if (eventField(ev).id !== 'photo-opacity' || !activeView()?.photo) return;
+  activeView().photoOpacity = M.number(eventField(ev).value, 65, 10, 100) / 100;
+  const output = /** @type {Element} */ (ev.target).previousElementSibling;
   if (output?.tagName === 'OUTPUT') output.textContent = Math.round(activeView().photoOpacity * 100) + '%';
   renderCanvas();
 });
 document.addEventListener('change', ev => {
-  if (ev.target.id === 'photo-opacity') changed();
+  if (eventField(ev).id === 'photo-opacity') changed();
 });
 function addCentreGuide() {
   const v = activeView();

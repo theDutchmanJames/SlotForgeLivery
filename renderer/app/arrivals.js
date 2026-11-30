@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Arrivals: a shared package comes in straight away and the Garage shows it.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · The Start page: shown whenever no livery is open.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

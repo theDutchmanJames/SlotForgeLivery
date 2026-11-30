@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · The rescue window: when the library cannot be read at start.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

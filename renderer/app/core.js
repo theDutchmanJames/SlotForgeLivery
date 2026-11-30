@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Toasts, view/layer accessors, undo, saving, project and tool switching.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

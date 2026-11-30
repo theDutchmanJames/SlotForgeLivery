@@ -313,9 +313,9 @@ function setupAddPart(name) {
 }
 document.addEventListener('click', ev => {
   if (!setup) return;
-  const area = ev.target.closest('#setup-canvas [data-setup-area]');
+  const area = eventClosest(ev, '#setup-canvas [data-setup-area]');
   if (area) return setupToggle(area.dataset.setupArea);
-  const b = ev.target.closest('#setup-page button, #setup-page [data-setup-remove-part]');
+  const b = eventClosest(ev, '#setup-page button, #setup-page [data-setup-remove-part]');
   if (!b) return;
   const d = b.dataset,
     s = setup;
@@ -389,7 +389,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('change', ev => {
   if (!setup) return;
-  const t = ev.target;
+  const t = /** @type {HTMLInputElement} */ (ev.target);
   if (t.dataset.setupCheck) setupToggle(t.dataset.setupCheck, t.checked);
   else if (t.name === 'setup-save') {
     setup.saveAs = t.value;
@@ -398,7 +398,7 @@ document.addEventListener('change', ev => {
 });
 document.addEventListener('input', ev => {
   if (!setup) return;
-  const t = ev.target;
+  const t = /** @type {HTMLInputElement} */ (ev.target);
   if (t.id === 'setup-real') {
     setup.realMm = Math.max(0, Math.round(Number(t.value) || 0)) || '';
     const factor = SCALE_FACTOR[setup.scale];
@@ -413,13 +413,13 @@ document.addEventListener('input', ev => {
   } else if (t.id === 'setup-new-name') setup.newName = t.value;
 });
 document.addEventListener('submit', ev => {
-  if (ev.target.id !== 'setup-new-part') return;
+  if (eventField(ev).id !== 'setup-new-part') return;
   ev.preventDefault();
   setupAddPart($('#setup-part-name').value);
 });
 document.addEventListener('pointerover', ev => {
   if (!setup || setup.step === 5) return;
-  const id = ev.target.closest?.('#setup-canvas [data-setup-area], [data-setup-row]')?.dataset;
+  const id = eventClosest(ev, '#setup-canvas [data-setup-area], [data-setup-row]')?.dataset;
   const regionId = id?.setupArea || id?.setupRow,
     a = regionId && setup.entries.find(x => x.region.id === regionId),
     hover = $('#setup-hover');

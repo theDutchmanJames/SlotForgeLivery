@@ -1,10 +1,10 @@
 // Type checking for the window scripts (renderer/**/*.js), run by `npm run typecheck`.
 // They are classic scripts that share top-level names, so they are checked together.
-// Only files starting with `// @ts-check` are checked; add it to a file once it passes.
+// Every window script is checked; shared types are in types/.
 {
   "compilerOptions": {
     "allowJs": true,
-    "checkJs": false,
+    "checkJs": true,
     "noEmit": true,
     "target": "es2024",
     "module": "preserve",

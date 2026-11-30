@@ -38,12 +38,36 @@ declare namespace Livery {
 
 declare var desktop: Livery.Desktop;
 
+/**
+ * An element found by a CSS selector in Livery's own page. TypeScript only
+ * knows such an element as a plain Element; Livery's are HTML elements, often
+ * buttons, fields or folders, so their usual properties are allowed too.
+ * SVG elements (the car drawing) still need an SVGElement cast.
+ */
+type PageElement = HTMLElement &
+  Partial<Pick<HTMLInputElement, 'value' | 'checked' | 'disabled' | 'name' | 'type' | 'files'>> &
+  Partial<Pick<HTMLDetailsElement, 'open'>>;
+
+interface ParentNode {
+  // A plain tag name ('select', 'path') keeps its exact element type.
+  querySelector<K extends keyof HTMLElementTagNameMap>(selectors: K): HTMLElementTagNameMap[K] | null;
+  querySelector<K extends keyof SVGElementTagNameMap>(selectors: K): SVGElementTagNameMap[K] | null;
+  querySelector(selectors: string): PageElement | null;
+  querySelectorAll<K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>;
+  querySelectorAll<K extends keyof SVGElementTagNameMap>(selectors: K): NodeListOf<SVGElementTagNameMap[K]>;
+  querySelectorAll(selectors: string): NodeListOf<PageElement>;
+}
+interface Element {
+  closest(selectors: string): PageElement | null;
+}
+
 // Modules the window scripts put on the window (see the load order in renderer/index.html).
 declare var Model: any;
 declare var Vector: any;
 declare var StorageCodec: any;
 declare var LibraryClient: any;
 declare var DecalsModel: any;
+declare var DecalsArt: any;
 declare var DecalArtwork: any;
 declare var FontLibrary: any;
 declare var MaskPreview: any;

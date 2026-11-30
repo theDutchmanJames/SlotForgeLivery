@@ -1,4 +1,3 @@
-// @ts-check
 // Adapted from SlotForge Decals (AGPL-3.0-or-later), November 2026.
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.DecalsModel=api;})(globalThis,()=>{
   'use strict';

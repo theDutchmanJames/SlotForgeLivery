@@ -32,16 +32,16 @@ function toggleMenu(id) {
   focusFirst(menu);
 }
 document.addEventListener('click', ev => {
-  const opener = ev.target.closest('[aria-haspopup="menu"][aria-controls]');
+  const opener = eventClosest(ev, '[aria-haspopup="menu"][aria-controls]');
   if (opener) {
     toggleMenu(opener.getAttribute('aria-controls'));
     return;
   }
-  const item = ev.target.closest('.pop-menu button');
+  const item = eventClosest(ev, '.pop-menu button');
   // events.js registered its click listener first, so the action has run by now.
   if (item && !item.closest('.theme-switch')) closeMenus();
-  else if (!ev.target.closest('.pop-menu')) closeMenus();
-  const quickMore = ev.target.closest('[data-quick-more]');
+  else if (!eventClosest(ev, '.pop-menu')) closeMenus();
+  const quickMore = eventClosest(ev, '[data-quick-more]');
   if (quickMore) {
     const r = quickMore.getBoundingClientRect();
     openContextMenu(r.left, r.bottom + 6);
@@ -50,7 +50,7 @@ document.addEventListener('click', ev => {
 document.addEventListener(
   'keydown',
   ev => {
-    const menu = ev.target.closest?.('.pop-menu') || document.querySelector('.pop-menu:not([hidden])');
+    const menu = eventClosest(ev, '.pop-menu') || document.querySelector('.pop-menu:not([hidden])');
     if (!menu) return;
     if (ev.key === 'Escape') {
       ev.preventDefault();
@@ -64,7 +64,7 @@ document.addEventListener(
     ev.preventDefault();
     ev.stopImmediatePropagation();
     const items = [...menu.querySelectorAll('button:not([disabled])')],
-      i = items.indexOf(document.activeElement);
+      i = items.indexOf(/** @type {PageElement} */ (document.activeElement));
     items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
   },
   true
@@ -97,11 +97,11 @@ function syncInspectorTabs() {
   $('#workshop-panel').hidden = tab !== 'workshop';
 }
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-inspector-tab]');
+  const b = eventClosest(ev, '[data-inspector-tab]');
   if (b) showInspectorTab(b.dataset.inspectorTab);
 });
 document.addEventListener('keydown', ev => {
-  const b = ev.target.closest?.('[data-inspector-tab]');
+  const b = eventClosest(ev, '[data-inspector-tab]');
   if (!b || !['ArrowLeft', 'ArrowRight'].includes(ev.key)) return;
   ev.preventDefault();
   const next = b.dataset.inspectorTab === 'selection' ? 'workshop' : 'selection';
@@ -302,11 +302,11 @@ function openContextMenu(x, y) {
 document.addEventListener('contextmenu', ev => {
   // A right-click that already did something (finishing a line, removing a team colour) opens no menu.
   if (ev.defaultPrevented || !project || !activeView() || preparing || drawPoints.length) return;
-  const onCanvas = ev.target.closest('#artboard'),
-    row = ev.target.closest('#layers-panel [data-select-layer], #layers-panel [data-art-group]');
+  const onCanvas = eventClosest(ev, '#artboard'),
+    row = eventClosest(ev, '#layers-panel [data-select-layer], #layers-panel [data-art-group]');
   if (!row && (!onCanvas || !['select', 'nodes', 'paint'].includes(tool))) return;
   ev.preventDefault();
-  const hitId = row ? row.dataset.selectLayer : ev.target.closest('[data-layer]')?.dataset.layer,
+  const hitId = row ? row.dataset.selectLayer : eventClosest(ev, '[data-layer]')?.dataset.layer,
     hit = hitId && layers().find(l => l.id === hitId),
     group = row?.dataset.artGroup;
   if (group || hit) {
@@ -318,7 +318,7 @@ document.addEventListener('contextmenu', ev => {
       render();
     }
   } else if (onCanvas) {
-    const id = ev.target.closest('[data-paint-region]')?.dataset.paintRegion;
+    const id = eventClosest(ev, '[data-paint-region]')?.dataset.paintRegion;
     if (id && selectedPaint !== 'r:' + id && !paintRegions().some(r => r.id === id)) {
       selected = null;
       selectedPaint = 'r:' + id;

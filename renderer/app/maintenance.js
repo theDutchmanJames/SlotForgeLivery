@@ -114,12 +114,12 @@ function placeUpdateCard() {
   }
 }
 document.addEventListener('change', ev => {
-  const el = ev.target;
+  const el = /** @type {HTMLInputElement} */ (ev.target);
   if (el.id === 'backup-every') setBackup({ every: BACKUP_EVERY[el.value] !== undefined ? el.value : 'off' });
   else if (el.id === 'backup-keep') setBackup({ keep: BACKUP_KEEP.includes(Number(el.value)) ? Number(el.value) : 10 });
 });
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('button');
+  const b = eventClosest(ev, 'button');
   if (!b) return;
   if (b.id === 'backup-choose') {
     const folder = await window.desktop.chooseBackupFolder();

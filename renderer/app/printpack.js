@@ -367,7 +367,7 @@ function packSetOrder(ids) {
 }
 document.addEventListener('click', async ev => {
   if (!packOpen) return;
-  const b = ev.target.closest('#pack-page button');
+  const b = eventClosest(ev, '#pack-page button');
   if (!b || b.disabled) return;
   const d = b.dataset,
     pack = packOf();
@@ -422,7 +422,7 @@ document.addEventListener('click', async ev => {
 });
 document.addEventListener('change', ev => {
   if (!packOpen) return;
-  const t = ev.target;
+  const t = /** @type {HTMLInputElement} */ (ev.target);
   if (t.dataset.packSetting) {
     savePack({ settings: { [t.dataset.packSetting]: t.checked } });
     renderPack();
@@ -436,17 +436,17 @@ document.addEventListener('change', ev => {
 // Drag pages into order in the list.
 let packDrag = null;
 document.addEventListener('dragstart', ev => {
-  const item = ev.target.closest?.('[data-pack-item]');
+  const item = eventClosest(ev, '[data-pack-item]');
   if (!item) return;
   packDrag = item.dataset.packItem;
   ev.dataTransfer.effectAllowed = 'move';
   ev.dataTransfer.setData('text/plain', packDrag);
 });
 document.addEventListener('dragover', ev => {
-  if (packDrag && ev.target.closest?.('[data-pack-item]')) ev.preventDefault();
+  if (packDrag && eventClosest(ev, '[data-pack-item]')) ev.preventDefault();
 });
 document.addEventListener('drop', ev => {
-  const target = ev.target.closest?.('[data-pack-item]');
+  const target = eventClosest(ev, '[data-pack-item]');
   if (!packDrag || !target) return;
   ev.preventDefault();
   const ids = packQueue()
@@ -471,7 +471,7 @@ document.addEventListener(
     } else if (
       packLarge &&
       ['ArrowLeft', 'ArrowRight'].includes(ev.key) &&
-      !ev.target.closest?.('input,select,textarea')
+      !eventClosest(ev, 'input,select,textarea')
     ) {
       ev.preventDefault();
       ev.stopImmediatePropagation();

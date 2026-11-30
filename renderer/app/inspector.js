@@ -71,7 +71,7 @@ function updateGradientInput(el) {
   renderViews();
 }
 document.addEventListener('input', ev => {
-  const el = ev.target;
+  const el = /** @type {HTMLInputElement} */ (ev.target);
   if (!el.dataset.gradientKey) return;
   if (!gradientDraft) {
     record();
@@ -138,7 +138,7 @@ function buildInspector() {
   if (document.activeElement?.closest?.('#inspector, #layers-panel')) {
     rebuildingInspector = true;
     try {
-      document.activeElement.blur();
+      /** @type {HTMLElement} */ (document.activeElement).blur();
     } finally {
       rebuildingInspector = false;
     }
@@ -305,7 +305,7 @@ function organiseInspector(container) {
 document.addEventListener(
   'toggle',
   ev => {
-    const el = ev.target;
+    const el = /** @type {HTMLDetailsElement} */ (ev.target);
     if (!el.matches?.('[data-inspector-folder]') || !el.isConnected) return;
     const key = el.dataset.inspectorFolder;
     if (key === 'fit') fitPanelOpen = el.open;

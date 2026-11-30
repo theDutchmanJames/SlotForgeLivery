@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Livery colours (remake 2026-11, "Livery colours", docs/ui-reference/colours-2026-11).
 // Each livery has up to 12 named colours (Gulf blue, Race white…), each with an optional real
 // paint. Everything painted in a colour's exact hex uses it: changing the colour repaints every

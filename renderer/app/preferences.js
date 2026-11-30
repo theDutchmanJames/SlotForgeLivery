@@ -38,7 +38,7 @@ function applyStartupPreferences() {
   $('#rulers').checked = pref('showRulers', false) === true;
 }
 document.addEventListener('change', ev => {
-  const el = ev.target;
+  const el = /** @type {HTMLInputElement} */ (ev.target);
   if (!el.closest?.('#studio-preferences')) return;
   if (el.id === 'pref-scale') setPreference('defaultScale', CAR_SCALES.includes(el.value) ? el.value : '1:32');
   if (el.id === 'pref-undo') {
@@ -52,11 +52,11 @@ document.addEventListener('change', ev => {
   toast('Preference saved.');
 });
 document.addEventListener('click', ev => {
-  if (ev.target.closest('#pref-reset-hints')) {
+  if (eventClosest(ev, '#pref-reset-hints')) {
     setPreference('hintsDismissed', []);
     setPreference('showHints', true);
     $('#pref-hints').checked = true;
-    ev.target.closest('#pref-reset-hints').disabled = true;
+    eventClosest(ev, '#pref-reset-hints').disabled = true;
     toast('Tips will show again.');
   }
 });
@@ -96,7 +96,10 @@ function refreshSettingsRail() {
   });
   // Keep each segmented choice in step with its list, also when code set the list.
   document.querySelectorAll('#settings-page .ss-seg > button').forEach(b => {
-    b.setAttribute('aria-pressed', String(document.getElementById(b.dataset.segFor)?.value === b.dataset.value));
+    b.setAttribute(
+      'aria-pressed',
+      String(/** @type {PageElement} */ (document.getElementById(b.dataset.segFor))?.value === b.dataset.value)
+    );
   });
 }
 // A list of up to five short options becomes a segmented choice; the list stays, hidden.
@@ -202,8 +205,8 @@ function settingsSheet() {
   mark(SETTINGS_SECTIONS[0][0]);
 }
 document.addEventListener('change', ev => {
-  if (ev.target.closest?.('#settings-page')) setTimeout(refreshSettingsRail);
+  if (eventClosest(ev, '#settings-page')) setTimeout(refreshSettingsRail);
 });
 document.addEventListener('click', ev => {
-  if (ev.target.closest?.('#settings-page .theme-grid')) setTimeout(refreshSettingsRail);
+  if (eventClosest(ev, '#settings-page .theme-grid')) setTimeout(refreshSettingsRail);
 });

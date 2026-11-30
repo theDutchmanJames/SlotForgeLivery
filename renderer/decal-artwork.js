@@ -80,7 +80,7 @@
   function removePageBackground(source) {
     const clean = sanitize(source),
       doc = new DOMParser().parseFromString(clean.svg, 'image/svg+xml'),
-      svg = document.importNode(doc.documentElement, true);
+      svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (document.importNode(doc.documentElement, true)));
     const [x, y, w, h] = clean.viewBox;
     svg.style.position = 'absolute';
     svg.style.left = '-100000px';
@@ -89,9 +89,11 @@
     document.body.append(svg);
     try {
       // Remove only a first, solid white shape covering the page. White artwork stays.
-      const first = [...svg.querySelectorAll('path,rect,circle,ellipse,polygon,polyline,line,text,image,use')].find(
-        n => !n.closest('defs,clipPath,mask,pattern,symbol')
-      );
+      const first = /** @type {SVGGeometryElement[]} */ (
+        /** @type {unknown} */ ([
+          ...svg.querySelectorAll('path,rect,circle,ellipse,polygon,polyline,line,text,image,use')
+        ])
+      ).find(n => !n.closest('defs,clipPath,mask,pattern,symbol'));
       const d = first?.getAttribute('d') || '',
         b0 = first?.getBBox(),
         rectangular =

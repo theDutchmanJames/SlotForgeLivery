@@ -31,10 +31,10 @@ window.LiverySettings = function ({ read, save }) {
     setColors(root, theme === 'custom' ? colors : null);
     document
       .querySelectorAll('[data-theme-choice]')
-      .forEach(b => b.setAttribute('aria-pressed', b.dataset.themeChoice === theme));
+      .forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme)));
     page
       .querySelectorAll('[data-theme-pick]')
-      .forEach(b => b.setAttribute('aria-pressed', b.dataset.themePick === theme));
+      .forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePick === theme)));
     const custom = page.querySelector('[data-theme-pick="custom"]');
     if (custom) setColors(custom, colors);
   }
@@ -91,7 +91,7 @@ window.LiverySettings = function ({ read, save }) {
     apply();
   }
   page.addEventListener('click', ev => {
-    const b = ev.target.closest('button');
+    const b = eventClosest(ev, 'button');
     if (!b) return;
     if (b.dataset.themePick) choose(b.dataset.themePick);
     if (b.id === 'edit-theme-colors') edit();
@@ -106,8 +106,8 @@ window.LiverySettings = function ({ read, save }) {
     }
   });
   page.addEventListener('input', ev => {
-    const key = ev.target.dataset.themeColor,
-      value = Theme.hex6(ev.target.value);
+    const key = eventField(ev).dataset.themeColor,
+      value = Theme.hex6(eventField(ev).value);
     if (draft && Theme.COLORS.some(([k]) => k === key) && value) {
       draft[key] = value;
       preview();

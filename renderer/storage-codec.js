@@ -1,4 +1,3 @@
-// @ts-check
 /* Lossless storage representation shared by the renderer and SQLite worker.
  * References are tagged tuples, never magic properties in user objects. */
 (function (root) {

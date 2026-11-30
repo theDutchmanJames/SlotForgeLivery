@@ -94,23 +94,25 @@ function fitFields() {
     })
     .join(
       ''
-    )}<div class="pinch-section"><h3>Pinch the far end</h3><p class="note">Narrow one end to make the artwork recede. 0% keeps both ends equal.</p><div class="pinch-presets">${[
-    ['left', 'Left', -0.35, 0],
-    ['right', 'Right', 0.35, 0],
-    ['top', 'Top', 0, -0.35],
-    ['bottom', 'Bottom', 0, 0.35]
-  ]
-    .map(([id, label, x, y]) => {
-      const m = M.pinchMatrix({ pinchX: x, pinchY: y }, { x: 8, y: 5, w: 48, h: 28 }),
-        points = [
-          { x: 8, y: 5 },
-          { x: 56, y: 5 },
-          { x: 56, y: 33 },
-          { x: 8, y: 33 }
-        ].map(p => M.transformPoint(m, p));
-      return `<button data-pinch-preset="${id}" title="Pinch ${label.toLowerCase()} end"><svg viewBox="0 0 64 38" aria-hidden="true"><polygon class="fit-surface" points="${points.map(p => p.x + ',' + p.y).join(' ')}"/></svg>${label}</button>`;
-    })
-    .join('')}</div>${[
+    )}<div class="pinch-section"><h3>Pinch the far end</h3><p class="note">Narrow one end to make the artwork recede. 0% keeps both ends equal.</p><div class="pinch-presets">${
+    /** @type {[string, string, number, number][]} */ ([
+      ['left', 'Left', -0.35, 0],
+      ['right', 'Right', 0.35, 0],
+      ['top', 'Top', 0, -0.35],
+      ['bottom', 'Bottom', 0, 0.35]
+    ])
+      .map(([id, label, x, y]) => {
+        const m = M.pinchMatrix({ pinchX: x, pinchY: y }, { x: 8, y: 5, w: 48, h: 28 }),
+          points = [
+            { x: 8, y: 5 },
+            { x: 56, y: 5 },
+            { x: 56, y: 33 },
+            { x: 8, y: 33 }
+          ].map(p => M.transformPoint(m, p));
+        return `<button data-pinch-preset="${id}" title="Pinch ${label.toLowerCase()} end"><svg viewBox="0 0 64 38" aria-hidden="true"><polygon class="fit-surface" points="${points.map(p => p.x + ',' + p.y).join(' ')}"/></svg>${label}</button>`;
+      })
+      .join('')
+  }</div>${[
     ['pinchX', 'Left (−) / Right (+)'],
     ['pinchY', 'Top (−) / Bottom (+)']
   ]
@@ -144,9 +146,11 @@ function updateFitInput(el) {
     .querySelectorAll(`[data-fit-key="${key}"]`)
     .forEach(
       input =>
-        (input.value = Math.round(
-          { ...M.fitValues(fitTarget()), ...M.pinchValues(fitTarget()) }[key] *
-            (key.startsWith('scale') || key.startsWith('pinch') ? 100 : 1)
+        (input.value = String(
+          Math.round(
+            { ...M.fitValues(fitTarget()), ...M.pinchValues(fitTarget()) }[key] *
+              (key.startsWith('scale') || key.startsWith('pinch') ? 100 : 1)
+          )
         ))
     );
   scheduleFitCanvas();
@@ -154,12 +158,12 @@ function updateFitInput(el) {
 document.addEventListener(
   'toggle',
   ev => {
-    if (ev.target.matches('.fit-controls')) fitPanelOpen = ev.target.open;
+    if (eventField(ev).matches?.('.fit-controls')) fitPanelOpen = eventField(ev).open;
   },
   true
 );
 document.addEventListener('input', ev => {
-  const el = ev.target;
+  const el = /** @type {HTMLInputElement} */ (ev.target);
   if (!el.dataset.fitKey || el.type !== 'range') return;
   if (!fitDraft) {
     record();

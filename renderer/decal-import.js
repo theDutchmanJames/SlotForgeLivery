@@ -1,4 +1,3 @@
-// @ts-check
 (function () {
   'use strict';
   const A = window.DecalArtwork;

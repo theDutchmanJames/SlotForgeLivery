@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Layer creation, drawing tools, path editing and preset shapes.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.

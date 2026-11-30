@@ -1,4 +1,3 @@
-// @ts-check
 // Livery renderer · Shared globals, icons, library store, settings page and selection state.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
@@ -70,10 +69,18 @@ const icons = {
  * the event started on a text node, which has no closest().
  * @param {Event} ev
  * @param {string} selector
- * @returns {HTMLElement | null}
+ * @returns {PageElement | null}
  */
 function eventClosest(ev, selector) {
-  return ev.target instanceof Element ? /** @type {HTMLElement | null} */ (ev.target.closest(selector)) : null;
+  return ev.target instanceof Element ? ev.target.closest(selector) : null;
+}
+/**
+ * The field (input, select, textarea, folder) an input or change event came from.
+ * @param {Event} ev
+ * @returns {PageElement}
+ */
+function eventField(ev) {
+  return /** @type {PageElement} */ (ev.target);
 }
 function icon(n) {
   if (n === 'livery')
