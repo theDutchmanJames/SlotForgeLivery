@@ -1,50 +1,30 @@
-**SlotForge Livery 1.5.0 — The new look**
+**SlotForge Livery 1.6.0 — Rebuilt in TypeScript**
 
-**A calmer look, rebuilt screens and stock cars to paint straight away**
+**The same Livery, now checked line by line, with a round of fixes**
 
 ## What's new
 
-- **New look:** Graphite colours, new type and calmer buttons throughout Livery, with Light/Dark in the top right.
-- **Paint Studio and Garage:** a Workbench layout, and one Garage page for cars, liveries, the library, the Trash and backups.
-- **Showroom:** nine stock cars to paint when you don't have a drawing of your own.
-- **Entries:** one livery on many cars, each with its own number and name.
-- **Colours and printing:** livery colours with real paints and a shopping list, and a Print pack saved as one PDF.
-- **Safer and faster:** exports and backups survive a crash, and the inspector and Print pack are much quicker.
+- **Rebuilt in TypeScript:** every part of Livery is now type-checked, which found and fixed several hidden bugs.
+- **Exports:** exporting while Livery is saving no longer fails.
+- **Drawing:** dragged points stay under the mouse on pinched shapes.
+- **Update check:** works again when Livery is started from a shortened Windows folder path.
+- **Look unchanged:** every screen looks exactly as in 1.5.0.
 
 ## Everything in this release
 
-**Look**
-- A full restyle: Graphite colours, Barlow and Roboto Mono, flat buttons, quieter selections, and redesigned dialogs, Settings, Help and the welcome screen.
-- The Light/Dark switch is back in the top right corner.
-
-**Screens rebuilt**
-- **Paint Studio:** Workbench layout with Layers on the left, view tabs, Selection and Workshop tabs, a quick bar and a right-click menu.
-- **Garage:** one page for cars, liveries, the library, the Trash and backups.
-- **Car setup:** a guided, step-by-step preparation of a new car.
-- **Colours:** livery colours with real paints, the paints you own and a shopping list.
-- **Print pack:** pick and order the pages, then save them as one PDF.
-- **Side by side:** edit two sides together, mirrored or the same.
-- **Help on the spot:** help for the screen you are on (F1), tours and a keyboard sheet.
-- **Start page:** a proper welcome when you open Livery.
-- **Arrivals:** imported packages arrive in the Garage, where you can check them or send them back.
-- **Rescue window:** if the library cannot be read, Livery finds your backups and brings one back.
-
-**New**
-- **Entries:** one livery, many cars, each with its own number and name.
-- **Showroom:** nine stock cars ready to paint.
-- **Update window:** replaces the daily update check, shows what's new and downloads the update for you.
-
-**Speed**
-- The inspector is about five times faster; the Print pack draws about eight times faster.
-- Side by side, Panel Studio and exports are quicker.
+**Under the hood**
+- The whole app, its tests and its build scripts are now TypeScript in strict mode. Nothing changes in how Livery looks or works.
+- The desktop bridge between the window and the app is stricter about what it accepts.
+- The build files tell you plainly when Node.js 24 or newer is needed.
 
 **Fixes**
-- Exports and backups no longer damage an earlier file if Livery stops while writing; an interrupted restore leaves nothing behind.
-- Typing a name and then clicking other artwork no longer renames the wrong piece.
-- Liveries saved by older versions get their Garage summary rebuilt, so the Garage can group them.
-- Two library items with the same id can no longer be merged silently.
-- Opening a file that is not a Livery package gives a plain message.
-- Many smaller fixes from a full review.
+- Exporting a package while a save is landing finishes instead of failing.
+- Dragging a point or handle on a pinched shape keeps it under the mouse.
+- The Settings → Updates section no longer stays on "Loading…" when Livery was started from a shortened Windows path.
+- Keyboard focus highlights repair areas again.
+- Imported packages in Arrivals show their own font family, and opening an item keeps its place in the list.
+- A gradient spread across a whole view uses the same car box as the rest of Livery.
+- Missing data is handled safely in many places the type checks pointed out.
 
 ## Downloads
 
@@ -58,10 +38,10 @@ Both open the same library on a computer, so you can switch between them. EPS/PD
 
 ## Updating
 
-Your existing library stays in the same location and opens as before. Designs that use the new features, such as Entries, may not show fully in older versions.
+Your existing library stays in the same location and opens as before, and 1.5.0 can still open it.
 
 ## Verification and source
 
-Release assets are published only after their native build and packaged checks pass. This release also adds random-save, crash, random-click and coverage tests.
+Release assets are published only after their native build and packaged checks pass. Every screen of this release was compared with 1.5.0 and is pixel-identical.
 
 Livery is licensed under **GNU AGPL version 3 or later**. Corresponding source archives, build instructions and checksums accompany the downloads.
