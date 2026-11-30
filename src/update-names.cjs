@@ -8,8 +8,9 @@ const LIVERY = {
   appName: 'Livery',
   artifactPrefix: 'SlotForgeLivery',
   userAgent: 'SlotForge-Livery',
+  /** @type {(kind: string, arch: string) => string[] | undefined} */
   fileNames: (kind, arch) =>
-    ({
+    /** @type {Record<string, string[]>} */ ({
       setup: [`windows-${arch}-setup.exe`],
       portable: [`windows-${arch}-portable.exe`],
       mac: [`mac-${arch}.dmg`],

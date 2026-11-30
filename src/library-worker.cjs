@@ -3,7 +3,7 @@ const { parentPort, workerData } = require('node:worker_threads');
 const { SQLiteLibrary } = require('./sqlite-library.cjs');
 const library = new SQLiteLibrary(workerData.legacy);
 let queue = Promise.resolve();
-parentPort.on('message', job => {
+parentPort.on('message', (/** @type {Livery.LibraryJob} */ job) => {
   queue = queue.then(async () => {
     try {
       let value;
@@ -35,9 +35,9 @@ parentPort.on('message', job => {
         default:
           throw Error('Unknown library operation.');
       }
-      parentPort.postMessage({ id: job.id, value });
+      parentPort.postMessage(/** @type {Livery.LibraryReply} */ ({ id: job.id, value }));
     } catch (e) {
-      parentPort.postMessage({ id: job.id, error: e.message });
+      parentPort.postMessage(/** @type {Livery.LibraryReply} */ ({ id: job.id, error: e.message }));
     }
   });
 });

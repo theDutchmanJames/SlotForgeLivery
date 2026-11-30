@@ -5,12 +5,20 @@
 // (V8 resets it on each read, so the pieces are merged afterwards).
 const fs = require('node:fs'),
   path = require('node:path');
+/** @typedef {import('electron').WebContents} WebContents */
+/**
+ * @param {import('electron').App} app
+ * @param {string} dir The folder the coverage records go to.
+ */
 module.exports = function coverage(app, dir) {
   fs.mkdirSync(dir, { recursive: true });
+  /** @type {Set<WebContents>} */
   const live = new Set();
   let pieces = 0;
-  const take = async wc => {
+  const take = async (/** @type {WebContents} */ wc) => {
     try {
+      // The DevTools protocol answer: one entry per script, with its address and functions.
+      /** @type {{ result: { url: string, functions: unknown[] }[] }} */
       const { result } = await wc.debugger.sendCommand('Profiler.takePreciseCoverage');
       const ours = result.filter(s => s.url.startsWith('file:') && s.functions.length);
       if (ours.length)
@@ -22,7 +30,7 @@ module.exports = function coverage(app, dir) {
       /* The window closed in between. */
     }
   };
-  const start = async wc => {
+  const start = async (/** @type {WebContents} */ wc) => {
     try {
       await wc.debugger.sendCommand('Profiler.enable');
       await wc.debugger.sendCommand('Profiler.startPreciseCoverage', { callCount: false, detailed: true });

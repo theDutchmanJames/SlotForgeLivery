@@ -3,8 +3,7 @@ const DecalArtworkExports = (function () {
   'use strict';
   const M = window.Model,
     A = window.DecalsArt,
-    D = window.DecalsModel,
-    NS = 'http://www.w3.org/2000/svg';
+    D = window.DecalsModel;
   const cache = new Map();
   let bytes = 0,
     sequence = 0;

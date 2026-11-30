@@ -11,7 +11,18 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["node"],
     "skipLibCheck": false,
-    "strict": false
+    "strict": false,
+    // Every parameter and variable here needs a known type (renderer/model.js and
+    // renderer/storage-codec.js are checked here too, as they also run under Node).
+    "noImplicitAny": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
-  "include": ["types/livery.d.ts", "src/**/*.cjs"]
+  "include": ["types/livery.d.ts", "types/library.d.ts", "src/**/*.cjs", "renderer/storage-codec.js", "renderer/model.js"]
 }

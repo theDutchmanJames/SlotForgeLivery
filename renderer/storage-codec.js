@@ -2,10 +2,18 @@
  * References are tagged tuples, never magic properties in user objects. */
 (function (root) {
   'use strict';
+  // Livery.Bucket names; typed string[] so includes() can test any string.
+  /** @type {string[]} */
   const buckets = ['templates', 'liveries', 'assets', 'fonts', 'projects'];
+  /** @type {(bucket: string, id: string) => Livery.ItemKey} */
   const keyOf = (bucket, id) => JSON.stringify([bucket, id]);
+  /** @type {(o: object, k: string, v: unknown) => object} */
   const own = (o, k, v) =>
     Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true });
+  /**
+   * @param {string} text
+   * @returns {Promise<string>} the SHA-256 as hex
+   */
   async function hash(text) {
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b =>
       b.toString(16).padStart(2, '0')
@@ -13,9 +21,14 @@
   }
   class Codec {
     constructor() {
+      /** @type {Map<string, string>} body to its hash, oldest first */
       this.hashes = new Map();
       this.bytes = 0;
     }
+    /**
+     * @param {string} text
+     * @returns {Promise<Livery.MediaHash>}
+     */
     async digest(text) {
       if (this.hashes.has(text)) {
         // Recently used bodies stay at the end, so the oldest are dropped first.
@@ -39,10 +52,23 @@
       }
       return digest;
     }
+    /**
+     * @param {Livery.ItemKey} owner
+     * @param {any} value any saved object; checked as it is walked
+     * @returns {Promise<Livery.PackedItem>}
+     */
     async pack(owner, value) {
-      const nodes = new Map(),
-        blobs = new Map(),
+      const nodes = /** @type {Map<Livery.NodeKey, string>} */ (new Map()),
+        blobs = /** @type {Map<Livery.MediaHash, string>} */ (new Map()),
         trail = new Set();
+      /**
+       * @param {any} v the value being stored
+       * @param {string[]} parts path from the item to v
+       * @param {boolean} [force] store v as a node of its own
+       * @param {number} [depth]
+       * @param {Livery.PackGroup | null} [group] shared fields of v's artwork group
+       * @returns {Promise<Livery.StoredValue>}
+       */
       const visit = async (v, parts, force = false, depth = 0, group = null) => {
         if (depth > 128) throw Error('Library objects are nested too deeply.');
         if (v === undefined || v === null) return ['v', null];
@@ -57,9 +83,10 @@
         }
         if (trail.has(v)) throw Error('Circular library object.');
         trail.add(v);
+        /** @type {Livery.StoredValue} */
         let body;
         if (Array.isArray(v)) {
-          const groups = new Map(),
+          const groups = /** @type {Map<string, Livery.PackGroup>} */ (new Map()),
             groupKeys = ['groupId', 'groupName', 'groupHidden', 'groupPose'];
           for (const item of v)
             if (item?.kind && item.groupId) {
@@ -70,7 +97,11 @@
               else if (existing.signature !== signature) existing.mixed = true;
             }
           for (const [id, shared] of groups)
-            if (!shared.mixed) shared.ref = await visit(shared.fields, [...parts, '@group', id], true, depth + 1);
+            if (!shared.mixed)
+              // Forced, so always a node reference.
+              shared.ref = /** @type {['r', Livery.NodeKey]} */ (
+                await visit(shared.fields, [...parts, '@group', id], true, depth + 1)
+              );
           const ids = new Set();
           body = ['a', []];
           for (let i = 0; i < v.length; i++) {
@@ -106,12 +137,19 @@
         return body;
       };
       const ref = await visit(value, [], true);
-      return { root: ref[1], nodes: [...nodes], blobs: [...blobs] };
+      // The top is forced, so ref is ['r', key].
+      return { root: /** @type {Livery.NodeKey} */ (ref[1]), nodes: [...nodes], blobs: [...blobs] };
     }
   }
+  /**
+   * Node keys and media hashes a stored value refers to; throws if it is malformed.
+   * @param {unknown} body parsed node data, checked here
+   * @returns {{ nodes: Livery.NodeKey[], blobs: Livery.MediaHash[] }}
+   */
   function refs(body) {
-    const nodes = [],
-      blobs = [];
+    const nodes = /** @type {Livery.NodeKey[]} */ ([]),
+      blobs = /** @type {Livery.MediaHash[]} */ ([]);
+    /** @param {unknown} v */
     function visit(v) {
       if (!Array.isArray(v) || v.length !== 2) throw Error('Invalid stored object.');
       const [tag, value] = v;
@@ -139,8 +177,20 @@
     visit(body);
     return { nodes, blobs };
   }
+  /**
+   * Rebuilds a saved object from its rows. The result is whatever was saved.
+   * @param {Livery.NodeKey} key
+   * @param {Map<Livery.NodeKey, string>} nodes
+   * @param {Map<Livery.MediaHash, string>} blobs
+   * @returns {any}
+   */
   function unpack(key, nodes, blobs) {
     const visiting = new Set();
+    /**
+     * @param {Livery.NodeKey} key
+     * @param {number} depth
+     * @returns {any}
+     */
     function node(key, depth) {
       if (depth > 128 || visiting.has(key) || !nodes.has(key)) throw Error('Missing or circular library record.');
       visiting.add(key);
@@ -148,6 +198,11 @@
       visiting.delete(key);
       return result;
     }
+    /**
+     * @param {Livery.StoredValue} v
+     * @param {number} depth
+     * @returns {any}
+     */
     function visit(v, depth) {
       if (depth > 128) throw Error('Invalid library depth.');
       const [tag, value] = v;
@@ -172,8 +227,13 @@
     }
     return node(key, 0);
   }
+  /**
+   * @param {string} bucket
+   * @param {Livery.LibraryItem} item
+   * @returns {Livery.ItemSummary}
+   */
   function summary(bucket, item) {
-    const s = {};
+    const s = /** @type {Livery.ItemSummary} */ ({});
     for (const k of [
       'id',
       'name',
@@ -206,9 +266,13 @@
     return s;
   }
   // Up to five colours a livery uses most visibly: the base, painted panels, then artwork.
+  /**
+   * @param {Livery.LibraryItem} item
+   * @returns {string[]} lower-case #rrggbb
+   */
   function projectColours(item) {
-    const seen = [],
-      add = c => {
+    const seen = /** @type {string[]} */ ([]),
+      add = (/** @type {unknown} */ c) => {
         const hex = typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null;
         if (hex && !seen.includes(hex) && seen.length < 5) seen.push(hex);
       };
@@ -219,6 +283,10 @@
       for (const l of Array.isArray(list) ? list : []) if (!['image', 'vector'].includes(l.kind)) add(l.fill);
     return seen;
   }
+  /**
+   * @param {any} data anything read from disk or sent by the renderer; checked here
+   * @returns {Livery.StoredLibrary}
+   */
   function validate(data) {
     if (
       !data ||
@@ -227,10 +295,10 @@
       (data.fonts !== undefined && !Array.isArray(data.fonts))
     )
       throw Error('Invalid library.');
-    const view = v => {
+    const view = (/** @type {any} */ v) => {
       if (!v || typeof v !== 'object' || !Array.isArray(v.regions)) throw Error('Invalid car view.');
     };
-    const template = t => {
+    const template = (/** @type {any} */ t) => {
       if (!t || !t.views || typeof t.views !== 'object' || Array.isArray(t.views)) throw Error('Invalid car template.');
       Object.values(t.views).forEach(view);
     };
@@ -260,5 +328,5 @@
   }
   const api = { Codec, hash, refs, unpack, buckets, keyOf, summary, validate };
   if (typeof module !== 'undefined') module.exports = api;
-  else root.StorageCodec = api;
+  else /** @type {{ StorageCodec?: typeof api }} */ (root).StorageCodec = api;
 })(globalThis);

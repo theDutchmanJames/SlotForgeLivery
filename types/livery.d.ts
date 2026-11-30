@@ -23,9 +23,111 @@ declare namespace Livery {
     width: number;
     colour?: string;
   }
+  /** A racing stripe's stripes, gap and line ends, in artwork units. */
+  interface LineStyle {
+    stripes: LineStripe[];
+    gap: number;
+    cap: 'butt' | 'round';
+  }
+  /** An SVG matrix: [a, b, c, d, e, f], or 9 numbers (row by row) for a perspective. */
+  type Matrix = number[];
+
+  interface GradientStop {
+    offset: number;
+    colour: string;
+  }
+  interface Gradient {
+    angle: number;
+    strength: number;
+    /** What the gradient spans: the whole view, one part label, or one area. */
+    scope: 'view' | 'label' | 'area';
+    stops: GradientStop[];
+  }
+  /** The optional gradient settings of anything painted. */
+  interface FillSettings {
+    fillType?: 'solid' | 'gradient';
+    gradient?: Gradient;
+  }
+  /** The paint of a layer, region or the base colour, as paintOf() works it out. */
+  interface Paint {
+    fill: string;
+    fillType: string;
+    gradient?: Gradient;
+    finish: string;
+    effect: string;
+  }
+  /**
+   * Anything that carries paint: a layer (fill), a template region (colour) or
+   * a project or livery (base). Also the style fields appearanceOf() copies.
+   */
+  interface Paintable {
+    kind?: string;
+    base?: string;
+    fill?: string;
+    colour?: string;
+    fillType?: string;
+    gradient?: Gradient;
+    finish?: string;
+    effect?: string;
+    opacity?: number;
+    font?: string;
+    fontData?: FontData;
+    outlineWidth?: number;
+    outlineColour?: string;
+    shadowX?: number;
+    shadowY?: number;
+    shadowColour?: string;
+    textFit?: string;
+    textBend?: number;
+  }
+  /** A detached style snapshot: paint, opacity, line, outline, shadow, text and font. */
+  interface Appearance {
+    paint?: Paint;
+    opacity?: number;
+    line?: LineStyle;
+    outline?: Partial<OutlineValues>;
+    shadow?: Partial<ShadowValues>;
+    text?: TextValues;
+    font?: string;
+    fontData?: FontData;
+  }
+  interface OutlineValues {
+    outlineWidth: number;
+    outlineColour: string;
+  }
+  interface ShadowValues {
+    shadowX: number;
+    shadowY: number;
+    shadowColour: string;
+  }
+  interface TextValues {
+    textFit?: 'space';
+    textBend?: number;
+  }
+  /** Skew (degrees) and scale of a layer or group. */
+  interface FitValues {
+    skewX: number;
+    skewY: number;
+    scaleX: number;
+    scaleY: number;
+  }
+  /** Taper of a layer or group (-0.8 to 0.8). */
+  interface PinchValues {
+    pinchX: number;
+    pinchY: number;
+  }
+  /** The shared fitting of a whole group, centred on x, y. */
+  interface GroupPose extends Box, Partial<FitValues>, Partial<PinchValues> {}
+
+  /** An embedded font: a hashed family name and the font file as a data: URL. */
+  interface FontData {
+    name: string;
+    family: string;
+    src: string;
+  }
 
   /** One piece of artwork on a view of the car. */
-  interface Layer extends Box {
+  interface Layer extends Box, FillSettings, Partial<FitValues>, Partial<PinchValues> {
     id: string;
     kind: LayerKind;
     name: string;
@@ -36,16 +138,23 @@ declare namespace Livery {
     opacity: number;
     visible: boolean;
     locked?: boolean;
-    paintRef?: unknown;
+    paintRef?: string;
+
+    // Outline and hard shadow
+    outlineWidth?: number;
+    outlineColour?: string;
+    shadowX?: number;
+    shadowY?: number;
+    shadowColour?: string;
 
     // Text
     text?: string;
     textFrom?: string;
     fieldFill?: string;
     font?: string;
-    fontData?: { family: string; [key: string]: unknown };
-    textFit?: unknown;
-    textBend?: unknown;
+    fontData?: FontData;
+    textFit?: string;
+    textBend?: number;
 
     // Image and vector decals
     src?: string;
@@ -60,17 +169,161 @@ declare namespace Livery {
 
     // Side by side (the pair) and groups
     pairLink?: string;
-    pairMode?: 'mirror' | 'same';
+    /** 'mirror' (the default) or 'same'. */
+    pairMode?: string;
     groupId?: string;
     groupName?: string;
     groupHidden?: boolean;
-    groupPose?: Box & { [key: string]: unknown };
+    groupPose?: GroupPose;
 
     // Transforms
     affine?: number[];
     projective?: number[];
 
-    /** Fill, outline, shadow, fit and text settings not yet typed one by one. */
+    /** Settings not yet typed one by one. */
     [setting: string]: unknown;
+  }
+
+  /** The layers of every view. */
+  type ViewLayers = Record<ViewName, Layer[]>;
+
+  /** A drawn area of a car template. */
+  interface Region extends FillSettings {
+    id: string;
+    name: string;
+    role: 'body' | 'protected' | 'detail' | 'hidden';
+    /** SVG markup of the area. */
+    markup: string;
+    bounds: Box;
+    colour?: string;
+    finish?: string;
+    effect?: string;
+    partLabel?: string;
+    paintVisible?: boolean;
+    paintRef?: string;
+    recovered?: boolean;
+    sourceRegionId?: string;
+    contourIndex?: number;
+  }
+  interface ReferencePhoto extends Box {
+    src: string;
+  }
+  /** A part label placed on one contour of the original vector drawing. */
+  interface PanelLabel {
+    sourceRegionId: string;
+    contourIndex: number;
+    label: string;
+    paintable?: boolean;
+  }
+  /** One view of a car template: its regions and where the car sits on the artboard. */
+  interface CarView {
+    regions: Region[];
+    bounds?: Box;
+    source?: 'photo' | 'svg';
+    photo?: ReferencePhoto | null;
+    showPhoto?: boolean;
+    photoOpacity?: number;
+    /** How wide the car is on the real shell, in mm. */
+    realWidthMm?: number;
+    vectorSource?: CarView;
+    panelLabels?: PanelLabel[];
+  }
+  /** Fields every library item can have. */
+  interface LibraryEntry {
+    creator?: string;
+    description?: string;
+    updated?: string;
+    /** Set while the item is only a stand-in that is loaded on demand. */
+    storageSummary?: StorageSummary;
+  }
+  /** A car: its views, ready to paint. */
+  interface Template extends LibraryEntry {
+    id: string;
+    name: string;
+    scale?: string;
+    views: Partial<Record<ViewName, CarView>>;
+  }
+
+  /** A named colour of a design, with an optional real paint. */
+  interface LiveryColour {
+    name: string;
+    hex: string;
+    ref?: string;
+  }
+  /** One car of a livery: race number, driver, team and an optional number colour. */
+  interface Entry {
+    id: string;
+    number: string;
+    driver: string;
+    team: string;
+    numberColour?: string;
+  }
+  /** The paint of one body part, saved with a livery by its part label. */
+  interface PanelPaint extends FillSettings {
+    label: string;
+    colour: string;
+    finish: string;
+    effect: string;
+    visible: boolean;
+  }
+  /** Vertical (x) and horizontal (y) guide lines of one view. */
+  interface Guides {
+    x: number[];
+    y: number[];
+  }
+
+  /** The design fields a project and a saved livery share. */
+  interface Design extends FillSettings, LibraryEntry {
+    id: string;
+    name: string;
+    base: string;
+    finish: string;
+    effect: string;
+    views: ViewLayers;
+    notes: string;
+    paints: string;
+    updated: string;
+    palette?: string[];
+    liveryColours?: LiveryColour[];
+    entries?: Entry[];
+    paintRef?: string;
+  }
+  /** A livery being painted on its own copy of a car template. */
+  interface Project extends Design {
+    template: Template;
+    guides?: Partial<Record<ViewName, Guides>>;
+    trashedAt?: string;
+    /** 'finished' once the Garage marks it done. */
+    status?: string;
+  }
+  /** A livery saved to the library, ready to apply to any car. */
+  interface SavedLivery extends Design {
+    panelPaints: Partial<Record<ViewName, PanelPaint[]>>;
+    /** The car bounds of each view the artwork was made on. */
+    bounds: Partial<Record<ViewName, Box>>;
+  }
+  /** A library asset: an image, one shape or a group of artwork. */
+  interface Asset extends LibraryEntry {
+    id: string;
+    name: string;
+    /** 'image', 'shape' or 'group'. */
+    type: string;
+    src?: string;
+    width?: number;
+    height?: number;
+    layer?: Layer;
+    layers?: Layer[];
+  }
+  interface FontAsset extends LibraryEntry {
+    /** Missing on a font only offered in a menu, not saved to the library. */
+    id?: string;
+    name: string;
+    fontData: FontData;
+  }
+
+  /** The parts of the vector decal module (renderer/decal-artwork.js) that model.js uses. */
+  interface DecalArtworkApi {
+    sanitize(source: string): { svg: string };
+    dimensions(source: string, box?: Box): number[];
   }
 }

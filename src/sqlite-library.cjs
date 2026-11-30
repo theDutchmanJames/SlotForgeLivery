@@ -7,30 +7,37 @@ const { DatabaseSync } = require('node:sqlite');
 const C = require('../renderer/storage-codec.js');
 const APP_ID = 0x53464c56,
   VERSION = 1;
+/** @type {(text: string | Uint8Array) => string} */
 const digest = text => crypto.createHash('sha256').update(text).digest('hex');
+/** @type {(value: unknown) => string} */
 const encoded = value => JSON.stringify(value);
 // Prepared statements are reused per connection instead of being compiled
 // again for every row of a commit or read.
+/** @type {WeakMap<DatabaseSync, Map<string, import('node:sqlite').StatementSync>>} */
 const statements = new WeakMap();
-/**
- * @typedef {{ key: string, bucket: string, identity: string, position: number, root: string, summary: string, checksum: string }} ItemRow
- * @typedef {{ key: string, owner: string, data: string, checksum: string }} NodeRow
- */
+/** @type {(x: Omit<Livery.ItemRow, 'checksum'>) => string} */
 const itemDigest = x => digest(encoded([x.key, x.bucket, x.identity, x.position, x.root, x.summary]));
 class SQLiteLibrary {
+  /**
+   * @param {string} legacy path of the old JSON library; the database sits beside it
+   * @param {Livery.SQLiteOptions} [options]
+   */
   constructor(legacy, options = {}) {
     this.legacy = legacy;
     this.file = legacy.replace(/\.json$/i, '.sqlite');
     this.options = options;
+    /** @type {DatabaseSync | null} */
     this.db = null;
     this.blocked = false;
     this.codec = new C.Codec();
     // Media rows are content-addressed and never rewritten in place, so a hash
     // verified once stays valid; recent bodies are kept to skip re-reading
     // megabytes of image data on every open.
+    /** @type {Map<Livery.MediaHash, string>} */
     this.media = new Map();
     this.mediaBytes = 0;
   }
+  /** @param {string} text */
   sql(text) {
     let cache = statements.get(this.db);
     if (!cache) statements.set(this.db, (cache = new Map()));
@@ -40,9 +47,14 @@ class SQLiteLibrary {
   }
   // fresh: always read and verify from disk (backups and exports), so damage
   // that happens while Livery is open is still reported there.
+  /**
+   * @param {Livery.MediaHash} hash
+   * @param {string} message error if it is missing or damaged
+   * @returns {string}
+   */
   readBlob(hash, message, fresh = false) {
     if (!fresh && this.media.has(hash)) return this.media.get(hash);
-    const row = this.sql('SELECT data FROM blobs WHERE hash=?').get(hash);
+    const row = /** @type {Pick<Livery.BlobRow, 'data'>} */ (this.sql('SELECT data FROM blobs WHERE hash=?').get(hash));
     if (!row || digest(row.data) !== hash) throw Error(message);
     const value = JSON.parse(Buffer.from(row.data).toString('utf8'));
     if (this.media.has(hash)) return value;
@@ -54,6 +66,7 @@ class SQLiteLibrary {
     this.mediaBytes += value.length;
     return value;
   }
+  /** @returns {DatabaseSync} */
   open(file = this.file, create = false) {
     if (!create && !fs.existsSync(file)) throw Error('The library database is missing.');
     const db = new DatabaseSync(file, { timeout: 5000 });
@@ -87,15 +100,21 @@ class SQLiteLibrary {
       throw e;
     }
   }
+  /** @returns {number} */
   revision() {
     return Number(this.sql("SELECT value FROM state WHERE key='revision'").get().value);
   }
+  /**
+   * @param {unknown} hashes from the renderer; checked here
+   * @returns {Livery.MediaHash[]} the ones not stored yet
+   */
   missingMedia(hashes) {
     if (!Array.isArray(hashes) || hashes.some(h => typeof h !== 'string' || !/^[a-f0-9]{64}$/.test(h)))
       throw Error('Invalid media references.');
     const query = this.sql('SELECT 1 FROM blobs WHERE hash=?');
     return hashes.filter(h => !query.get(h));
   }
+  /** @returns {Promise<Livery.LoadResult>} */
   async load() {
     try {
       let warning;
@@ -113,6 +132,7 @@ class SQLiteLibrary {
           'Your library database is missing. Livery did not bring back the older copy from before it moved to SQLite. Bring back a backup instead.'
         );
       if (!fs.existsSync(this.file)) {
+        /** @type {Livery.StoredLibrary | undefined} */
         let original;
         try {
           original = C.validate(JSON.parse(fs.readFileSync(this.legacy, 'utf8')));
@@ -148,13 +168,17 @@ class SQLiteLibrary {
   }
   // Liveries saved by older versions have Garage summaries without their car and
   // colours, so the Garage cannot group them. Those summaries are rebuilt once.
+  /** @returns {number} how many were rebuilt */
   refreshSummaries() {
-    const stale = this.sql("SELECT key FROM items WHERE bucket='projects'")
-      .all()
-      .filter(row => {
-        const s = JSON.parse(this.sql('SELECT summary FROM items WHERE key=?').get(row.key).summary).storageSummary;
-        return !s || !Array.isArray(s.colours);
-      });
+    const stale = /** @type {Pick<Livery.ItemRow, 'key'>[]} */ (
+      this.sql("SELECT key FROM items WHERE bucket='projects'").all()
+    ).filter(row => {
+      const s = JSON.parse(
+        /** @type {Pick<Livery.ItemRow, 'summary'>} */ (this.sql('SELECT summary FROM items WHERE key=?').get(row.key))
+          .summary
+      ).storageSummary;
+      return !s || !Array.isArray(s.colours);
+    });
     if (!stale.length) return 0;
     this.db.exec('BEGIN IMMEDIATE');
     try {
@@ -165,7 +189,7 @@ class SQLiteLibrary {
         } catch {
           continue; // A damaged item is reported when it is opened, not here.
         }
-        const item = this.sql('SELECT * FROM items WHERE key=?').get(key),
+        const item = /** @type {Livery.ItemRow} */ (this.sql('SELECT * FROM items WHERE key=?').get(key)),
           summary = encoded(C.summary('projects', value));
         this.sql('UPDATE items SET summary=?,checksum=? WHERE key=?').run(
           summary,
@@ -180,24 +204,32 @@ class SQLiteLibrary {
     }
     return stale.length;
   }
+  /** @returns {Livery.Catalog} */
   catalog() {
     const metaResult = this.get('$meta'),
       data = { ...metaResult.value };
     for (const b of C.buckets) if (Array.isArray(data[b])) data[b] = [];
-    for (const row of this.sql("SELECT * FROM items WHERE bucket<>'$meta' ORDER BY position,key").iterate()) {
+    for (const row of /** @type {Iterable<Livery.ItemRow>} */ (
+      /** @type {unknown} */ (this.sql("SELECT * FROM items WHERE bucket<>'$meta' ORDER BY position,key").iterate())
+    )) {
       if (itemDigest(row) !== row.checksum) throw Error('Library metadata is damaged.');
       if (!C.buckets.includes(row.bucket) || !Array.isArray(data[row.bucket])) throw Error('Invalid library category.');
       data[row.bucket].push(JSON.parse(row.summary));
     }
     return { data, revision: this.revision(), sqlite: true, metaNodes: metaResult.nodes };
   }
+  /**
+   * An item's row with its node and media bodies, each checked against its checksum.
+   * @param {Livery.ItemKey} key
+   * @returns {{ item: Livery.ItemRow, nodes: Map<Livery.NodeKey, string>, blobs: Map<Livery.MediaHash, string> }}
+   */
   readRows(key, fresh = false) {
-    const item = this.sql('SELECT * FROM items WHERE key=?').get(key);
+    const item = /** @type {Livery.ItemRow} */ (this.sql('SELECT * FROM items WHERE key=?').get(key));
     if (!item) throw Error('This library item no longer exists.');
     if (itemDigest(item) !== item.checksum) throw Error('Library metadata is damaged.');
-    const rows = this.sql('SELECT * FROM nodes WHERE owner=?').all(key),
-      nodes = new Map(),
-      blobs = new Map();
+    const rows = /** @type {Livery.NodeRow[]} */ (this.sql('SELECT * FROM nodes WHERE owner=?').all(key)),
+      nodes = /** @type {Map<Livery.NodeKey, string>} */ (new Map()),
+      blobs = /** @type {Map<Livery.MediaHash, string>} */ (new Map());
     for (const row of rows) {
       if (digest(row.data) !== row.checksum) throw Error('A library object is damaged.');
       nodes.set(row.key, row.data);
@@ -207,16 +239,28 @@ class SQLiteLibrary {
         if (!blobs.has(hash)) blobs.set(hash, this.readBlob(hash, 'Library media is missing or damaged.', fresh));
     return { item, nodes, blobs };
   }
+  /**
+   * @param {Livery.ItemKey} key
+   * @returns {Livery.ItemResult}
+   */
   get(key, fresh = false) {
     const { item, nodes, blobs } = this.readRows(key, fresh);
     return { value: C.unpack(item.root, nodes, blobs), nodes: [...nodes], revision: this.revision() };
   }
+  /**
+   * @param {Livery.ItemKey} key
+   * @returns {Livery.PreviewResult}
+   */
   preview(key) {
-    const saved = this.sql('SELECT data FROM thumbnails WHERE item=?').get(key);
+    const saved = /** @type {{ data: string }} */ (this.sql('SELECT data FROM thumbnails WHERE item=?').get(key));
     return saved
       ? { thumbnail: saved.data, revision: this.revision() }
       : { value: this.get(key).value, revision: this.revision() };
   }
+  /**
+   * @param {Livery.ThumbnailRequest} request
+   * @returns {boolean} false if the library changed since it was drawn
+   */
   thumbnail({ key, data, revision }) {
     if (revision !== this.revision()) return false;
     if (typeof data !== 'string' || data.length > 512 * 1024 || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data))
@@ -226,37 +270,43 @@ class SQLiteLibrary {
       .run(key, data);
     return true;
   }
+  /**
+   * The whole library read fresh from disk, or as it was before the last save.
+   * @returns {Livery.StoredLibrary}
+   */
   snapshot(previous = false) {
     if (!previous) {
       const data = this.get('$meta', true).value;
       const rows = this.db
         .prepare("SELECT key,bucket FROM items WHERE bucket<>'$meta' ORDER BY position,key")
         .iterate();
-      for (const row of /** @type {Iterable<ItemRow>} */ (/** @type {unknown} */ (rows)))
+      for (const row of /** @type {Iterable<Livery.ItemRow>} */ (/** @type {unknown} */ (rows)))
         data[row.bucket].push(this.get(row.key, true).value);
       return C.validate(data);
     }
-    /** @type {Map<string, ItemRow>} */
+    /** @type {Map<string, Livery.ItemRow>} */
     const items = new Map(
-      /** @type {ItemRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM items').all())).map(x => [
+      /** @type {Livery.ItemRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM items').all())).map(x => [
         x.key,
         x
       ])
     );
-    /** @type {Map<string, NodeRow>} */
+    /** @type {Map<string, Livery.NodeRow>} */
     const nodes = new Map(
-      /** @type {NodeRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM nodes').all())).map(x => [
+      /** @type {Livery.NodeRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM nodes').all())).map(x => [
         x.key,
         x
       ])
     );
-    /** @type {[string, Map<string, any>][]} */
+    /** @type {[string, Map<string, object>][]} */
     const previousTables = [
       ['previous_items', items],
       ['previous_nodes', nodes]
     ];
     for (const [table, map] of previousTables)
-      for (const row of this.sql(`SELECT * FROM ${table}`).iterate()) {
+      for (const row of /** @type {Iterable<Livery.PreviousRow>} */ (
+        /** @type {unknown} */ (this.sql(`SELECT * FROM ${table}`).iterate())
+      )) {
         if (row.value === null) map.delete(row.key);
         else map.set(row.key, JSON.parse(row.value));
       }
@@ -278,13 +328,24 @@ class SQLiteLibrary {
       data[row.bucket].push(C.unpack(row.root, bodies, blobs));
     return C.validate(data);
   }
+  /**
+   * A save that rewrites the whole library.
+   * @param {Livery.StoredLibrary} data checked again here
+   * @returns {Promise<Livery.LibraryPatch>}
+   */
   async fullPatch(data) {
     C.validate(data);
-    const items = [],
-      nodes = [],
-      blobs = new Map(),
+    const items = /** @type {Livery.PatchItem[]} */ ([]),
+      nodes = /** @type {Livery.PatchNode[]} */ ([]),
+      blobs = /** @type {Map<Livery.MediaHash, string>} */ (new Map()),
       meta = { ...data };
     for (const b of C.buckets) if (data[b]) meta[b] = [];
+    /**
+     * @param {Livery.ItemKey} key
+     * @param {string} bucket
+     * @param {any} value an item, or the '$meta' object (the library without its items)
+     * @param {number} position
+     */
     const add = async (key, bucket, value, position) => {
       const packed = await this.codec.pack(key, value);
       items.push({
@@ -308,24 +369,29 @@ class SQLiteLibrary {
       items,
       nodes,
       blobs: [...blobs],
-      deleteItems: this.db
-        .prepare('SELECT key FROM items')
-        .all()
+      deleteItems: /** @type {Pick<Livery.ItemRow, 'key'>[]} */ (this.db.prepare('SELECT key FROM items').all())
         .filter(x => !keys.has(x.key))
         .map(x => x.key),
-      deleteNodes: this.db
-        .prepare('SELECT key FROM nodes')
-        .all()
+      deleteNodes: /** @type {Pick<Livery.NodeRow, 'key'>[]} */ (this.db.prepare('SELECT key FROM nodes').all())
         .filter(x => !nodeKeys.has(x.key))
         .map(x => x.key)
     };
   }
+  /**
+   * Applies a save in one transaction, after checking it and the records it touches.
+   * @param {Livery.LibraryPatch} patch from the renderer; its shape is checked here
+   * @returns {Livery.CommitResult}
+   */
   commit(patch) {
     if (this.blocked || !this.db) throw Error('Restore a valid backup before saving this library.');
     if (
       !patch ||
       !Number.isSafeInteger(patch.revision) ||
-      !['items', 'nodes', 'blobs', 'deleteItems', 'deleteNodes'].every(k => Array.isArray(patch[k]))
+      !(
+        /** @type {(keyof Livery.LibraryPatch)[]} */ (['items', 'nodes', 'blobs', 'deleteItems', 'deleteNodes']).every(
+          k => Array.isArray(patch[k])
+        )
+      )
     )
       throw Error('Invalid library transaction.');
     const db = this.db;
@@ -333,8 +399,12 @@ class SQLiteLibrary {
     try {
       if (this.revision() !== patch.revision)
         throw Error('The library changed in another session. Reopen it before saving.');
-      const itemGet = this.sql('SELECT * FROM items WHERE key=?'),
-        nodeGet = this.sql('SELECT * FROM nodes WHERE key=?');
+      const itemGet = /** @type {Livery.RowLookup<Livery.ItemRow>} */ (
+          /** @type {unknown} */ (this.sql('SELECT * FROM items WHERE key=?'))
+        ),
+        nodeGet = /** @type {Livery.RowLookup<Livery.NodeRow>} */ (
+          /** @type {unknown} */ (this.sql('SELECT * FROM nodes WHERE key=?'))
+        );
       const items = patch.items.filter(x => {
         const old = itemGet.get(x.key);
         return !old || old.summary !== encoded(x.summary) || old.root !== x.root || old.position !== x.position;
@@ -343,7 +413,10 @@ class SQLiteLibrary {
       const deleteItems = patch.deleteItems.filter(k => itemGet.get(k)),
         deleteNodes = new Set(patch.deleteNodes.filter(k => nodeGet.get(k)));
       for (const key of deleteItems)
-        for (const n of this.sql('SELECT key FROM nodes WHERE owner=?').all(key)) deleteNodes.add(n.key);
+        for (const n of /** @type {Pick<Livery.NodeRow, 'key'>[]} */ (
+          this.sql('SELECT key FROM nodes WHERE owner=?').all(key)
+        ))
+          deleteNodes.add(n.key);
       // A client without a node baseline (an item rewritten over a summary
       // placeholder) sends every record; anything else stored for it is stale.
       const replaceOwners = patch.replaceOwners || [];
@@ -351,7 +424,9 @@ class SQLiteLibrary {
         throw Error('Invalid library transaction.');
       for (const owner of replaceOwners) {
         const keep = new Set(patch.nodes.filter(n => n.owner === owner).map(n => n.key));
-        for (const n of this.sql('SELECT key FROM nodes WHERE owner=?').all(owner))
+        for (const n of /** @type {Pick<Livery.NodeRow, 'key'>[]} */ (
+          this.sql('SELECT key FROM nodes WHERE owner=?').all(owner)
+        ))
           if (!keep.has(n.key)) deleteNodes.add(n.key);
       }
       if (!items.length && !nodes.length && !deleteItems.length && !deleteNodes.size) {
@@ -359,6 +434,7 @@ class SQLiteLibrary {
         return { revision: this.revision(), changedNodes: 0 };
       }
       db.exec('DELETE FROM previous_blobs;DELETE FROM previous_items;DELETE FROM previous_nodes;');
+      /** @type {(table: string, key: string, old: unknown) => unknown} */
       const remember = (table, key, old) =>
         this.sql(`INSERT OR IGNORE INTO ${table}(key,value) VALUES(?,?)`).run(key, old ? encoded(old) : null);
       for (const x of items) remember('previous_items', x.key, itemGet.get(x.key));
@@ -413,9 +489,12 @@ class SQLiteLibrary {
       for (const owner of owners)
         if (itemGet.get(owner)) {
           const row = itemGet.get(owner),
-            all = this.sql('SELECT key,data FROM nodes WHERE owner=?').all(owner),
+            all = /** @type {Pick<Livery.NodeRow, 'key' | 'data'>[]} */ (
+              this.sql('SELECT key,data FROM nodes WHERE owner=?').all(owner)
+            ),
             map = new Map(all.map(n => [n.key, n.data])),
             seen = new Set();
+          /** @type {(key: Livery.NodeKey, trail?: Set<Livery.NodeKey>) => void} */
           const check = (key, trail = new Set()) => {
             if (trail.has(key) || !map.has(key)) throw Error('Missing or circular library record.');
             if (seen.has(key)) return;
@@ -445,6 +524,12 @@ class SQLiteLibrary {
       throw e;
     }
   }
+  /**
+   * Swaps in a whole library (a restore, or the first move from JSON), checked
+   * by reading it back before it replaces the live database.
+   * @param {Livery.StoredLibrary} data checked again here
+   * @returns {Promise<Livery.Catalog>}
+   */
   async replace(data, restore = true) {
     C.validate(data);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });

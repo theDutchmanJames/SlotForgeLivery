@@ -222,7 +222,7 @@ document.addEventListener('click', ev => {
     }).catch(reportError);
   }
 });
-for (const type of ['dragenter', 'dragover'])
+for (const type of /** @type {const} */ (['dragenter', 'dragover']))
   document.addEventListener(type, (/** @type {DragEvent} */ ev) => {
     if (!startShown || !ev.dataTransfer?.types?.includes('Files')) return;
     ev.preventDefault();

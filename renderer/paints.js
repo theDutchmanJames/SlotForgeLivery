@@ -87,9 +87,10 @@ const PaintCatalogueExports = (function (root) {
     ['60', 'Scarlet', '#b3262a', 'Matte'],
     ['69', 'Yellow', '#f2c40f', 'Gloss']
   ];
-  const entry =
-    (brand, range) =>
-    ([code, name, hex, finish]) => ({ brand, range, code, name, hex, finish });
+  const entry = (brand, range) => (/** @type {string[]} */ row) => {
+    const [code, name, hex, finish] = row;
+    return { brand, range, code, name, hex, finish };
+  };
   const PaintCatalogueAPI = {
     BRANDS: ['Tamiya', 'Humbrol', 'Revell', 'Zero Paints'],
     paints: [

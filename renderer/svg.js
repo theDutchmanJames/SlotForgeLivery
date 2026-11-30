@@ -63,7 +63,7 @@ const VectorExports = (function () {
     'font-weight',
     'text-anchor'
   ];
-  function safeValue(key, value) {
+  function safeValue(_key, value) {
     if (/url\s*\(|[<>]|javascript:|data:|expression|@import|\\/i.test(value)) return null;
     if (value.length > 350000) return null;
     return value;
@@ -714,7 +714,7 @@ const VectorExports = (function () {
     if (!v) return { under: '', over: '', art: '' };
     // Long strings (photos, drawing markup) are compared by reference, not copied into the key.
     const heavy = [],
-      light = (k, value) =>
+      light = (_key, value) =>
         typeof value === 'string' && value.length > 4096 ? (heavy.push(value), '\u0000' + (heavy.length - 1)) : value;
     const slot = opts.id || key,
       signature = JSON.stringify(

@@ -2,6 +2,10 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
+/**
+ * @param {any} data parsed from disk or sent to be saved; checked here
+ * @returns {Livery.StoredLibrary}
+ */
 function validateLibrary(data) {
   if (
     !data ||
@@ -15,6 +19,10 @@ function validateLibrary(data) {
 
 // All writes run in order. Only a validated primary may replace the fallback.
 class LibraryStorage {
+  /**
+   * @param {string} target path of the JSON library
+   * @param {Pick<typeof fs, 'readFile' | 'copyFile' | 'mkdir' | 'writeFile' | 'rename'>} [io] file access (the tests pass a failing one)
+   */
   constructor(target, io = fs) {
     this.target = target;
     this.io = io;
@@ -22,9 +30,14 @@ class LibraryStorage {
     this.queue = Promise.resolve();
     this.blocked = false;
   }
+  /**
+   * @param {string} file
+   * @returns {Promise<Livery.StoredLibrary>}
+   */
   async read(file) {
     return validateLibrary(JSON.parse(await this.io.readFile(file, 'utf8')));
   }
+  /** @returns {Promise<{ data: Livery.StoredLibrary | null, warning?: string, error?: string }>} */
   async load() {
     try {
       const data = await this.read(this.target);
@@ -49,6 +62,11 @@ class LibraryStorage {
       }
     }
   }
+  /**
+   * Keeps a copy of file beside it, if it exists.
+   * @param {string} file
+   * @param {string} suffix
+   */
   async archive(file, suffix) {
     try {
       await this.io.copyFile(file, file + '.recovery-' + suffix);
@@ -56,6 +74,11 @@ class LibraryStorage {
       if (error.code !== 'ENOENT') throw error;
     }
   }
+  /**
+   * @param {unknown} data checked before it is written
+   * @param {{ restore?: boolean }} [options] restore: also allowed when the library could not be read
+   * @returns {Promise<boolean>} true once written
+   */
   save(data, { restore = false } = {}) {
     const operation = this.queue
       .catch(() => {})

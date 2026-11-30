@@ -73,7 +73,7 @@ function packagePreview(a, key, index, live = false) {
 }
 function updatePackageCount() {
   const counts = packageTabs
-    .map(([k, n]) => {
+    .map(([k]) => {
       const count = store[k].filter(a => packageChoices.has(k + ':' + a.id)).length;
       const names = {
         templates: ['car', 'cars'],

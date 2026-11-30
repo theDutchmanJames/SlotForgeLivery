@@ -124,7 +124,10 @@ function renderEntrySwitch() {
   if (!box) return;
   const list = project && activeView() && !preparing ? entryList() : [];
   box.hidden = !list.length;
-  if (!list.length) return (box.innerHTML = '');
+  if (!list.length) {
+    box.innerHTML = '';
+    return;
+  }
   const shown = activeEntry(),
     html = `<span class="es-label">Showing</span>${list
       .map(

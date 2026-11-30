@@ -31,7 +31,7 @@ declare namespace Livery {
     exportPNG(payload: unknown): Promise<any>;
     exportPDF(payload: unknown): Promise<any>;
     convertVector(payload: unknown): Promise<any>;
-    onClosing(callback: (...args: unknown[]) => void): void;
+    onClosing(callback: () => void): void;
     closeReady(): void;
   }
 }

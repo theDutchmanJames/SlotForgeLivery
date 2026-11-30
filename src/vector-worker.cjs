@@ -1,5 +1,5 @@
 const { convertVector } = require('./vector-converter.cjs');
-process.parentPort.once('message', async ({ data }) => {
+process.parentPort.once('message', async (/** @type {{ data: Livery.VectorRequest }} */ { data }) => {
   try {
     process.parentPort.postMessage({ result: await convertVector(data) });
   } catch (error) {

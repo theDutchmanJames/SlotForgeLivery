@@ -4,12 +4,17 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const LIMIT = 25 * 1024 * 1024;
+/**
+ * @param {Livery.VectorRequest} request from the renderer; checked here
+ * @returns {Promise<Livery.VectorResult>}
+ */
 async function convertVector({ bytes, format, page = null, purpose = 'template' }) {
   if (!['eps', 'pdf'].includes(format) || !(bytes instanceof Uint8Array) || bytes.length > LIMIT || !bytes.length)
     throw new Error('Choose an EPS or PDF file smaller than 25 MB.');
   if (page !== null && (!Number.isInteger(page) || page < 1 || page > 500))
     throw new Error('Choose a valid page number.');
   let input = Buffer.from(bytes),
+    /** @type {string | undefined} */
     temp;
   try {
     if (format === 'eps') {
@@ -52,7 +57,9 @@ async function convertVector({ bytes, format, page = null, purpose = 'template' 
             }
           }
         );
+        /** @type {Error | null} */
         let failure = null;
+        /** @param {string} message */
         const stop = message => {
           failure = new Error(message);
           child.kill();

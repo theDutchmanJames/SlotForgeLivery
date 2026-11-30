@@ -197,7 +197,8 @@ function renderCompare() {
   // The other side is drawn again only when something on it changed (long strings such as
   // photos are compared by reference, not copied into the key).
   const heavy = [],
-    light = (k, v) => (typeof v === 'string' && v.length > 4096 ? (heavy.push(v), '\u0000' + (heavy.length - 1)) : v),
+    light = (_key, v) =>
+      typeof v === 'string' && v.length > 4096 ? (heavy.push(v), '\u0000' + (heavy.length - 1)) : v,
     signature = JSON.stringify(
       [
         partner,
@@ -230,10 +231,10 @@ function renderPairSwitch() {
   }
   const on = pairOn(),
     partner = compareView(),
-    pairs = [
+    pairs = /** @type {[string, string][]} */ ([
       ['left', 'right'],
       ['front', 'rear']
-    ].filter(([a, b]) => pairHas(a) && pairHas(b)),
+    ]).filter(([a, b]) => pairHas(a) && pairHas(b)),
     isPair = ([a, b]) => on && [a, b].includes(currentView) && [a, b].includes(partner),
     natural = pairs.some(isPair),
     others = compareChoices();

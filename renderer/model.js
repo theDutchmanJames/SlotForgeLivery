@@ -1,10 +1,13 @@
-(function (root) {
+(function (/** @type {typeof globalThis & { DecalArtwork?: Livery.DecalArtworkApi, Model?: unknown }} */ root) {
   'use strict';
+  // Typed as plain strings: the app keeps view names in string variables (currentView).
   const VIEWS = ['front', 'top', 'left', 'right', 'rear', 'angled'];
+  /** @type {Record<Livery.ViewName, string>} */
   const LABELS = { front: 'Front', top: 'Top', left: 'Left', right: 'Right', rear: 'Rear', angled: 'Angled' };
   const FINISHES = ['Matte', 'Satin', 'Gloss'];
   const PART_LABELS = ['Bodywork', 'Windows', 'Lights', 'Wheels', 'Tyres', 'Trim', 'Interior', 'Chassis'];
   // Part names: the suggested ones above, or the user's own (Bonnet, Doors…), up to 40 characters.
+  /** @param {unknown} value */
   const partLabel = value => {
     return typeof value === 'string'
       ? value
@@ -15,34 +18,68 @@
   };
   const EFFECTS = ['Solid', 'Metallic', 'Pearl'];
   const uid = () => globalThis.crypto.randomUUID();
+  /**
+   * A deep copy through JSON.
+   * @template T
+   * @param {T} value
+   * @returns {T}
+   */
   const clone = value => JSON.parse(JSON.stringify(value));
   // An independent copy for undo snapshots. Unlike clone(), strings are not
   // re-created: large embedded images, fonts and outlines stay shared between
   // the project and every snapshot (strings are immutable, so this is safe).
   // Undefined object values are dropped and non-finite numbers become null,
   // exactly as with clone().
+  /**
+   * @template T
+   * @param {T} value
+   * @returns {T}
+   */
   function snapshotCopy(value) {
     if (Array.isArray(value))
-      return value.map(v => (v === undefined || typeof v === 'function' ? null : snapshotCopy(v)));
+      return /** @type {T} */ (value.map(v => (v === undefined || typeof v === 'function' ? null : snapshotCopy(v))));
     if (value && typeof value === 'object') {
+      /** @type {Record<string, unknown>} */
       const out = {};
       for (const key of Object.keys(value)) {
-        const v = value[key];
+        const v = /** @type {Record<string, unknown>} */ (value)[key];
         if (v !== undefined && typeof v !== 'function') out[key] = snapshotCopy(v);
       }
-      return out;
+      return /** @type {T} */ (out);
     }
     return typeof value === 'number' && !Number.isFinite(value) ? null : value;
   }
+  /** @param {unknown} value */
   const escape = value =>
     String(value ?? '').replace(
       /[&<>"']/g,
-      c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+      c =>
+        /** @type {Record<string, string>} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+          c
+        ]
     );
+  /**
+   * A #rrggbb colour, or the fallback.
+   * @param {string} v
+   * @param {string} [fallback]
+   * @returns {string}
+   */
   const colour = (v, fallback = '#f28a35') => (/^#[0-9a-f]{6}$/i.test(v) ? v : fallback);
+  /**
+   * A finite number clamped to min..max, or the fallback.
+   * @param {unknown} v
+   * @param {number} [fallback]
+   * @param {number} [min]
+   * @param {number} [max]
+   * @returns {number}
+   */
   const number = (v, fallback = 0, min = -10000, max = 10000) =>
     Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : fallback;
   const BUILTIN_FONTS = ['Arial', 'Impact', 'Georgia', 'Verdana', 'Courier New'];
+  /**
+   * @param {any} value An embedded font from an imported file, checked here.
+   * @returns {Livery.FontData}
+   */
   function validateFontData(value) {
     if (
       !value ||
@@ -54,8 +91,17 @@
       throw new Error('Invalid embedded font.');
     return { name: name(value.name, 'Imported font'), family: value.family, src: value.src };
   }
+  /** @param {unknown} v */
   const angle = v => (Number.isFinite(Number(v)) ? Number(v) % 360 : 0);
+  /**
+   * @param {unknown} v
+   * @param {string} [fallback]
+   */
   const name = (v, fallback = 'Untitled') => String(v || fallback).slice(0, 180);
+  /**
+   * @param {string} [fill]
+   * @returns {Livery.Gradient}
+   */
   function defaultGradient(fill = '#f28a35') {
     return {
       angle: 0,
@@ -67,6 +113,10 @@
       ]
     };
   }
+  /**
+   * @param {any} g A gradient from an imported file or the inspector, checked here.
+   * @returns {Livery.Gradient}
+   */
   function validateGradient(g) {
     if (!g || !Array.isArray(g.stops) || g.stops.length < 2 || g.stops.length > 8)
       throw new Error('A gradient needs between 2 and 8 colour stops.');
@@ -75,16 +125,27 @@
       strength: number(g.strength, 1, 0, 1),
       scope: ['view', 'label', 'area'].includes(g.scope) ? g.scope : 'view',
       stops: g.stops
-        .map(s => ({ offset: number(s.offset, 0, 0, 1), colour: colour(s.colour, '#ffffff') }))
-        .sort((a, b) => a.offset - b.offset)
+        .map((/** @type {any} */ s) => ({ offset: number(s.offset, 0, 0, 1), colour: colour(s.colour, '#ffffff') }))
+        .sort((/** @type {Livery.GradientStop} */ a, /** @type {Livery.GradientStop} */ b) => a.offset - b.offset)
     };
   }
+  /**
+   * @param {{ fillType?: unknown, gradient?: unknown }} item
+   * @returns {Livery.FillSettings}
+   */
   function fillSettings(item) {
+    /** @type {Livery.FillSettings} */
     const result = {};
     if (item.fillType !== undefined) result.fillType = item.fillType === 'gradient' ? 'gradient' : 'solid';
     if (item.gradient) result.gradient = validateGradient(item.gradient);
     return result;
   }
+  /**
+   * The paint of p, or of r (a region or layer) painted on p.
+   * @param {Livery.Paintable} p
+   * @param {Livery.Paintable} [r]
+   * @returns {Livery.Paint}
+   */
   function paintOf(p, r) {
     return {
       fill: r?.colour || p.base || p.fill || '#ffffff',
@@ -99,15 +160,24 @@
   const OUTLINE_KINDS = ['rect', 'ellipse', 'polygon', 'text'];
   // Team colours: a short list of distinct hex colours saved with a design.
   const PALETTE_SIZE = 12;
+  /**
+   * @param {unknown} list
+   * @returns {string[]}
+   */
   function validatePalette(list) {
     if (!Array.isArray(list)) return [];
     return [...new Set(list.filter(c => /^#[0-9a-f]{6}$/i.test(c)).map(c => c.toLowerCase()))].slice(0, PALETTE_SIZE);
   }
   // Entries: one livery, many cars (race number, driver, team; an optional number colour).
   const TEXT_FIELDS = ['number', 'driver', 'team'];
+  /**
+   * @param {unknown} list
+   * @returns {Livery.Entry[]}
+   */
   function validateEntries(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(0, 200).map(x => {
+      /** @type {Livery.Entry} */
       const entry = {
         id: typeof x?.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x.id) ? x.id : uid(),
         number: String(x?.number ?? '')
@@ -129,32 +199,49 @@
   }
   // Livery colours: the named colours of a design (Gulf blue, Race white…), each with an
   // optional real paint. Everything painted in a colour's exact hex uses it. Up to PALETTE_SIZE.
+  /**
+   * @param {unknown} list
+   * @returns {Livery.LiveryColour[]}
+   */
   function validateLiveryColours(list) {
     if (!Array.isArray(list)) return [];
     const seen = new Set(),
-      out = [];
+      out = /** @type {Livery.LiveryColour[]} */ ([]);
     for (const c of list) {
       const hex = typeof c?.hex === 'string' && /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex.toLowerCase() : null;
       if (!hex || seen.has(hex) || out.length >= PALETTE_SIZE) continue;
       seen.add(hex);
+      /** @type {Livery.LiveryColour} */
       const entry = { name: name(String(c.name || '').trim(), 'Colour ' + (out.length + 1)).slice(0, 40), hex };
       if (paintRef(c.ref)) entry.ref = paintRef(c.ref);
       out.push(entry);
     }
     return out;
   }
+  /**
+   * @param {{ kind?: string, outlineWidth?: unknown, outlineColour?: string }} item
+   * @returns {Partial<Livery.OutlineValues>}
+   */
   function outlineValues(item) {
     const width = OUTLINE_KINDS.includes(item?.kind) ? number(item.outlineWidth, 0, 0, 500) : 0;
     return width > 0 ? { outlineWidth: width, outlineColour: colour(item.outlineColour, '#ffffff') } : {};
   }
   // Real-world scale: each view can record how wide the car is on the real
   // shell, in mm. That gives millimetres per artboard unit for the view.
+  /**
+   * @param {Livery.CarView} [view]
+   * @returns {number | null}
+   */
   function mmPerUnit(view) {
     const mm = Number(view?.realWidthMm),
       w = Number(view?.bounds?.w);
     return mm > 0 && w > 0 ? mm / w : null;
   }
   // A paint product reference, e.g. "Tamiya TS-8 Italian Red".
+  /**
+   * @param {unknown} value
+   * @returns {string | undefined}
+   */
   function paintRef(value) {
     const text = String(value || '')
       .replace(/[\u0000-\u001f]/g, ' ')
@@ -163,6 +250,10 @@
     return text || undefined;
   }
   // Hard drop shadow: an offset copy of the shape (and its outline) behind it.
+  /**
+   * @param {{ kind?: string, shadowX?: unknown, shadowY?: unknown, shadowColour?: string }} item
+   * @returns {Partial<Livery.ShadowValues>}
+   */
   function shadowValues(item) {
     if (!OUTLINE_KINDS.includes(item?.kind)) return {};
     const x = number(item.shadowX, 0, -200, 200),
@@ -171,16 +262,26 @@
   }
   // Text: 'stretch' fits letters to the box; 'space' keeps letter shapes and
   // spreads the spacing. Bend arches the baseline (-1 dips, +1 arches up).
+  /**
+   * @param {{ kind?: string, textFit?: unknown, textBend?: unknown }} item
+   * @returns {Livery.TextValues}
+   */
   function textValues(item) {
     if (item?.kind !== 'text') return {};
-    const out = {},
+    const out = /** @type {Livery.TextValues} */ ({}),
       bend = number(item.textBend, 0, -1, 1);
     if (item.textFit === 'space') out.textFit = 'space';
     if (bend) out.textBend = bend;
     return out;
   }
   // A detached style snapshot: geometry, content, visibility and grouping never enter it.
+  /**
+   * @param {Livery.Paintable} item A layer, a region (with its project) or a project.
+   * @param {Livery.Paintable | null} [project]
+   * @returns {Livery.Appearance}
+   */
   function appearanceOf(item, project = null) {
+    /** @type {Livery.Appearance} */
     const result = {};
     if (!['image', 'vector'].includes(item.kind)) {
       const paint = project ? paintOf(project, item) : paintOf(item);
@@ -188,7 +289,7 @@
       if (paint.gradient) result.paint.gradient = clone(paint.gradient);
     }
     if (item.kind) result.opacity = item.opacity ?? 1;
-    if (item.kind === 'line') result.line = clone(lineStyle(item));
+    if (item.kind === 'line') result.line = clone(lineStyle(/** @type {Livery.Layer} */ (item)));
     if (OUTLINE_KINDS.includes(item.kind)) {
       result.outline = outlineValues(item);
       result.shadow = shadowValues(item);
@@ -200,6 +301,14 @@
     }
     return result;
   }
+  /**
+   * Paints item with a copied appearance. mode says what item is: a layer, a
+   * region ('panel', painted through colour) or a project ('base').
+   * @param {Livery.Paintable} item
+   * @param {Livery.Appearance} appearance
+   * @param {'layer' | 'panel' | 'base'} [mode]
+   * @returns {Livery.Paintable}
+   */
   function applyAppearance(item, appearance, mode = 'layer') {
     if (appearance.paint && !['image', 'vector'].includes(item.kind)) {
       const p = clone(appearance.paint);
@@ -211,7 +320,7 @@
       if (p.gradient) item.gradient = p.gradient;
     }
     if (mode === 'layer' && appearance.opacity !== undefined) item.opacity = appearance.opacity;
-    if (item.kind === 'line' && appearance.line) setLineStyle(item, appearance.line);
+    if (item.kind === 'line' && appearance.line) setLineStyle(/** @type {Livery.Layer} */ (item), appearance.line);
     if (mode === 'layer' && OUTLINE_KINDS.includes(item.kind) && appearance.outline) {
       delete item.outlineWidth;
       delete item.outlineColour;
@@ -235,8 +344,14 @@
     }
     return item;
   }
+  /**
+   * @param {string} a
+   * @param {string} b
+   * @param {number} t 0 gives a, 1 gives b.
+   * @returns {string}
+   */
   function mixColour(a, b, t) {
-    const channel = (s, i) => parseInt(colour(s).slice(i, i + 2), 16);
+    const channel = (/** @type {string} */ s, /** @type {number} */ i) => parseInt(colour(s).slice(i, i + 2), 16);
     return (
       '#' +
       [1, 3, 5]
@@ -249,9 +364,23 @@
     );
   }
   function emptyStore() {
-    return { schema: 1, templates: [], liveries: [], assets: [], fonts: [], projects: [], current: null };
+    return {
+      schema: 1,
+      templates: /** @type {Livery.Template[]} */ ([]),
+      liveries: /** @type {Livery.SavedLivery[]} */ ([]),
+      assets: /** @type {Livery.Asset[]} */ ([]),
+      fonts: /** @type {Livery.FontAsset[]} */ ([]),
+      projects: /** @type {Livery.Project[]} */ ([]),
+      /** The id of the open project. */
+      current: /** @type {string | null} */ (null)
+    };
   }
   // "Club GT · Livery 3": the lowest number not yet used by an existing name.
+  /**
+   * @param {unknown} carName
+   * @param {unknown[]} [existingNames]
+   * @returns {string}
+   */
   function nextLiveryName(carName, existingNames = []) {
     const base = name(carName, 'Car') + ' · Livery ',
       used = new Set(
@@ -261,6 +390,11 @@
     while (used.has(n)) n++;
     return base + n;
   }
+  /**
+   * @param {Livery.Template} template
+   * @param {unknown} [title]
+   * @returns {Livery.Project}
+   */
   function newProject(template, title) {
     return {
       id: uid(),
@@ -269,7 +403,9 @@
       base: '#ffffff',
       finish: 'Gloss',
       effect: 'Solid',
-      views: Object.fromEntries(VIEWS.map(k => [k, []])),
+      views: /** @type {Livery.ViewLayers} */ (
+        Object.fromEntries(VIEWS.map(k => [k, /** @type {Livery.Layer[]} */ ([])]))
+      ),
       notes: '',
       paints: '',
       updated: new Date().toISOString()
@@ -310,6 +446,10 @@
       ...props
     };
   }
+  /**
+   * @param {any} item A layer from an imported file or the clipboard, checked here.
+   * @returns {Livery.Layer}
+   */
   function validateLayer(item) {
     if (!item || !['rect', 'ellipse', 'polygon', 'text', 'image', 'vector', 'line'].includes(item.kind))
       throw new Error('Unsupported artwork in package.');
@@ -330,7 +470,7 @@
     if (item.kind === 'line') {
       if (!Array.isArray(item.lineStripes) || item.lineStripes.length < 1 || item.lineStripes.length > 5)
         throw new Error('A line needs between 1 and 5 stripes.');
-      out.lineStripes = item.lineStripes.map(s => ({
+      out.lineStripes = item.lineStripes.map((/** @type {any} */ s) => ({
         width: number(s?.width, 12, 0.000001, 10000),
         ...(s?.colour ? { colour: colour(s.colour) } : {})
       }));
@@ -368,9 +508,10 @@
         item.points.length > 2000
       )
         throw new Error('Invalid custom shape.');
-      out.points = item.points.map(p => {
+      out.points = item.points.map((/** @type {any} */ p) => {
+        /** @type {Livery.ShapePoint} */
         const n = { x: number(p.x, 0, -10, 10), y: number(p.y, 0, -10, 10) };
-        for (const side of ['in', 'out'])
+        for (const side of /** @type {const} */ (['in', 'out']))
           if (p[side]) n[side] = { x: number(p[side].x, 0, -10, 10), y: number(p[side].y, 0, -10, 10) };
         if (n.in || n.out) n.smooth = p.smooth === true;
         return n;
@@ -394,7 +535,7 @@
       if (
         !Array.isArray(item.affine) ||
         item.affine.length !== 4 ||
-        !item.affine.every(v => Number.isFinite(v) && Math.abs(v) <= 100) ||
+        !item.affine.every((/** @type {any} */ v) => Number.isFinite(v) && Math.abs(v) <= 100) ||
         Math.abs(item.affine[0] * item.affine[3] - item.affine[1] * item.affine[2]) < 1e-6
       )
         throw new Error('Invalid artwork transform.');
@@ -404,7 +545,7 @@
       if (
         !Array.isArray(item.projective) ||
         item.projective.length !== 9 ||
-        !item.projective.every(v => Number.isFinite(v) && Math.abs(v) < 1e8) ||
+        !item.projective.every((/** @type {any} */ v) => Number.isFinite(v) && Math.abs(v) < 1e8) ||
         Math.abs(determinant(item.projective)) < 1e-12
       )
         throw new Error('Invalid perspective transform.');
@@ -440,6 +581,10 @@
     }
     return out;
   }
+  /**
+   * @param {Livery.Layer} l A line (racing stripe) layer.
+   * @returns {Livery.LineStyle}
+   */
   function lineStyle(l) {
     const stripes = l.lineStripes || [{ width: 12 }],
       gap = l.lineGap ?? 4,
@@ -451,6 +596,10 @@
       cap: l.lineCap || 'butt'
     };
   }
+  /**
+   * @param {Livery.Layer} l
+   * @param {Livery.LineStyle} style
+   */
   function setLineStyle(l, style) {
     const h = style.stripes.reduce((sum, s) => sum + s.width, 0) + style.gap * (style.stripes.length - 1);
     if (!l.points) {
@@ -461,6 +610,12 @@
     l.lineGap = style.gap;
     l.lineCap = style.cap;
   }
+  /**
+   * @param {Livery.Point} a
+   * @param {Livery.Point} b
+   * @param {Partial<Livery.Layer>} [props]
+   * @returns {Livery.Layer}
+   */
   function lineFromEndpoints(a, b, props = {}) {
     const l = layer('line', props),
       dx = b.x - a.x,
@@ -471,15 +626,31 @@
     l.rotation = (Math.atan2(dy, dx) * 180) / Math.PI;
     return l;
   }
+  /**
+   * @param {{ pinchX?: unknown, pinchY?: unknown }} [v]
+   * @returns {Livery.PinchValues}
+   */
   function pinchValues(v = {}) {
     return { pinchX: number(v.pinchX, 0, -0.8, 0.8), pinchY: number(v.pinchY, 0, -0.8, 0.8) };
   }
+  /**
+   * @param {Livery.Matrix} m
+   * @returns {Livery.Matrix} The 3 by 3 form.
+   */
   function homogeneous(m) {
     return m.length === 9 ? m : [m[0], m[2], m[4], m[1], m[3], m[5], 0, 0, 1];
   }
+  /**
+   * @param {Livery.Matrix} m A 3 by 3 matrix.
+   * @returns {number}
+   */
   function determinant(m) {
     return m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
   }
+  /**
+   * @param {Livery.Matrix} m A 3 by 3 matrix.
+   * @returns {Livery.Matrix}
+   */
   function inverseMatrix(m) {
     const d = determinant(m);
     return [
@@ -494,10 +665,15 @@
       (m[0] * m[4] - m[1] * m[3]) / d
     ];
   }
+  /**
+   * @param {{ pinchX?: unknown, pinchY?: unknown }} v
+   * @param {Livery.Box} b
+   * @returns {Livery.Matrix}
+   */
   function pinchMatrix(v, b) {
     const { pinchX: x, pinchY: y } = pinchValues(v);
     if (!x && !y) return [1, 0, 0, 1, 0, 0];
-    const taper = p => {
+    const taper = (/** @type {number} */ p) => {
         const a = Math.abs(p),
           m = [1, 0, 0, a / 2, 1 - a, 0, a, 0, 1 - a];
         return p < 0 ? matrixMultiply([-1, 0, 0, 1, 1, 0], matrixMultiply(m, [-1, 0, 0, 1, 1, 0])) : m;
@@ -510,10 +686,18 @@
       matrixMultiply(m, [1 / b.w, 0, 0, 1 / b.h, -b.x / b.w, -b.y / b.h])
     );
   }
+  /**
+   * @param {Livery.Layer} l
+   * @returns {number}
+   */
   function lineThickness(l) {
     const s = lineStyle(l);
     return s.stripes.reduce((n, a) => n + a.width, 0) + s.gap * (s.stripes.length - 1);
   }
+  /**
+   * @param {Livery.Layer} l
+   * @returns {Livery.Box}
+   */
   function layerLocalBounds(l) {
     if ((l.kind === 'line' || l.kind === 'polygon') && l.points) {
       const b = pathBounds(mapPathPoints(l.points, p => ({ x: p.x * l.w, y: p.y * l.h }))),
@@ -522,6 +706,11 @@
     }
     return { x: 0, y: 0, w: l.w, h: l.h };
   }
+  /**
+   * @param {Livery.ShapePoint[]} points
+   * @param {Partial<Livery.Layer>} [props]
+   * @returns {Livery.Layer}
+   */
   function lineFromPoints(points, props = {}) {
     const b = pathBounds(points);
     return layer('line', {
@@ -532,6 +721,10 @@
     });
   }
   // Flatten the centre path finely enough for smooth parallel offset strokes.
+  /**
+   * @param {Livery.Layer} l
+   * @returns {Livery.Point[]}
+   */
   function lineSamples(l) {
     const points = mapPathPoints(l.points, p => ({ x: p.x * l.w, y: p.y * l.h })),
       out = [points[0]];
@@ -555,13 +748,18 @@
     }
     return out;
   }
+  /**
+   * @param {Livery.Point[]} points
+   * @param {number} offset
+   * @returns {string} SVG path data.
+   */
   function offsetPath(points, offset) {
     if (!offset) return pathData(points, false);
     return pathData(
       points.map((p, i) => {
         const prev = points[Math.max(0, i - 1)],
           next = points[Math.min(points.length - 1, i + 1)],
-          normal = (a, b) => {
+          normal = (/** @type {Livery.Point} */ a, /** @type {Livery.Point} */ b) => {
             const n = Math.hypot(b.x - a.x, b.y - a.y) || 1;
             return { x: -(b.y - a.y) / n, y: (b.x - a.x) / n };
           },
@@ -573,18 +771,27 @@
       false
     );
   }
+  /**
+   * @param {unknown} src
+   * @returns {boolean}
+   */
   function validImage(src) {
     return (
       typeof src === 'string' && src.length <= 16e6 && /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(src)
     );
   }
+  /**
+   * @param {any} value Panel paints from an imported file, checked here.
+   * @returns {Partial<Record<Livery.ViewName, Livery.PanelPaint[]>>}
+   */
   function validatePanelPaints(value) {
+    /** @type {Partial<Record<Livery.ViewName, Livery.PanelPaint[]>>} */
     const result = {};
     if (!value) return result;
-    for (const k of VIEWS) {
+    for (const k of /** @type {Livery.ViewName[]} */ (VIEWS)) {
       if (value[k] !== undefined && !Array.isArray(value[k])) throw new Error('Invalid labelled paint layers.');
       if ((value[k] || []).length > 3500) throw new Error('Too many labelled paint layers.');
-      result[k] = (value[k] || []).map(r => ({
+      result[k] = (value[k] || []).map((/** @type {any} */ r) => ({
         label: partLabel(r.label),
         colour: colour(r.colour, '#ffffff'),
         finish: FINISHES.includes(r.finish) ? r.finish : 'Gloss',
@@ -595,6 +802,11 @@
     }
     return result;
   }
+  /**
+   * @param {Livery.Project} p
+   * @param {unknown} [title]
+   * @returns {Livery.SavedLivery}
+   */
   function liveryFromProject(p, title) {
     return {
       id: uid(),
@@ -607,29 +819,38 @@
       ...(p.liveryColours ? { liveryColours: validateLiveryColours(p.liveryColours) } : {}),
       ...(p.entries?.length ? { entries: validateEntries(p.entries) } : {}),
       views: clone(p.views),
-      panelPaints: Object.fromEntries(
-        Object.entries(p.template.views).map(([k, v]) => [
-          k,
-          v.regions
-            .filter(r => r.role === 'body')
-            .map(r => ({
-              label: r.partLabel || '',
-              colour: r.colour || p.base,
-              finish: r.finish || p.finish,
-              effect: r.effect || p.effect,
-              visible: r.paintVisible !== false,
-              ...fillSettings(paintOf(p, r))
-            }))
-        ])
+      panelPaints: /** @type {Livery.SavedLivery['panelPaints']} */ (
+        Object.fromEntries(
+          Object.entries(p.template.views).map(([k, v]) => [
+            k,
+            v.regions
+              .filter(r => r.role === 'body')
+              .map(r => ({
+                label: r.partLabel || '',
+                colour: r.colour || p.base,
+                finish: r.finish || p.finish,
+                effect: r.effect || p.effect,
+                visible: r.paintVisible !== false,
+                ...fillSettings(paintOf(p, r))
+              }))
+          ])
+        )
       ),
-      bounds: Object.fromEntries(
-        Object.entries(p.template.views).map(([k, v]) => [k, v.bounds || { x: 50, y: 50, w: 900, h: 500 }])
+      bounds: /** @type {Livery.SavedLivery['bounds']} */ (
+        Object.fromEntries(
+          Object.entries(p.template.views).map(([k, v]) => [k, v.bounds || { x: 50, y: 50, w: 900, h: 500 }])
+        )
       ),
       notes: p.notes,
       paints: p.paints,
       updated: new Date().toISOString()
     };
   }
+  /**
+   * @param {Livery.Project} project
+   * @param {Livery.SavedLivery} livery
+   * @returns {Livery.Project} A copy of project wearing the livery.
+   */
   function applyLivery(project, livery) {
     const result = clone(project);
     result.base = colour(livery.base, '#ffffff');
@@ -643,7 +864,7 @@
     delete result.fillType;
     delete result.gradient;
     Object.assign(result, fillSettings(livery));
-    for (const k of VIEWS) {
+    for (const k of /** @type {Livery.ViewName[]} */ (VIEWS)) {
       const from = livery.bounds?.[k] || { x: 0, y: 0, w: 1000, h: 600 },
         to = result.template.views[k]?.bounds || from;
       const sx = to.w / Math.max(1, from.w),
@@ -665,6 +886,7 @@
         }
         return n;
       });
+      /** @type {Map<string, number>} */
       const counts = new Map();
       for (const r of result.template.views[k]?.regions || []) {
         if (r.role !== 'body') continue;
@@ -690,6 +912,12 @@
     }
     return result;
   }
+  /**
+   * @param {Livery.Point} p
+   * @param {Livery.Point} c The centre.
+   * @param {number} angle In degrees.
+   * @returns {Livery.Point}
+   */
   function rotatedPoint(p, c, angle) {
     const a = (angle * Math.PI) / 180;
     return {
@@ -697,6 +925,10 @@
       y: c.y + (p.x - c.x) * Math.sin(a) + (p.y - c.y) * Math.cos(a)
     };
   }
+  /**
+   * @param {Livery.Point[]} points
+   * @returns {Livery.Box}
+   */
   function boundsOfPoints(points) {
     const xs = points.map(p => p.x),
       ys = points.map(p => p.y);
@@ -704,6 +936,10 @@
       y = Math.min(...ys);
     return { x, y, w: Math.max(2, Math.max(...xs) - x), h: Math.max(2, Math.max(...ys) - y) };
   }
+  /**
+   * @param {{ skewX?: unknown, skewY?: unknown, scaleX?: unknown, scaleY?: unknown }} [v]
+   * @returns {Livery.FitValues}
+   */
   function fitValues(v = {}) {
     return {
       skewX: number(v.skewX, 0, -60, 60),
@@ -713,6 +949,11 @@
     };
   }
   // SVG affine matrices: [a,b,c,d,e,f]. One transform drives rendering and all editing handles.
+  /**
+   * @param {Livery.Matrix} a
+   * @param {Livery.Matrix} b
+   * @returns {Livery.Matrix}
+   */
   function matrixMultiply(a, b) {
     if (a.length === 9 || b.length === 9) {
       a = homogeneous(a);
@@ -730,6 +971,11 @@
       a[1] * b[4] + a[3] * b[5] + a[5]
     ];
   }
+  /**
+   * @param {Livery.Matrix} m
+   * @param {Livery.Point} p
+   * @returns {Livery.Point}
+   */
   function transformPoint(m, p) {
     if (m.length === 9) {
       const d = m[6] * p.x + m[7] * p.y + m[8];
@@ -737,6 +983,11 @@
     }
     return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
   }
+  /**
+   * @param {Livery.Matrix} m
+   * @param {Livery.Point} p
+   * @returns {Livery.Point}
+   */
   function inversePoint(m, p) {
     if (m.length === 9) return transformPoint(inverseMatrix(m), p);
     const det = m[0] * m[3] - m[1] * m[2],
@@ -744,12 +995,20 @@
       y = p.y - m[5];
     return { x: (m[3] * x - m[2] * y) / det, y: (-m[1] * x + m[0] * y) / det };
   }
+  /**
+   * @param {{ skewX?: unknown, skewY?: unknown, scaleX?: unknown, scaleY?: unknown }} v
+   * @returns {Livery.Matrix}
+   */
   function fitMatrix(v) {
     const f = fitValues(v),
       x = Math.tan((f.skewX * Math.PI) / 180),
       y = Math.tan((f.skewY * Math.PI) / 180);
     return [(1 + x * y) * f.scaleX, y * f.scaleX, x * f.scaleY, f.scaleY, 0, 0];
   }
+  /**
+   * @param {Livery.Layer} l
+   * @returns {Livery.Matrix}
+   */
   function groupMatrix(l) {
     const p = l.groupPose;
     if (!p) return [1, 0, 0, 1, 0, 0];
@@ -761,6 +1020,10 @@
       pinchMatrix(p, { x: p.x - (p.w || 100) / 2, y: p.y - (p.h || 100) / 2, w: p.w || 100, h: p.h || 100 })
     );
   }
+  /**
+   * @param {Livery.Layer} l
+   * @returns {Livery.Matrix}
+   */
   function layerMatrix(l) {
     const a = ((l.rotation || 0) * Math.PI) / 180,
       c = Math.cos(a),
@@ -777,6 +1040,10 @@
     m = matrixMultiply(m, pinchMatrix(l, layerLocalBounds(l)));
     return matrixMultiply(groupMatrix(l), m);
   }
+  /**
+   * @param {Livery.Layer} l
+   * @returns {Livery.Point[]}
+   */
   function layerCorners(l) {
     const m = layerMatrix(l),
       b = layerLocalBounds(l);
@@ -787,6 +1054,10 @@
       { x: b.x, y: b.y + b.h }
     ].map(p => transformPoint(m, p));
   }
+  /**
+   * @param {Livery.Layer[]} items
+   * @returns {Livery.Box}
+   */
   function artworkBounds(items) {
     return boundsOfPoints(items.flatMap(layerCorners));
   }
@@ -796,10 +1067,17 @@
   // Mirror every layer of one side onto the opposite side, fitted from the
   // source car bounds to the destination car bounds. Groups stay groups.
   // With mirror false the layers keep their placement and shape (only fitted).
+  /**
+   * @param {Livery.Layer[]} list
+   * @param {Livery.Box} from
+   * @param {Livery.Box} [to]
+   * @param {boolean} [mirror]
+   * @returns {Livery.Layer[]}
+   */
   function mirrorView(list, from, to = from, mirror = true) {
     const sx = to.w / Math.max(1, from.w),
       sy = to.h / Math.max(1, from.h),
-      groups = new Map(),
+      groups = /** @type {Map<string, string>} */ (new Map()),
       shift = 2 * (from.x + from.w / 2) - 1000;
     return list.map(l => {
       const n = mirror ? mirrorLayer(l) : { ...bakeGroupPose(clone(l)), id: uid() };
@@ -826,8 +1104,15 @@
   }
   // Smart snapping for a moving box: the closest of its left/centre/right
   // (top/middle/bottom) edges within `threshold` of a target line wins.
+  /**
+   * @param {Livery.Box} box
+   * @param {{ x?: number[], y?: number[] }} targets
+   * @param {number} threshold
+   * @returns {{ dx: number, dy: number, x: number | null, y: number | null }}
+   */
   function smartSnap(box, targets, threshold) {
-    const pick = (edges, lines) => {
+    const pick = (/** @type {number[]} */ edges, /** @type {number[]} */ lines) => {
+      /** @type {{ delta: number, line: number } | null} */
       let best = null;
       for (const line of lines)
         for (const edge of edges) {
@@ -841,12 +1126,17 @@
     return { dx: x?.delta || 0, dy: y?.delta || 0, x: x?.line ?? null, y: y?.line ?? null };
   }
   // Guides per view: up to 40 vertical (x) and horizontal (y) lines.
+  /**
+   * @param {any} guides Guides from an imported file, checked here.
+   * @returns {Partial<Record<Livery.ViewName, Livery.Guides>>}
+   */
   function validateGuides(guides) {
+    /** @type {Partial<Record<Livery.ViewName, Livery.Guides>>} */
     const out = {};
-    for (const k of VIEWS) {
+    for (const k of /** @type {Livery.ViewName[]} */ (VIEWS)) {
       const g = guides?.[k];
       if (!g) continue;
-      const list = v =>
+      const list = (/** @type {unknown} */ v) =>
         Array.isArray(v)
           ? v
               .filter(Number.isFinite)
@@ -859,14 +1149,22 @@
     }
     return out;
   }
+  /**
+   * @param {Livery.Box[]} boxes
+   * @param {string} mode One of ALIGN_MODES.
+   * @param {Livery.Box} target
+   * @returns {{ dx: number, dy: number }[]}
+   */
   function alignmentMoves(boxes, mode, target) {
     if (!ALIGN_MODES.includes(mode)) throw Error('Unknown alignment.');
     const moves = boxes.map(() => ({ dx: 0, dy: 0 }));
     if (mode === 'across' || mode === 'down') {
       if (boxes.length < 3) return moves;
-      const [pos, size, delta] = mode === 'across' ? ['x', 'w', 'dx'] : ['y', 'h', 'dy'];
+      const [pos, size, delta] = /** @type {['x' | 'y', 'w' | 'h', 'dx' | 'dy']} */ (
+        mode === 'across' ? ['x', 'w', 'dx'] : ['y', 'h', 'dy']
+      );
       const order = boxes
-        .map((b, i) => i)
+        .map((_box, i) => i)
         .sort((a, b) => boxes[a][pos] + boxes[a][size] / 2 - (boxes[b][pos] + boxes[b][size] / 2));
       const first = boxes[order[0]],
         last = boxes[order.at(-1)],
@@ -898,6 +1196,11 @@
               : 0
     }));
   }
+  /**
+   * Folds a layer's group fitting into the layer itself (changes and returns l).
+   * @param {Livery.Layer} l
+   * @returns {Livery.Layer}
+   */
   function bakeGroupPose(l) {
     if (!l.groupPose) return l;
     const m = layerMatrix(l);
@@ -924,6 +1227,12 @@
     delete l.groupPose;
     return l;
   }
+  /**
+   * @param {Livery.Layer} l
+   * @param {number} dx
+   * @param {number} dy
+   * @param {boolean} [wholeGroup]
+   */
   function translateLayer(l, dx, dy, wholeGroup = false) {
     if (l.groupPose && !wholeGroup) {
       const g = groupMatrix(l),
@@ -942,6 +1251,12 @@
       }
     }
   }
+  /**
+   * @param {Livery.Layer} l
+   * @param {Livery.Layer} original
+   * @param {number} w
+   * @param {number} h
+   */
   function resizeLayer(l, original, w, h) {
     const corner = transformPoint(layerMatrix(original), { x: 0, y: 0 }),
       target = inversePoint(groupMatrix(original), corner);
@@ -951,6 +1266,12 @@
     l.x += target.x - current.x;
     l.y += target.y - current.y;
   }
+  /**
+   * @param {Livery.Layer[]} items
+   * @param {number} factor
+   * @param {Livery.Point | null} [anchor]
+   * @returns {Livery.Layer[]} Scaled copies.
+   */
   function scaleArtwork(items, factor, anchor) {
     if (!items.length || !Number.isFinite(factor) || factor <= 0) throw Error('Choose a positive scale.');
     const b = artworkBounds(items),
@@ -997,6 +1318,11 @@
     });
     return copies;
   }
+  /**
+   * @param {Livery.Layer[]} items
+   * @param {unknown} [title]
+   * @returns {Livery.Asset}
+   */
   function groupAsset(items, title) {
     if (!items.length || items.length > 250) throw new Error('Select between 1 and 250 artwork elements.');
     const copies = items.map(l => bakeGroupPose(clone(l))),
@@ -1016,6 +1342,12 @@
       })
     };
   }
+  /**
+   * @param {Livery.Asset} asset A group asset.
+   * @param {number} [cx]
+   * @param {number} [cy]
+   * @returns {Livery.Layer[]}
+   */
   function placeGroup(asset, cx = 500, cy = 300) {
     const b = artworkBounds(asset.layers),
       groupId = uid();
@@ -1029,16 +1361,30 @@
       y: l.y + cy - b.y - b.h / 2
     }));
   }
+  /**
+   * @param {Livery.ShapePoint[]} points
+   * @param {(p: Livery.Point) => Livery.Point} transform
+   * @returns {Livery.ShapePoint[]}
+   */
   function mapPathPoints(points, transform) {
     return points.map(p => {
       const n = { ...p, ...transform(p) };
-      for (const side of ['in', 'out']) if (p[side]) n[side] = transform(p[side]);
+      for (const side of /** @type {const} */ (['in', 'out'])) if (p[side]) n[side] = transform(p[side]);
       return n;
     });
   }
+  /**
+   * @param {Livery.ShapePoint[]} points
+   * @returns {Livery.Box}
+   */
   function pathBounds(points) {
     return boundsOfPoints(points.flatMap(p => [p, ...(p.in ? [p.in] : []), ...(p.out ? [p.out] : [])]));
   }
+  /**
+   * @param {Livery.ShapePoint[]} points
+   * @param {boolean} [closed]
+   * @returns {string} SVG path data.
+   */
   function pathData(points, closed = true) {
     if (!points.length) return '';
     let d = `M ${points[0].x} ${points[0].y}`;
@@ -1051,6 +1397,11 @@
     }
     return d + (closed ? ' Z' : '');
   }
+  /**
+   * @param {Livery.ShapePoint[]} points
+   * @param {Partial<Livery.Layer>} [props]
+   * @returns {Livery.Layer}
+   */
   function shapeFromPoints(points, props = {}) {
     const b = pathBounds(points);
     return layer('polygon', {
@@ -1059,6 +1410,10 @@
       ...props
     });
   }
+  /**
+   * @param {Livery.Layer} l
+   * @returns {Livery.Layer} A mirrored copy.
+   */
   function mirrorLayer(l) {
     const n = bakeGroupPose(clone(l));
     n.id = uid();
@@ -1084,10 +1439,19 @@
     return n;
   }
   // The array is back-to-front. Groups move as units; a child can be reordered within its group.
+  /**
+   * @param {Livery.Layer[]} items
+   * @param {Iterable<string>} ids The chosen layers.
+   * @param {string} action front, back, forward, backward or drop.
+   * @param {string | null} [targetKey] For drop: the unit to drop next to.
+   * @param {string} [side] For drop: 'above' or below.
+   * @param {string | null} [scope] A group id to reorder within.
+   * @returns {Livery.Layer[]}
+   */
   function reorderArtwork(items, ids, action, targetKey = null, side = 'above', scope = null) {
     const chosen = new Set(ids),
       source = scope ? items.filter(l => l.groupId === scope) : items;
-    const units = [],
+    const units = /** @type {{ key: string, items: Livery.Layer[] }[]} */ ([]),
       seen = new Set();
     for (const l of [...source].reverse()) {
       const key = !scope && l.groupId ? 'group:' + l.groupId : l.id;
@@ -1095,7 +1459,7 @@
       seen.add(key);
       units.unshift({ key, items: !scope && l.groupId ? source.filter(a => a.groupId === l.groupId) : [l] });
     }
-    const selected = u => u.items.some(l => chosen.has(l.id));
+    const selected = (/** @type {{ key: string, items: Livery.Layer[] }} */ u) => u.items.some(l => chosen.has(l.id));
     let result = [...units];
     if (action === 'front' || action === 'back') {
       const moved = units.filter(selected),

@@ -7,11 +7,16 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 if (process.env.LIVERY_COVERAGE && !app.isPackaged) require('./coverage-hook.cjs')(app, process.env.LIVERY_COVERAGE);
+/** A window Livery made; `closing` is set once it may close without asking the page. */
+/** @typedef {import('electron').BrowserWindow & { closing?: boolean }} LiveryWindow */
+/** @type {LiveryWindow | null} */
 let mainWindow;
+/** @type {NodeJS.Timeout | undefined} */
+let startupTimer;
 let rendererReady = false,
   closeAsked = false,
-  startupTimer,
   recoveryOpen = false;
+/** @param {string} reason Written to startup-errors.log. */
 async function recoverWindow(reason) {
   if (recoveryOpen || !mainWindow || mainWindow.isDestroyed()) return;
   recoveryOpen = true;
@@ -40,6 +45,8 @@ async function recoverWindow(reason) {
 const { SQLiteService } = require('./sqlite-service.cjs');
 const { assertExportTarget, writeFileAtomic } = require('./export-path.cjs');
 let converting = false;
+// IPC payloads come from the window, so Electron types them as `any`; each handler (or the
+// library worker or maintenance.cjs behind it) checks what it uses.
 ipcMain.handle('vector:convert', async (_, payload) => {
   if (converting) throw new Error('Please wait for the current import to finish.');
   if (
@@ -57,6 +64,7 @@ ipcMain.handle('vector:convert', async (_, payload) => {
         stdio: 'pipe'
       });
       let done = false;
+      /** @param {Error | null} error @param {unknown} [result] */
       const finish = (error, result) => {
         if (done) return;
         done = true;
@@ -89,6 +97,11 @@ app.on('second-instance', () => {
   }
 });
 const dataPath = () => path.join(app.getPath('userData'), 'paintshop-library.json');
+/**
+ * A window that cannot open other windows or navigate away from its page.
+ * @param {import('electron').BrowserWindowConstructorOptions} [options]
+ * @returns {LiveryWindow}
+ */
 function safeWindow(options = {}) {
   const win = new BrowserWindow({
     ...options,
@@ -102,6 +115,7 @@ const libraryStorage = new SQLiteService(dataPath());
 // The library opens in its worker while the window is still being created;
 // the first load request picks up that result. Later loads (after a
 // recovery reload) read the database again.
+/** @type {ReturnType<InstanceType<typeof SQLiteService>['load']> | null} */
 let earlyLoad = null;
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('library:load', async () => {
@@ -127,7 +141,10 @@ ipcMain.handle('library:snapshot', () => libraryStorage.snapshot());
 ipcMain.handle('package:save', async (_, { name, data }) => {
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Export library package',
-    defaultPath: name.replace(/[<>:"/\\|?*]/g, '-').slice(0, 100) + '.sfpaint',
+    defaultPath:
+      String(name || 'Livery package')
+        .replace(/[<>:"/\\|?*]/g, '-')
+        .slice(0, 100) + '.sfpaint',
     filters: [{ name: 'SlotForge Livery package', extensions: ['sfpaint'] }]
   });
   if (result.canceled) return false;
@@ -140,6 +157,7 @@ ipcMain.handle('package:save', async (_, { name, data }) => {
 // The backups folder is also remembered outside the library, so the rescue window can find the
 // backups when the library itself cannot be read.
 const backupMemo = () => path.join(app.getPath('userData'), 'backup-folder.json');
+/** @param {unknown} folder Only a non-empty string is remembered. */
 function rememberBackupFolder(folder) {
   if (typeof folder === 'string' && folder) writeFileAtomic(backupMemo(), JSON.stringify({ folder })).catch(() => {});
 }
@@ -165,7 +183,9 @@ ipcMain.handle('backup:known-folder', async () => {
   }
 });
 ipcMain.handle('backup:write', async (_, payload) => {
-  const result = await maintenance.writeBackup(payload, file => assertExportTarget(file, app.getPath('userData')));
+  const result = await maintenance.writeBackup(payload, (/** @type {string} */ file) =>
+    assertExportTarget(file, app.getPath('userData'))
+  );
   rememberBackupFolder(payload?.folder);
   return result;
 });
@@ -176,12 +196,16 @@ ipcMain.handle('backup:list', async (_, folder) => {
   return list;
 });
 // The library's own files, for the rescue window's details and Show the files.
+/** @returns {Promise<{ name: string, size: number, modified: string }[]>} */
 const libraryFiles = async () => {
   const dir = app.getPath('userData'),
-    names = (await fs.readdir(dir).catch(() => [])).filter(n => /^paintshop-library./.test(n)),
+    names = (await fs.readdir(dir).catch(() => /** @type {string[]} */ ([]))).filter(n =>
+      /^paintshop-library./.test(n)
+    ),
+    /** @type {{ name: string, size: number, modified: string }[]} */
     list = [];
   for (const name of names) {
-    const stat = await fs.stat(path.join(dir, name)).catch(() => null);
+    const stat = await fs.stat(path.join(dir, name)).catch(() => /** @type {null} */ (null));
     if (stat?.isFile()) list.push({ name, size: stat.size, modified: stat.mtime.toISOString() });
   }
   return list.sort((a, b) => a.name.localeCompare(b.name));
@@ -204,8 +228,10 @@ ipcMain.handle('backup:reveal', async (_, { folder, name } = {}) => {
 // starts, and when Check now is clicked in Settings. A newer version opens a window with What's
 // new, Skip and Download; Download saves this copy's file in Downloads and never runs it.
 // Livery's names and release file names are in update-names.cjs.
-let updateCheck = null,
-  updateTimer = null;
+/** @type {InstanceType<typeof UpdateCheck> | null} */
+let updateCheck = null;
+/** @type {NodeJS.Timeout | null} */
+let updateTimer = null;
 function startUpdateCheck() {
   // Development copies, test profiles and SLOTFORGE_NO_UPDATE_CHECK only check when asked.
   const automated = !!process.env.PAINTSHOP_TEST_DATA;
@@ -228,7 +254,10 @@ function startUpdateCheck() {
     }
   });
   // The integration tests replace GitHub with a fake answer through this.
-  if (automated) globalThis.liveryUpdateCheck = updateCheck;
+  if (automated)
+    /** @type {typeof globalThis & { liveryUpdateCheck?: InstanceType<typeof UpdateCheck> }} */ (
+      globalThis
+    ).liveryUpdateCheck = updateCheck;
   updateTimer = setTimeout(() => void updateCheck.startupCheck(), 5 * 1000);
   updateTimer.unref();
 }
@@ -314,7 +343,10 @@ ipcMain.handle('pdf:save', async (_, { name, html }) => {
     ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_PDF }
     : await dialog.showSaveDialog(mainWindow, {
         title: 'Export workshop PDF',
-        defaultPath: name.replace(/[<>:"/\\|?*]/g, '-').slice(0, 100) + '.pdf',
+        defaultPath:
+          String(name || 'Livery PDF')
+            .replace(/[<>:"/\\|?*]/g, '-')
+            .slice(0, 100) + '.pdf',
         filters: [{ name: 'PDF document', extensions: ['pdf'] }]
       });
   if (result.canceled) return false;

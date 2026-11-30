@@ -30,16 +30,77 @@ const MAX_NOTE = 280;
 // The defaults are SlotForge Circuit's; another app passes its own (see the constructor).
 const PREFIX = 'SlotForgeCircuit';
 
+/**
+ * @typedef {'setup' | 'portable' | 'mac' | 'appimage' | 'deb'} Kind
+ * @typedef {{ title?: string, text: string }} Note
+ * @typedef {{ name: string, size: number, sha256?: string }} Asset One release file.
+ * @typedef {{ version: string, tag: string, publishedAt: number | null, notes: Note[], assets: Asset[] }} Release
+ * @typedef {{ platform?: string, arch?: string, portable?: boolean, appImage?: boolean }} Edition
+ * @typedef {(kind: string, arch: string) => string[] | undefined} FileNames
+ * @typedef {Error & { code?: string }} Fault
+ */
+/**
+ * What update-check.json holds (besides its version number).
+ * @typedef {object} SavedState
+ * @property {boolean} enabled
+ * @property {number | null} lastCheck
+ * @property {Release | null} latest
+ * @property {string | null} skipped
+ * @property {string | null} lastError
+ */
+/**
+ * The download of the newest release file, as status() reports it.
+ * @typedef {object} Download
+ * @property {'idle' | 'downloading' | 'done' | 'failed'} state
+ * @property {string} [version]
+ * @property {string} [name]
+ * @property {number} [received]
+ * @property {number} [total]
+ * @property {string} [file] The saved file, once done.
+ * @property {string | null} [error]
+ * @property {boolean} [cancelled] Set by Cancel while downloading.
+ */
+/**
+ * What Settings and the update window are shown.
+ * @typedef {object} Status
+ * @property {boolean} enabled
+ * @property {boolean} automatic
+ * @property {string} current
+ * @property {Kind | null} kind
+ * @property {string | null} kindLabel
+ * @property {{ version: string, publishedAt: number | null, notes: Note[], file: Asset | null } | null} latest
+ * @property {boolean} upToDate
+ * @property {boolean} notify
+ * @property {number | null} lastCheck
+ * @property {string | null} lastError
+ * @property {boolean} checking
+ * @property {Download} download
+ */
+
+/**
+ * @param {string} message
+ * @param {string} [code]
+ * @returns {Fault}
+ */
 function fault(message, code) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
-/** "1.6.0" or "v1.6.0" → [1, 6, 0]; anything else → null. */
+/**
+ * "1.6.0" or "v1.6.0" → [1, 6, 0]; anything else → null.
+ * @param {unknown} version
+ * @returns {number[] | null}
+ */
 function parse(version) {
   const m = SEMVER.exec(String(version || '').trim());
   return m ? m.slice(1).map(Number) : null;
 }
 
+/**
+ * 1 when a is newer than b, -1 when older, 0 when the same or either is not a version.
+ * @param {unknown} a
+ * @param {unknown} b
+ */
 function compare(a, b) {
   const x = parse(a),
     y = parse(b);
@@ -48,7 +109,10 @@ function compare(a, b) {
   return 0;
 }
 
-/** "https://github.com/owner/repo" (package.json homepage, optionally .git or #readme) → "owner/repo". */
+/**
+ * "https://github.com/owner/repo" (package.json homepage, optionally .git or #readme) → "owner/repo".
+ * @param {unknown} homepage
+ */
 function repository(homepage) {
   const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?(?:#.*)?$/.exec(
     String(homepage || '')
@@ -57,15 +121,20 @@ function repository(homepage) {
   return `${m[1]}/${m[2]}`;
 }
 
+/** @param {string} repo @param {string} tag */
 function pageUrl(repo, tag) {
   return `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
+/** @param {string} repo @param {string} tag @param {string} name */
 function fileUrl(repo, tag, name) {
   return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;
 }
 
-/** Markdown of one line → plain text: links keep their words, marks and code ticks go. */
+/**
+ * Markdown of one line → plain text: links keep their words, marks and code ticks go.
+ * @param {string} line
+ */
 function plain(line) {
   return line
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -79,6 +148,8 @@ function plain(line) {
  * The "What's new" section of the release notes as a few plain lines: everything under a
  * heading called What's new (any level) up to the next heading. A line "- **Title:** text"
  * becomes { title, text }; other lines { text }.
+ * @param {unknown} body
+ * @returns {Note[]}
  */
 function whatsNew(body) {
   const lines = String(body || '')
@@ -86,6 +157,7 @@ function whatsNew(body) {
     .split(/\r?\n/);
   const start = lines.findIndex(l => /^#{1,6}\s*what[’']?s new\s*$/i.test(l.trim()));
   if (start < 0) return [];
+  /** @type {Note[]} */
   const notes = [];
   for (const raw of lines.slice(start + 1)) {
     if (/^#{1,6}\s/.test(raw.trim())) break;
@@ -105,10 +177,15 @@ function whatsNew(body) {
   return clean(notes);
 }
 
-/** Keeps only well-formed, short notes (also for notes read back from the settings file). */
+/**
+ * Keeps only well-formed, short notes (also for notes read back from the settings file).
+ * @param {unknown} notes Checked here, item by item.
+ * @returns {Note[]}
+ */
 function clean(notes) {
   if (!Array.isArray(notes)) return [];
-  const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+  const cut = (/** @type {string} */ s, /** @type {number} */ n) =>
+    s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
   return notes
     .filter(n => n && typeof n.text === 'string' && (n.title === undefined || typeof n.title === 'string'))
     .map(n => ({
@@ -119,7 +196,13 @@ function clean(notes) {
     .slice(0, MAX_NOTES);
 }
 
-/** The release's downloads for this version: a safe name, a size and (when GitHub has one) a SHA-256. */
+/**
+ * The release's downloads for this version: a safe name, a size and (when GitHub has one) a SHA-256.
+ * @param {unknown} list GitHub's asset list (or the saved one); checked here, item by item.
+ * @param {string} version
+ * @param {string} [prefix]
+ * @returns {Asset[]}
+ */
 function assets(list, version, prefix = PREFIX) {
   if (!Array.isArray(list)) return [];
   const named = new RegExp(`^${prefix}-${version.replace(/\./g, '\\.')}-[A-Za-z0-9_-]+\\.[A-Za-z0-9.]+$`);
@@ -131,7 +214,12 @@ function assets(list, version, prefix = PREFIX) {
     });
 }
 
-/** Validates GitHub's "latest release" answer and keeps only what the app shows. */
+/**
+ * Validates GitHub's "latest release" answer and keeps only what the app shows.
+ * @param {any} json Parsed JSON from GitHub (or the settings file); every field used is checked.
+ * @param {string} [prefix]
+ * @returns {Release}
+ */
 function release(json, prefix = PREFIX) {
   if (!json || typeof json !== 'object') throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
   if (json.draft || json.prerelease) throw fault('GitHub sent an unpublished release.', 'BAD_RESPONSE');
@@ -152,6 +240,8 @@ function release(json, prefix = PREFIX) {
  * Which kind of copy is running, and the release file that replaces it.
  * edition: { platform, arch, portable, appImage } (portable: the Windows portable app,
  * appImage: a Linux AppImage; otherwise the installer or the .deb).
+ * @param {Edition} [edition]
+ * @returns {Kind | null}
  */
 function kindOf(edition = {}) {
   const { platform, portable, appImage } = edition;
@@ -160,6 +250,7 @@ function kindOf(edition = {}) {
   if (platform === 'linux') return appImage ? 'appimage' : 'deb';
   return null;
 }
+/** @type {Record<Kind, string>} */
 const KIND_LABEL = {
   setup: 'Windows · installer',
   portable: 'Windows · portable app',
@@ -171,16 +262,24 @@ const KIND_LABEL = {
  * The end of the release file name for each kind of copy, after "<Prefix>-<version>-", most
  * wanted first. These are Circuit's names; an app whose electron-builder artifactName differs
  * passes its own `fileNames` (Livery: "windows-x64-setup.exe", …).
+ * @type {FileNames}
  */
 function circuitFileNames(kind, arch) {
-  return {
+  return /** @type {Record<string, string[]>} */ ({
     setup: [`Setup-${arch}.exe`],
     portable: [`Portable-${arch}.exe`],
     mac: ['mac-universal.dmg', `mac-${arch}.dmg`],
     appimage: [`linux-${arch === 'x64' ? 'x86_64' : arch}.AppImage`],
     deb: [`linux-${arch === 'x64' ? 'amd64' : arch}.deb`]
-  }[kind];
+  })[kind];
 }
+/**
+ * @param {Release | null} latest
+ * @param {Edition} [edition]
+ * @param {string} [prefix]
+ * @param {FileNames} [fileNames]
+ * @returns {Asset | null}
+ */
 function fileFor(latest, edition = {}, prefix = PREFIX, fileNames = circuitFileNames) {
   if (!latest) return null;
   const arch = edition.arch || 'x64';
@@ -200,13 +299,13 @@ class UpdateCheck {
    * @param {string} o.profile          Profile folder that holds update-check.json.
    * @param {string} o.current          The running app version.
    * @param {string} o.homepage         package.json "homepage" (the GitHub repository).
-   * @param {(url: string, init: object) => Promise<Response>} o.fetch
+   * @param {(url: string, init: RequestInit) => Promise<Response>} o.fetch
    * @param {string} [o.appName]       Name in messages ("Circuit").
    * @param {string} [o.artifactPrefix] Start of the release file names ("SlotForgeCircuit").
    * @param {string} [o.userAgent]     User-Agent product, sent with the version ("SlotForge-Circuit").
-   * @param {(kind: string, arch: string) => string[]} [o.fileNames] Release file name ends per kind of copy.
+   * @param {FileNames} [o.fileNames] Release file name ends per kind of copy.
    * @param {boolean} [o.automatic]     Check when the app starts (packaged apps only).
-   * @param {object} [o.edition]        { platform, arch, portable, appImage } of this copy.
+   * @param {Edition} [o.edition]       { platform, arch, portable, appImage } of this copy.
    * @param {string} [o.downloads]      The folder downloads are saved to.
    * @param {() => void} [o.onChange]
    * @param {() => number} [o.now]
@@ -230,15 +329,21 @@ class UpdateCheck {
     this.downloads = o.downloads || null;
     this.onChange = o.onChange || (() => {});
     this.now = o.now || (() => Date.now());
+    /** @type {Promise<Status> | null} The check in progress. */
     this.checking = null;
+    /** @type {AbortController | null} */
     this.controller = null;
     this.stopped = false;
+    /** @type {Download} */
     this.download = { state: 'idle' };
+    /** @type {AbortController | null} */
     this.downloadController = null;
     this.state = this.load();
   }
 
+  /** @returns {SavedState} */
   load() {
+    /** @type {any} The settings file as read; every field used is checked. */
     let saved = null;
     try {
       saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -246,6 +351,7 @@ class UpdateCheck {
       saved = null;
     }
     if (saved?.version !== VERSION) saved = {};
+    /** @type {Release | null} */
     let latest = null;
     try {
       if (saved.latest) {
@@ -260,7 +366,7 @@ class UpdateCheck {
         );
         latest.notes = clean(saved.latest.notes);
         latest.assets = assets(
-          (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map(a => ({
+          (Array.isArray(saved.latest.assets) ? saved.latest.assets : []).map((/** @type {any} */ a) => ({
             ...a,
             digest: a?.sha256 ? `sha256:${a.sha256}` : undefined
           })),
@@ -287,6 +393,7 @@ class UpdateCheck {
     fs.renameSync(temp, this.file);
   }
 
+  /** @returns {Status} */
   status() {
     const { enabled, lastCheck, latest, skipped, lastError } = this.state;
     const newer = !!latest && compare(latest.version, this.current) > 0;
@@ -334,6 +441,7 @@ class UpdateCheck {
     return this.checking.then(() => this.status());
   }
 
+  /** @returns {Promise<Status>} */
   async request() {
     const attempt = this.now();
     const controller = new AbortController();
@@ -401,6 +509,7 @@ class UpdateCheck {
     return this.status();
   }
 
+  /** @param {unknown} enabled From the window; checked here. */
   setEnabled(enabled) {
     if (typeof enabled !== 'boolean') throw fault(`Choose whether ${this.app} checks for new versions.`);
     this.state.enabled = enabled;
@@ -410,6 +519,7 @@ class UpdateCheck {
   }
 
   /** Skip: no pop-up for this version; the next newer version shows it again. */
+  /** @param {unknown} version From the window; must be the latest version. */
   skip(version) {
     if (!this.state.latest || version !== this.state.latest.version)
       throw fault('This version is no longer the latest.');
@@ -425,6 +535,7 @@ class UpdateCheck {
     return pageUrl(this.repo, this.state.latest.tag);
   }
 
+  /** @param {Download} next */
   setDownload(next) {
     this.download = next;
     this.onChange();
@@ -445,6 +556,7 @@ class UpdateCheck {
     const part = target + '.part';
     const controller = new AbortController();
     this.downloadController = controller;
+    /** @type {NodeJS.Timeout | null} */
     let stall = null;
     const watch = () => {
       clearTimeout(stall);
