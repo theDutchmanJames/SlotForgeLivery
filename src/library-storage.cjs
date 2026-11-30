@@ -49,7 +49,10 @@ class LibraryStorage {
         this.blocked = false;
         return { data, warning: 'Recovered your previous library backup. The latest file could not be read.' };
       } catch (backupError) {
-        if (primaryError.code === 'ENOENT' && backupError.code === 'ENOENT') {
+        if (
+          /** @type {NodeJS.ErrnoException} */ (primaryError).code === 'ENOENT' &&
+          /** @type {NodeJS.ErrnoException} */ (backupError).code === 'ENOENT'
+        ) {
           this.blocked = false;
           return { data: null };
         }
@@ -71,7 +74,7 @@ class LibraryStorage {
     try {
       await this.io.copyFile(file, file + '.recovery-' + suffix);
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') throw error;
     }
   }
   /**
@@ -98,7 +101,8 @@ class LibraryStorage {
         try {
           previous = JSON.stringify(await this.read(this.target));
         } catch (error) {
-          if (error.code !== 'ENOENT' && !restore) await this.archive(this.target, suffix);
+          if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT' && !restore)
+            await this.archive(this.target, suffix);
         }
         await this.io.writeFile(this.target + '.tmp', json, 'utf8');
         if (previous !== undefined) {

@@ -138,7 +138,7 @@ function rescueList() {
       rescueShow({ name, exported: pkg.exported, additions, back: 'list' });
     } catch (error) {
       if (button.isConnected) button.disabled = false;
-      toast(error.message || 'That backup could not be read.');
+      toast(/** @type {Error & { code?: string }} */ (error).message || 'That backup could not be read.');
     }
   };
 }

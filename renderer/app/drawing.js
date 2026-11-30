@@ -100,7 +100,7 @@ async function pickColour(target) {
       const { sRGBHex } = await new window.EyeDropper().open();
       return usePickedColour(target, sRGBHex);
     } catch (error) {
-      if (error?.name === 'AbortError') return;
+      if (/** @type {Error & { code?: string }} */ (error)?.name === 'AbortError') return;
     }
   }
   colourPick = target;

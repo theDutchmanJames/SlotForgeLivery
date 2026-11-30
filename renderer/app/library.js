@@ -139,7 +139,7 @@ const previewStamp = (/** @type {string} */ bucket, /** @type {LibraryListEntry}
 function rememberPreview(stamp, thumbnail) {
   previewMemory.delete(stamp);
   previewMemory.set(stamp, thumbnail);
-  while (previewMemory.size > 300) previewMemory.delete(previewMemory.keys().next().value);
+  while (previewMemory.size > 300) previewMemory.delete(/** @type {string} */ (previewMemory.keys().next().value));
 }
 /**
  * @param {LibraryListEntry} item
@@ -239,7 +239,7 @@ async function loadCardPreviews() {
       } catch (error) {
         if (el.isConnected) {
           el.textContent = 'Preview unavailable';
-          el.title = error.message;
+          el.title = /** @type {Error & { code?: string }} */ (error).message;
         }
       }
     }

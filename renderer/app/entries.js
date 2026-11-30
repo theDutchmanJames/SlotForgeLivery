@@ -311,7 +311,7 @@ async function sendDecalsForAllEntries() {
       }
     }
   } catch (error) {
-    return toast(error.message);
+    return toast(/** @type {Error & { code?: string }} */ (error).message);
   } finally {
     applyEntryTo(project, list.find(x => x.id === keep) || list[0]);
     render();

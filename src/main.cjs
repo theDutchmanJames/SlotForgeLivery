@@ -286,7 +286,10 @@ ipcMain.handle('update:action', async (event, action, payload) => {
     }
     throw Error('Unknown update action.');
   } catch (e) {
-    return { error: e.message, code: e.code };
+    return {
+      error: /** @type {NodeJS.ErrnoException} */ (e).message,
+      code: /** @type {NodeJS.ErrnoException} */ (e).code
+    };
   }
 });
 app.on('will-quit', () => {

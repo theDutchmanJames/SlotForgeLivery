@@ -12,15 +12,9 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": [],
     "skipLibCheck": false,
-    "strict": false,
-    // A value that can be null or undefined must be checked before it is used.
-    "strictNullChecks": true,
-    // Every parameter and variable needs a known type, written as JSDoc.
-    "noImplicitAny": true,
-    "strictFunctionTypes": true,
-    "strictBindCallApply": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
+    // TypeScript's full strict mode: every value has a known type, and null or
+    // undefined must be checked before use. Untrusted input stays `any` on purpose.
+    "strict": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,

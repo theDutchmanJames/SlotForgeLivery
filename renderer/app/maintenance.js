@@ -54,14 +54,15 @@ async function runBackup({ automatic = false } = {}) {
     if (!automatic) toast('Library backed up.');
     return result;
   } catch (error) {
-    if (/changed during export/.test(error?.message || '')) {
+    if (/changed during export/.test(/** @type {Error & { code?: string }} */ (error)?.message || '')) {
       if (automatic) setTimeout(() => runBackup({ automatic: true }), 2 * 60 * 1000);
       else toast('The library changed while it was being backed up. Try again in a moment.');
       return null;
     }
-    store.settings = { ...store.settings, lastBackupError: String(error.message || error).slice(0, 200) };
+    const reason = /** @type {Error} */ (error).message || error;
+    store.settings = { ...store.settings, lastBackupError: String(reason).slice(0, 200) };
     scheduleSave();
-    toast('Backup failed: ' + (error.message || error));
+    toast('Backup failed: ' + reason);
     return null;
   } finally {
     backupBusy = false;

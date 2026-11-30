@@ -504,7 +504,7 @@ async function sendToDecals() {
   try {
     pack = decalsPack();
   } catch (error) {
-    return toast(error.message);
+    return toast(/** @type {Error & { code?: string }} */ (error).message);
   }
   if (window.desktop?.exportDecals) {
     if (await window.desktop.exportDecals({ name: project.name + ' decals', data: pack }))

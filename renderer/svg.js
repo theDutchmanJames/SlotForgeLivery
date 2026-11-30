@@ -871,7 +871,7 @@ const VectorExports = (function () {
       );
       cached = { signature, heavy, ...parts };
       viewCache.set(slot, cached);
-      while (viewCache.size > 8) viewCache.delete(viewCache.keys().next().value);
+      while (viewCache.size > 8) viewCache.delete(/** @type {string} */ (viewCache.keys().next().value));
     }
     const artMask = 'url(#mask-' + slot + ')',
       artOpacity = opts.prepare && v.showPhoto ? '.5' : '1';
@@ -1035,7 +1035,7 @@ const VectorExports = (function () {
       url = URL.createObjectURL(new Blob([bytes], { type: meta.replace(/;base64$/, '') }));
       liveMedia.set(src, url);
       if (liveMedia.size > 48) {
-        const [oldest, oldUrl] = liveMedia.entries().next().value;
+        const [oldest, oldUrl] = /** @type {[string, string]} */ (liveMedia.entries().next().value);
         liveMedia.delete(oldest);
         URL.revokeObjectURL(oldUrl);
       }

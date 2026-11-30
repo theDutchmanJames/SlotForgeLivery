@@ -148,7 +148,10 @@ class SQLiteLibrary {
             warning =
               'Recovered the previous JSON library backup and migrated it to SQLite. Original files were preserved.';
           } catch (backupError) {
-            if (error.code !== 'ENOENT' || backupError.code !== 'ENOENT')
+            if (
+              /** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT' ||
+              /** @type {NodeJS.ErrnoException} */ (backupError).code !== 'ENOENT'
+            )
               throw Error(
                 'Your original library could not be validated. It has not been overwritten. Restore an exported backup.'
               );
@@ -169,7 +172,7 @@ class SQLiteLibrary {
       this.db?.close();
       this.db = null;
       this.blocked = true;
-      return { data: null, error: e.message };
+      return { data: null, error: /** @type {NodeJS.ErrnoException} */ (e).message };
     }
   }
   // Liveries saved by older versions have Garage summaries without their car and

@@ -257,7 +257,7 @@ const UpdateUIExports = (function (root) {
       state = await call('download');
       show();
     } catch (e) {
-      say(e.message, true);
+      say(/** @type {Error & { code?: string }} */ (e).message, true);
       load();
     }
   }
@@ -266,7 +266,7 @@ const UpdateUIExports = (function (root) {
     try {
       state = await call('cancel');
     } catch (e) {
-      say(e.message, true);
+      say(/** @type {Error & { code?: string }} */ (e).message, true);
     }
     load();
   }
@@ -275,7 +275,7 @@ const UpdateUIExports = (function (root) {
     try {
       await call('show');
     } catch (e) {
-      say(e.message, true);
+      say(/** @type {Error & { code?: string }} */ (e).message, true);
       load();
     }
   }
@@ -284,7 +284,7 @@ const UpdateUIExports = (function (root) {
     try {
       await call('open');
     } catch (e) {
-      say(e.message, true);
+      say(/** @type {Error & { code?: string }} */ (e).message, true);
     }
   }
 
@@ -297,7 +297,7 @@ const UpdateUIExports = (function (root) {
       show();
       say(`${app} ${version} skipped. You will hear about the next version; Settings → Updates still has this one.`);
     } catch (e) {
-      say(e.message, true);
+      say(/** @type {Error & { code?: string }} */ (e).message, true);
       load();
     }
   }
@@ -327,7 +327,7 @@ const UpdateUIExports = (function (root) {
       state = await call('enable', { enabled: !state?.enabled });
       show();
     } catch (e) {
-      say(e.message, true);
+      say(/** @type {Error & { code?: string }} */ (e).message, true);
       show(); // put the switch back
     }
   }

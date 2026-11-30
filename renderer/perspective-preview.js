@@ -154,7 +154,7 @@ const PerspectivePreviewExports = (function () {
     }
     owners.delete(owner);
     owners.set(owner, key);
-    while (owners.size > 32) owners.delete(owners.keys().next().value);
+    while (owners.size > 32) owners.delete(/** @type {string} */ (owners.keys().next().value));
     let entry = entries.get(key);
     if (entry) {
       entry.lastUse = performance.now();
@@ -269,7 +269,7 @@ const PerspectivePreviewExports = (function () {
       context.drawArrays(context.TRIANGLE_STRIP, 0, 4);
       const result = { bounds, href: canvas.toDataURL('image/png') };
       entry.outputs.set(key, result);
-      while (entry.outputs.size > 2) entry.outputs.delete(entry.outputs.keys().next().value);
+      while (entry.outputs.size > 2) entry.outputs.delete(/** @type {string} */ (entry.outputs.keys().next().value));
       return result;
     } catch {
       return null;

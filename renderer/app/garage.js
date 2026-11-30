@@ -462,7 +462,9 @@ async function loadGarageBackups() {
   try {
     garageBackups = await window.desktop.listBackups(b.folder);
   } catch (error) {
-    garageBackups = /** @type {GarageFileInfo[] & { error: string }} */ ({ error: String(error.message || error) });
+    garageBackups = /** @type {GarageFileInfo[] & { error: string }} */ ({
+      error: String(/** @type {Error & { code?: string }} */ (error).message || error)
+    });
   }
   const box = $('#garage-backups');
   if (box && garageSection === 'backups') box.innerHTML = backupRowsHTML();
@@ -496,7 +498,8 @@ async function openGarageBackup(name) {
     }
     if (garageBackup?.name === name) garageBackup = { name, items };
   } catch (error) {
-    if (garageBackup?.name === name) garageBackup = { name, error: String(error.message || error) };
+    if (garageBackup?.name === name)
+      garageBackup = { name, error: String(/** @type {Error & { code?: string }} */ (error).message || error) };
   }
   renderGarage();
 }

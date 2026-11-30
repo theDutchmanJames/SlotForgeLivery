@@ -3,6 +3,8 @@ process.parentPort.once('message', async (/** @type {{ data: Livery.VectorReques
   try {
     process.parentPort.postMessage({ result: await convertVector(data) });
   } catch (error) {
-    process.parentPort.postMessage({ error: error.message || 'Unable to read this vector document.' });
+    process.parentPort.postMessage({
+      error: /** @type {NodeJS.ErrnoException} */ (error).message || 'Unable to read this vector document.'
+    });
   }
 });

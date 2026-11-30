@@ -22,7 +22,7 @@ const MaskPreviewExports = (function () {
       entry = { status: 'loading' };
       entries.set(key, entry);
       // Only the active canvas uses this cache. Keep at most two geometry snapshots.
-      while (entries.size > 2) entries.delete(entries.keys().next().value);
+      while (entries.size > 2) entries.delete(/** @type {string} */ (entries.keys().next().value));
       build(markup, id, key, entry);
     } else {
       entries.delete(key);

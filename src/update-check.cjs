@@ -321,7 +321,7 @@ class UpdateCheck {
       this.repo = repository(o.homepage);
     } catch (e) {
       this.repo = null; // Never stop the app from opening over this; Settings explains it.
-      this.unavailable = e.message;
+      this.unavailable = /** @type {NodeJS.ErrnoException} */ (e).message;
     }
     this.fetch = o.fetch;
     this.automatic = o.automatic !== false;
@@ -429,7 +429,7 @@ class UpdateCheck {
 
   /** Resolves with the status after the check has finished (checking is false by then). */
   check() {
-    if (!this.repo) return Promise.reject(fault(this.unavailable, 'NO_REPOSITORY'));
+    if (!this.repo) return Promise.reject(fault(/** @type {string} */ (this.unavailable), 'NO_REPOSITORY'));
     if (this.stopped) return Promise.reject(fault(`${this.app} is closing.`));
     if (!this.checking) {
       this.checking = this.request().finally(() => {
@@ -484,7 +484,7 @@ class UpdateCheck {
       }
       found = release(json, this.prefix);
     } catch (e) {
-      this.state.lastError = e.message;
+      this.state.lastError = /** @type {NodeJS.ErrnoException} */ (e).message;
       try {
         this.persist();
       } catch {
@@ -533,7 +533,7 @@ class UpdateCheck {
   releaseUrl() {
     const latest = this.state.latest;
     if (!latest || !this.status().latest) throw fault('There is no newer version to download.');
-    if (!this.repo) throw fault(this.unavailable, 'NO_REPOSITORY');
+    if (!this.repo) throw fault(/** @type {string} */ (this.unavailable), 'NO_REPOSITORY');
     return pageUrl(this.repo, latest.tag);
   }
 
@@ -557,7 +557,7 @@ class UpdateCheck {
       throw fault(`There is no download for this copy of ${this.app} in the newest release.`, 'NO_FILE');
     if (!this.downloads) throw fault(`${this.app} does not know where to save downloads.`, 'NO_FOLDER');
     const repo = this.repo;
-    if (!repo) throw fault(this.unavailable, 'NO_REPOSITORY');
+    if (!repo) throw fault(/** @type {string} */ (this.unavailable), 'NO_REPOSITORY');
     // Set whenever s.latest is.
     const { tag } = /** @type {Release} */ (this.state.latest);
     const target = path.join(this.downloads, file.name);
@@ -631,9 +631,9 @@ class UpdateCheck {
         ? 'Download cancelled.'
         : controller.signal.aborted && !this.stopped
           ? 'The download stopped. Check the internet connection and try again.'
-          : e.message;
+          : /** @type {NodeJS.ErrnoException} */ (e).message;
       this.setDownload({ state: cancelled ? 'idle' : 'failed', name: file.name, error: cancelled ? null : message });
-      throw fault(message, cancelled ? 'CANCELLED' : e.code);
+      throw fault(message, cancelled ? 'CANCELLED' : /** @type {NodeJS.ErrnoException} */ (e).code);
     } finally {
       clearTimeout(stall);
       if (out !== null)

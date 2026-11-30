@@ -176,7 +176,7 @@ async function init() {
   } catch (error) {
     // Keep malformed local data on disk, but never try rendering it again in recovery.
     loadBlocked = true;
-    loadError = error?.message || String(error);
+    loadError = /** @type {Error & { code?: string }} */ (error)?.message || String(error);
     store = M.emptyStore();
     project = null;
     selected = null;

@@ -39,7 +39,9 @@ port.on('message', (/** @type {Livery.LibraryJob} */ job) => {
       }
       port.postMessage(/** @type {Livery.LibraryReply} */ ({ id: job.id, value }));
     } catch (e) {
-      port.postMessage(/** @type {Livery.LibraryReply} */ ({ id: job.id, error: e.message }));
+      port.postMessage(
+        /** @type {Livery.LibraryReply} */ ({ id: job.id, error: /** @type {NodeJS.ErrnoException} */ (e).message })
+      );
     }
   });
 });

@@ -220,7 +220,7 @@ function exportPNGDialog() {
     } catch (error) {
       if (ticket === sequence && button.isConnected) {
         preview.replaceChildren();
-        info.textContent = error.message;
+        info.textContent = /** @type {Error & { code?: string }} */ (error).message;
       }
     }
   };
