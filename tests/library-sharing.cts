@@ -151,6 +151,42 @@ async function run() {
   await click('close-dialog');
   await click('help');
   await click('help');
+  // Exporting while a save lands (an autosave just after an edit): the export
+  // still completes. The save is made to land while the item is being loaded.
+  const raced = path.join(out, 'raced-asset.sfpaint');
+  await fs.rm(raced, { force: true });
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+  }, raced);
+  const race = await page.evaluate(async () => {
+    const lazy = store.assets.find(a => libraryClient.isLazy(a))!;
+    const desktop = libraryClient.desktop as Livery.Desktop,
+      load = desktop.libraryItem.bind(desktop);
+    let saved = false;
+    libraryClient.desktop = {
+      ...desktop,
+      libraryItem: async (key: string) => {
+        if (!saved) {
+          saved = true;
+          store.settings = { ...store.settings, exportRace: 1 };
+          await flushSave();
+        }
+        return load(key);
+      }
+    };
+    try {
+      await exportPackage('asset', lazy, lazy.name);
+      return { saved, name: lazy.name, toast: document.querySelector('#toast')!.textContent, error: '' };
+    } catch (error) {
+      return { saved, name: lazy.name, toast: '', error: (error as Error).message };
+    } finally {
+      libraryClient.desktop = desktop;
+    }
+  });
+  assert(race.saved, 'a save landed during the export');
+  assert.equal(race.error, '', 'the export does not fail when a save lands');
+  assert.equal(race.toast, 'Package exported.');
+  assert.equal(JSON.parse(await fs.readFile(raced, 'utf8')).data.name, race.name);
   assert.deepEqual(errors, []);
   await app.close();
   app = null!;

@@ -142,9 +142,13 @@ async function run() {
     chooseArtwork('group:' + groupId);
     render();
   });
-  await page.evaluate(() => selected!.slice(6));
+  const group = await page.evaluate(() => selected!.slice(6));
   const base = await page.evaluate(() => layers().map(l => M.layerCorners(l)));
   await page.locator('[data-fit-preset="side-left"]').click();
+  assert(
+    await page.evaluate(g => layers().every(l => l.groupId === g), group),
+    'the preset fits the selected group as a whole'
+  );
   assert.equal(
     await page.evaluate(() => layers().every(l => l.groupPose!.skewY === -18 && l.groupPose!.scaleX === 0.72)),
     true

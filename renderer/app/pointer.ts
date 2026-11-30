@@ -280,23 +280,36 @@ art.addEventListener('pointermove', ev => {
   }
 
   if (['point', 'point-handles', 'curve-handle'].includes(drag.kind)) {
-    const q = M.inversePoint(M.layerMatrix(l), p),
-      pos = { x: q.x / l.w, y: q.y / l.h },
-      // Point drags only start on a shape that has points.
-      node = (l.points as Livery.ShapePoint[])[drag.index];
-    if (drag.kind === 'point') {
-      const original = drag.original,
-        dx = pos.x - original.x,
-        dy = pos.y - original.y;
-      Object.assign(node, M.mapPathPoints([original], h => ({ x: h.x + dx, y: h.y + dy }))[0]);
-    } else if (drag.kind === 'point-handles') {
-      node.out = pos;
-      node.in = { x: 2 * node.x - pos.x, y: 2 * node.y - pos.y };
-      node.smooth = true;
-    } else {
-      node[drag.side as 'in' | 'out'] = pos;
-      if (ev.altKey) node.smooth = false;
-      if (node.smooth) node[drag.side === 'in' ? 'out' : 'in'] = { x: 2 * node.x - pos.x, y: 2 * node.y - pos.y };
+    // Point drags only start on a shape that has points.
+    const node = (l.points as Livery.ShapePoint[])[drag.index],
+      d = drag;
+    // The point (or handle) being dragged, as the canvas shows it.
+    const shown = () => {
+      const t = d.kind === 'point' ? node : d.kind === 'point-handles' ? node.out : node[d.side as 'in' | 'out'];
+      return t && M.transformPoint(M.layerMatrix(l), { x: t.x * l.w, y: t.y * l.h });
+    };
+    // A pinched stripe or custom shape is pinched over the box around its own
+    // points, so moving a point changes the pinch a little: map again with the
+    // new box until the point sits under the mouse (one pass without a pinch).
+    for (let pass = 0; pass < 8; pass++) {
+      const q = M.inversePoint(M.layerMatrix(l), p),
+        pos = { x: q.x / l.w, y: q.y / l.h };
+      if (d.kind === 'point') {
+        const original = d.original,
+          dx = pos.x - original.x,
+          dy = pos.y - original.y;
+        Object.assign(node, M.mapPathPoints([original], h => ({ x: h.x + dx, y: h.y + dy }))[0]);
+      } else if (d.kind === 'point-handles') {
+        node.out = pos;
+        node.in = { x: 2 * node.x - pos.x, y: 2 * node.y - pos.y };
+        node.smooth = true;
+      } else {
+        node[d.side as 'in' | 'out'] = pos;
+        if (ev.altKey) node.smooth = false;
+        if (node.smooth) node[d.side === 'in' ? 'out' : 'in'] = { x: 2 * node.x - pos.x, y: 2 * node.y - pos.y };
+      }
+      const s = shown();
+      if (!s || Math.hypot(s.x - p.x, s.y - p.y) < 0.01) break;
     }
   }
   scheduleFitCanvas();

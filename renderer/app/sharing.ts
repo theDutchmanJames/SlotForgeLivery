@@ -170,7 +170,17 @@ async function exportChosenPackage() {
  * @param data one item, or lists by bucket for 'library'
  */
 async function exportPackage(kind: string, data: object, name: string) {
-  data = await libraryClient.materialize(store, data);
+  // A save that lands while saved items load would change the library under the
+  // export (an autosave just after an edit). Finish saving first, and if a save
+  // still slips in, save again and load once more.
+  await flushSave().catch(() => {});
+  try {
+    data = await libraryClient.materialize(store, data);
+  } catch (error) {
+    if (!/library changed during export/i.test((error as Error).message)) throw error;
+    await flushSave().catch(() => {});
+    data = await libraryClient.materialize(store, data);
+  }
   const pkg = {
     format: 'slotforge-paintshop',
     version: 1,

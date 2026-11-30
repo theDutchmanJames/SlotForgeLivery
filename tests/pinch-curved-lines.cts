@@ -81,7 +81,7 @@ async function run() {
   assert.equal(await page.evaluate(() => selection()!.kind), 'line');
   assert.equal(await page.evaluate(() => selection()!.points!.length), 3);
   assert(await page.evaluate(() => !V.layerMarkup(selection()!).includes(' Z')));
-  await page.evaluate(() => selected);
+  const id = await page.evaluate(() => selected);
   await click('edit-curve');
   assert.equal(await page.locator('[data-point]').count(), 3);
   const h = await page.locator('[data-curve-handle="1"][data-side="out"]').boundingBox();
@@ -91,6 +91,7 @@ async function run() {
   await page.mouse.move(h.x + h.width / 2 + 20, h.y + h.height / 2 + 15);
   await page.mouse.up();
   const points = await page.evaluate(() => M.clone(selection()!.points!));
+  assert.equal(await page.evaluate(() => selected), id, 'editing a curve handle keeps the line selected');
   await change('#line-total', '48');
   assert.deepEqual(await page.evaluate(() => selection()!.points!), points);
   assert.equal(Math.round(await page.evaluate(() => M.lineThickness(selection()!))), 48);
@@ -104,16 +105,29 @@ async function run() {
   // Editing handles uses the inverse perspective map.
   const node = await page.locator('[data-point="1"]').boundingBox();
   assert(node, 'the second anchor is on screen');
-  await page.evaluate(() =>
-    M.transformPoint(M.layerMatrix(selection()!), {
-      x: selection()!.points![1].x * selection()!.w,
-      y: selection()!.points![1].y * selection()!.h
-    })
-  );
+  const anchor = () =>
+    page.evaluate(() =>
+      M.transformPoint(M.layerMatrix(selection()!), {
+        x: selection()!.points![1].x * selection()!.w,
+        y: selection()!.points![1].y * selection()!.h
+      })
+    );
+  const before = await anchor();
   await page.mouse.move(node.x + node.width / 2, node.y + node.height / 2);
   await page.mouse.down();
   await page.mouse.move(node.x + node.width / 2 + 15, node.y + node.height / 2 + 8);
   await page.mouse.up();
+  // The anchor follows the mouse through the pinch: where it was, plus how far
+  // the mouse moved in artboard units.
+  const shift = await page.evaluate(() => {
+    const m = document.querySelector<SVGGraphicsElement>('#artboard')!.getScreenCTM()!;
+    return { x: 15 / m.a, y: 8 / m.d };
+  });
+  const dragged = await anchor();
+  assert(
+    Math.abs(dragged.x - (before.x + shift.x)) < 0.5 && Math.abs(dragged.y - (before.y + shift.y)) < 0.5,
+    `the dragged anchor is at ${JSON.stringify(dragged)}, not near ${JSON.stringify({ x: before.x + shift.x, y: before.y + shift.y })}`
+  );
   assert.notDeepEqual(await page.evaluate(() => selection()!.points!), points);
   await page.screenshot({ path: path.join(out, '25-curved-line-pinch.png') });
   await click('reset-pinch');
@@ -212,13 +226,24 @@ async function run() {
     await page.locator('[data-tool="line"]').click();
     await point(250, 250, [290, 230]);
     await point(500, 300);
-    await page.evaluate(() => M.clone(drawPoints));
+    const draft = await page.evaluate(() => M.clone(drawPoints));
     if (finish === 'right') {
       const p = await at(600, 350);
       await page.mouse.click(p.x, p.y, { button: 'right' });
     } else await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => layers().length), count + 1);
     assert.equal(await page.evaluate(() => selection()!.points!.length), 2);
+    const finished = await page.evaluate(() => {
+      const l = selection()!,
+        m = M.layerMatrix(l);
+      return l.points!.map(p => M.transformPoint(m, { x: p.x * l.w, y: p.y * l.h }));
+    });
+    finished.forEach((p, i) =>
+      assert(
+        Math.abs(p.x - draft[i].x) < 0.05 && Math.abs(p.y - draft[i].y) < 0.05,
+        `${finish}: point ${i} is ${JSON.stringify(p)}, drawn at ${JSON.stringify(draft[i])}`
+      )
+    );
     assert.equal(await page.evaluate(() => drawPoints.length), 0);
     assert(await page.evaluate(() => !M.pathData(selection()!.points!, false).endsWith('Z')));
     await click('undo');
