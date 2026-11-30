@@ -9,7 +9,7 @@
 /**
  * One place a colour is painted: a short name, how to read and repaint it, and
  * what holds its paint reference (if anything).
- * @typedef {{ label: string, get: () => string, set: (hex: string) => void, refHolder: { paintRef?: string } | null }} ColoursPlace
+ * @typedef {{ label: string, get: () => string | undefined, set: (hex: string) => void, refHolder: { paintRef?: string } | null }} ColoursPlace
  */
 /**
  * @param {Livery.Design | null} [p]
@@ -24,7 +24,7 @@ function liveryColours(p = project) {
  * @param {Livery.LiveryColour[]} list
  * @param {Livery.Design} [p]
  */
-function setLiveryColours(list, p = project) {
+function setLiveryColours(list, p = openProject()) {
   p.liveryColours = M.validateLiveryColours(list);
   p.palette = p.liveryColours.map(c => c.hex);
 }
@@ -67,10 +67,10 @@ function removeLiveryColour(hex) {
  * @param {Livery.Project} [p]
  * @returns {ColoursPlace[]}
  */
-function colourPlaces(p = project) {
+function colourPlaces(p = openProject()) {
   const places = /** @type {ColoursPlace[]} */ ([]),
     add =
-      /** @type {(label: string, get: () => string, set: (hex: string) => void, refHolder?: { paintRef?: string } | null) => void} */ (
+      /** @type {(label: string, get: () => string | undefined, set: (hex: string) => void, refHolder?: { paintRef?: string } | null) => void} */ (
         (label, get, set, refHolder = null) => places.push({ label, get, set, refHolder })
       ),
     stops = (/** @type {Livery.FillSettings} */ owner, /** @type {string} */ label) =>
@@ -239,7 +239,7 @@ function setOwned(label, owned) {
 }
 // The paints this livery uses that you do not have yet.
 /** @param {Livery.Project} [p] */
-function shoppingList(p = project) {
+function shoppingList(p = openProject()) {
   const owned = ownedPaints(),
     refs = new Map();
   for (const c of liveryColours(p)) if (c.ref && !owned.has(c.ref)) refs.set(c.ref, c.name);
@@ -301,15 +301,16 @@ ${others.length ? `<div class="field"><label for="colour-merge">Merge into anoth
   );
   $('#dialog').classList.add('colour-dialog');
   const sync = (/** @type {PageElement} */ from) => {
-    const v = from.value;
+    // Both are text or colour inputs, so value is always set.
+    const v = /** @type {string} */ (from.value);
     if (from.id === 'colour-hex-picker') $('#colour-hex').value = v.toUpperCase();
     else if (/^#[0-9a-f]{6}$/i.test(v)) $('#colour-hex-picker').value = v.toLowerCase();
   };
   $('#colour-hex-picker').oninput = ev => sync(/** @type {PageElement} */ (ev.target));
   $('#colour-hex').oninput = ev => sync(/** @type {PageElement} */ (ev.target));
   $('#colour-save').onclick = () => {
-    const name = $('#colour-name').value.trim() || c.name,
-      next = $('#colour-hex').value.trim();
+    const name = /** @type {string} */ ($('#colour-name').value).trim() || c.name,
+      next = /** @type {string} */ ($('#colour-hex').value).trim();
     if (!/^#[0-9a-f]{6}$/i.test(next)) return toast('Use a colour like #7FB7E2.');
     closeDialog();
     changeLiveryColour(c.hex, { name, hex: next.toLowerCase() });
@@ -320,7 +321,7 @@ ${others.length ? `<div class="field"><label for="colour-merge">Merge into anoth
   };
   if ($('#colour-merge-go'))
     $('#colour-merge-go').onclick = () => {
-      const into = $('#colour-merge').value;
+      const into = /** @type {string} */ ($('#colour-merge').value);
       closeDialog();
       mergeLiveryColour(c.hex, into);
     };
@@ -334,7 +335,8 @@ document.addEventListener('click', ev => {
     const paint = allPaints()[Number(d.colourPaint)];
     if (!paint) return;
     closeDialog();
-    changeLiveryColour(d.colourFor, { ref: PaintCatalogue.label(paint) });
+    // Every paint match button carries data-colour-for.
+    changeLiveryColour(/** @type {string} */ (d.colourFor), { ref: PaintCatalogue.label(paint) });
     toast(`${liveryColour(d.colourFor)?.name || 'The colour'} is painted with ${PaintCatalogue.label(paint)}.`);
   } else if (d.colourUnlink) {
     closeDialog();
@@ -345,7 +347,7 @@ document.addEventListener('click', ev => {
 // ------------------------------------------------------- Workshop plan
 // The livery colours with their paints, then what to buy, for the workshop PDF.
 /** @param {Livery.Project} [p] */
-function liveryColoursHTML(p = project) {
+function liveryColoursHTML(p = openProject()) {
   const list = liveryColours(p),
     owned = ownedPaints(),
     shop = shoppingList(p);

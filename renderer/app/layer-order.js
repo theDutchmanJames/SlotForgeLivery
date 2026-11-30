@@ -33,7 +33,7 @@ function reordered(action, target = null, side = 'above', scope = orderScope()) 
 function commitOrder(next) {
   if (next.every((l, i) => l.id === layers()[i]?.id)) return;
   const scroll = $('#layers-panel .layer-list')?.scrollTop || 0;
-  mutate(() => (project.views[currentView] = next));
+  mutate(() => (openProject().views[currentView] = next));
   const list = $('#layers-panel .layer-list');
   if (list) list.scrollTop = scroll;
 }
@@ -72,7 +72,7 @@ function clearLayerDrop() {
 document.addEventListener('dragstart', ev => {
   const row = dragElement(ev).closest('[data-sort-key]');
   if (!row || !project) return;
-  const key = row.dataset.sortKey,
+  const key = /** @type {string} */ (row.dataset.sortKey),
     scope = row.dataset.sortParent || null,
     items = artworkSelection(),
     ids = key.startsWith('group:')
@@ -83,8 +83,10 @@ document.addEventListener('dragstart', ev => {
   if (!ids.every(id => items.some(l => l.id === id)) || (scope && items.some(l => l.groupId !== scope)))
     chooseArtwork(key);
   layerDrag = { scope, ids: artworkSelection().map(l => l.id), projectId: project.id, view: currentView };
-  ev.dataTransfer.effectAllowed = 'move';
-  ev.dataTransfer.setData('text/plain', key);
+  // A drag the user starts always has its dataTransfer.
+  const transfer = /** @type {DataTransfer} */ (ev.dataTransfer);
+  transfer.effectAllowed = 'move';
+  transfer.setData('text/plain', key);
   row.classList.add('layer-dragging');
 });
 document.addEventListener('dragover', ev => {
@@ -95,7 +97,7 @@ document.addEventListener('dragover', ev => {
   const row = dragElement(ev).closest('[data-sort-key]');
   if (!row || (row.dataset.sortParent || null) !== layerDrag.scope) return;
   ev.preventDefault();
-  ev.dataTransfer.dropEffect = 'move';
+  /** @type {DataTransfer} */ (ev.dataTransfer).dropEffect = 'move';
   const b = row.getBoundingClientRect(),
     side = ev.clientY < b.y + b.height / 2 ? 'above' : 'below';
   row.classList.add('layer-drop-' + side);

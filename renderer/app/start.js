@@ -17,7 +17,8 @@ const startOpen = () =>
   !project &&
   !loadBlocked &&
   ['garage-page', 'setup-page', 'pack-page', 'settings-page', 'show-page'].every(
-    id => document.getElementById(id).hidden
+    // All of these pages are always in index.html.
+    id => /** @type {HTMLElement} */ (document.getElementById(id)).hidden
   );
 const liveRecent = () =>
   store.projects
@@ -112,7 +113,7 @@ function startTodo(p) {
     colours = liveryColours(p),
     unpainted = colours.filter(c => !c.ref),
     sizeless = /** @type {Livery.ViewName[]} */ (Object.keys(p.template.views)).filter(
-      k => !p.template.views[k].realWidthMm
+      k => !(/** @type {Livery.CarView} */ (p.template.views[k]).realWidthMm)
     ),
     names = (/** @type {string[]} */ xs) =>
       xs.length > 2 ? `${xs.slice(0, 2).join(', ')} and ${xs.length - 2} more` : xs.join(' and ');
@@ -132,6 +133,7 @@ function startBackHTML(recent) {
     entries = full?.entries?.length || 0,
     unpainted = colours.filter(c => !c.ref).length,
     todo = startTodo(full),
+    // Only cars in the library: their template is set.
     cars = garageCars().filter(c => c.template),
     others = recent.slice(1, 4);
   return `<div class="st-home"><header class="st-head"><div><span class="st-eyebrow">Welcome back</span><h1>Pick up where you left off</h1><p class="st-note">Drop a drawing of a car anywhere on this page to add it.</p></div><span class="st-grow"></span><button data-action="projects">${icon('projects')}Garage</button><button data-action="showroom">${icon('car')}Stock cars</button><button class="primary" data-action="add-car">${icon('carplus')}Add a car</button></header>
@@ -158,7 +160,7 @@ function startBackHTML(recent) {
           .slice(0, 4)
           .map(
             c =>
-              `<div class="st-car"><span class="st-mini">${cardPreview(c.template, 'templates')}</span><span class="st-grow"><b>${e(c.name)}</b><small>${c.projects.length} ${c.projects.length === 1 ? 'livery' : 'liveries'}</small></span><button data-start-new="${e(c.key)}">New livery</button></div>`
+              `<div class="st-car"><span class="st-mini">${cardPreview(/** @type {Livery.Template} */ (c.template), 'templates')}</span><span class="st-grow"><b>${e(c.name)}</b><small>${c.projects.length} ${c.projects.length === 1 ? 'livery' : 'liveries'}</small></span><button data-start-new="${e(c.key)}">New livery</button></div>`
           )
           .join('')}</section>`
       : ''
@@ -256,7 +258,7 @@ document.addEventListener('drop', ev => {
 });
 // The Start page comes back when another page closes with no livery open.
 for (const id of ['garage-page', 'setup-page', 'pack-page', 'settings-page', 'show-page'])
-  new MutationObserver(() => renderStart()).observe(document.getElementById(id), {
+  new MutationObserver(() => renderStart()).observe(/** @type {HTMLElement} */ (document.getElementById(id)), {
     attributes: true,
     attributeFilter: ['hidden']
   });

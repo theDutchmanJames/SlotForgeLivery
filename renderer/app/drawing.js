@@ -56,7 +56,7 @@ function applyColour(c, ref = null) {
         r.paintVisible = true;
         setRef(r);
       }
-    } else {
+    } else if (project) {
       project.base = c;
       setRef(project);
     }
@@ -75,7 +75,7 @@ function hexFromPicker(value) {
           .slice(1, 4)
           .map(n => Number(n).toString(16).padStart(2, '0'))
           .join('')
-    : M.colour(String(value).toLowerCase(), null);
+    : M.colour(String(value).toLowerCase(), '') || null;
 }
 /**
  * @param {string} target 'fill' or 'outline'.
@@ -112,7 +112,8 @@ function canvasColourAt(ev) {
   if (hit) return ['image', 'vector'].includes(hit.kind) ? null : hit.fill;
   const id = /** @type {Element} */ (ev.target).closest('[data-paint-region]')?.dataset.paintRegion,
     r = id && activeView()?.regions.find(r => r.id === id);
-  return r ? M.paintOf(project, r).fill : project.base;
+  const open = openProject();
+  return r ? M.paintOf(open, r).fill : open.base;
 }
 function finishDrawing() {
   const isLine = tool === 'line';
@@ -121,18 +122,20 @@ function finishDrawing() {
   const pts = M.clone(drawPoints);
   record();
   if (preparing) {
-    const b = M.pathBounds(pts),
+    // Preparing is only on with a car open on a view.
+    const view = /** @type {Livery.CarView} */ (activeView()),
+      b = M.pathBounds(pts),
       r = {
         id: M.uid(),
         name:
           (traceRole === 'body' ? 'Body' : traceRole === 'protected' ? 'Protected area' : 'Detail') +
           ' ' +
-          (activeView().regions.length + 1),
+          (view.regions.length + 1),
         role: /** @type {Livery.Region['role']} */ (traceRole),
         markup: `<path data-geometry="true" d="${M.pathData(pts)}"/>`,
         bounds: b
       };
-    activeView().regions.push(r);
+    view.regions.push(r);
     selectedRegion = r.id;
     updateBounds();
   } else {
@@ -155,12 +158,16 @@ function finishDrawing() {
  */
 function screenUnits(px) {
   const m = art.getScreenCTM();
+  // Not on screen: no zoom to allow for.
+  if (!m) return px;
   return px / Math.max(0.001, Math.hypot(m.a, m.b));
 }
 /** @param {MouseEvent} ev */
 function nearStart(ev) {
   if (drawPoints.length < 3) return false;
-  const p = new DOMPoint(drawPoints[0].x, drawPoints[0].y).matrixTransform(art.getScreenCTM());
+  const p = new DOMPoint(drawPoints[0].x, drawPoints[0].y).matrixTransform(
+    /** @type {DOMMatrix} */ (art.getScreenCTM())
+  );
   return Math.hypot(p.x - ev.clientX, p.y - ev.clientY) <= 12;
 }
 /**
@@ -188,17 +195,18 @@ function pathControls(points, editable) {
 function changePointType(smooth) {
   const l = selection(),
     i = selectedNode;
-  if (!l?.points || i === null || !l.points[i]) return;
+  const points = l?.points;
+  if (!l || !points || i === null || !points[i]) return;
   mutate(() => {
-    const p = l.points[i];
+    const p = points[i];
     if (!smooth) {
       delete p.in;
       delete p.out;
       delete p.smooth;
       return;
     }
-    const prev = l.points[l.kind === 'line' ? Math.max(0, i - 1) : (i + l.points.length - 1) % l.points.length],
-      next = l.points[l.kind === 'line' ? Math.min(l.points.length - 1, i + 1) : (i + 1) % l.points.length],
+    const prev = points[l.kind === 'line' ? Math.max(0, i - 1) : (i + points.length - 1) % points.length],
+      next = points[l.kind === 'line' ? Math.min(points.length - 1, i + 1) : (i + 1) % points.length],
       dx = (next.x - prev.x) * l.w,
       dy = (next.y - prev.y) * l.h,
       len = Math.hypot(dx, dy) || 1,
@@ -249,7 +257,8 @@ function shapesDialog() {
 function addPresetGroup(name, parts) {
   if (!activeView()?.regions.some(r => r.role === 'body'))
     return toast('Prepare at least one paintable body region first.');
-  const b = activeView().bounds,
+  // A view without bounds is drawn in the default box (svg.js).
+  const b = activeView()?.bounds || { x: 50, y: 50, w: 900, h: 500 },
     box = M.boundsOfPoints(
       parts.flatMap(l => [
         { x: l.x, y: l.y },

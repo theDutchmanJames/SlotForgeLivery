@@ -50,7 +50,7 @@ const FontLibraryExports = (function () {
   }
   /** @param {File} file a font file the user chose */
   async function importFile(file) {
-    const ext = file.name.split('.').pop().toLowerCase();
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) throw new Error('Choose a TTF, OTF, WOFF or WOFF2 font.');
     if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('Choose a font smaller than 10 MB.');
     const buffer = await file.arrayBuffer(),

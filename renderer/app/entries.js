@@ -16,18 +16,18 @@ const ENTRY_FIELDS = { number: 'Race number', driver: 'Driver', team: 'Team' };
 const entryList = (/** @type {Livery.Design | null | undefined} */ p = project) =>
   Array.isArray(p?.entries) ? p.entries : [];
 /**
- * @param {EntriesProject} [p]
+ * @param {EntriesProject | null} [p]
  * @returns {Livery.Entry | null}
  */
 function activeEntry(p = project) {
   const list = entryList(p);
-  return list.find(x => x.id === p.activeEntry) || list[0] || null;
+  return list.find(x => x.id === p?.activeEntry) || list[0] || null;
 }
 /** @param {Livery.Project} [p] */
-function fieldLayers(p = project) {
+function fieldLayers(p = openProject()) {
   return Object.values(p.views)
     .flat()
-    .filter(l => l.kind === 'text' && M.TEXT_FIELDS.includes(l.textFrom));
+    .filter(l => l.kind === 'text' && M.TEXT_FIELDS.includes(l.textFrom ?? ''));
 }
 const entryLabel = (/** @type {Livery.Entry} */ x) =>
   (x.number ? '#' + x.number : 'No number') + (x.driver ? ' · ' + x.driver : '');
@@ -57,12 +57,14 @@ const withEntry = (/** @type {Livery.Project} */ p, /** @type {Livery.Entry} */ 
   applyEntryTo(M.snapshotCopy(p), entry);
 /** @param {string} id */
 function showEntry(id) {
-  const entry = entryList().find(x => x.id === id);
-  if (!entry || !project) return;
-  mutate(() => applyEntryTo(project, entry));
+  const entry = entryList().find(x => x.id === id),
+    p = project;
+  if (!entry || !p) return;
+  mutate(() => applyEntryTo(p, entry));
 }
 /** @param {Partial<Livery.Entry>[]} list Checked by M.validateEntries. */
 function setEntries(list) {
+  const project = openProject();
   project.entries = M.validateEntries(list);
   if (!project.entries.some(x => x.id === /** @type {EntriesProject} */ (project).activeEntry))
     /** @type {EntriesProject} */ (project).activeEntry = project.entries[0]?.id;
@@ -109,18 +111,19 @@ function setTextFrom(field) {
         }
       ]);
     l.textFrom = field;
-    const entry = activeEntry();
+    // There is always an entry now: setEntries() above keeps every entry it is given.
+    const entry = /** @type {Livery.Entry} */ (activeEntry());
     if (!entry[/** @type {EntriesField} */ (field)] && l.text && l.text !== '—')
       entry[/** @type {EntriesField} */ (field)] = l.text.slice(0, field === 'number' ? 12 : 80);
-    applyEntryTo(project, entry);
+    applyEntryTo(openProject(), entry);
   });
 }
 document.addEventListener('click', ev => {
   const b = eventClosest(ev, '[data-text-from]');
-  if (b) setTextFrom(b.dataset.textFrom);
+  if (b) setTextFrom(/** @type {string} */ (b.dataset.textFrom));
   const show = eventClosest(ev, '[data-entry-show]');
   if (show) {
-    showEntry(show.dataset.entryShow);
+    showEntry(/** @type {string} */ (show.dataset.entryShow));
     if (show.closest('#dialog')) renderEntriesDialog();
   }
 });
@@ -129,13 +132,14 @@ document.addEventListener(
   'change',
   ev => {
     if (eventField(ev).id !== 'text-value') return;
-    const l = selection();
-    if (!l?.textFrom || !activeEntry()) return;
+    const l = selection(),
+      entry = activeEntry();
+    if (!l?.textFrom || !entry) return;
     ev.stopImmediatePropagation();
-    const value = eventField(ev).value.trim();
+    const value = /** @type {string} */ (eventField(ev).value).trim();
     mutate(() => {
-      activeEntry()[/** @type {EntriesField} */ (l.textFrom)] = value.slice(0, l.textFrom === 'number' ? 12 : 80);
-      applyEntryTo(project, activeEntry());
+      entry[/** @type {EntriesField} */ (l.textFrom)] = value.slice(0, l.textFrom === 'number' ? 12 : 80);
+      applyEntryTo(openProject(), entry);
     });
   },
   true
@@ -195,7 +199,7 @@ function renderEntriesDialog() {
         .join('')}</tbody></table><div class="en-cars">${list
         .map(
           x =>
-            `<button class="en-car ${x.id === shown?.id ? 'on' : ''}" data-entry-show="${e(x.id)}" title="Show ${e(entryLabel(x))} on the canvas"><span class="en-pic">${V.standalone(withEntry(project, x), currentView, 'entry-' + x.id, { preview: true })}</span><b>${e(entryLabel(x))}</b><small>${e(x.team || '')}</small></button>`
+            `<button class="en-car ${x.id === shown?.id ? 'on' : ''}" data-entry-show="${e(x.id)}" title="Show ${e(entryLabel(x))} on the canvas"><span class="en-pic">${V.standalone(withEntry(openProject(), x), currentView, 'entry-' + x.id, { preview: true })}</span><b>${e(entryLabel(x))}</b><small>${e(x.team || '')}</small></button>`
         )
         .join('')}</div>`
     : `<div class="en-empty">${icon('list')}<h3>No entries yet</h3><p>Add an entry for each car: its race number, driver and team. Then choose "Text comes from" on a text layer.</p></div>`;
@@ -247,7 +251,7 @@ document.addEventListener('click', async ev => {
       $('#entries-paste-text').focus();
     } else if (b.id === 'entries-paste-cancel') $('#entries-paste').hidden = true;
     else if (b.id === 'entries-paste-add') {
-      const added = parseEntries($('#entries-paste-text').value);
+      const added = parseEntries(/** @type {string} */ ($('#entries-paste-text').value));
       if (!added.length) return toast('Type one entry per line: number, driver, team.');
       mutate(() => setEntries([...entryList(), ...added]));
       renderEntriesDialog();
@@ -295,7 +299,8 @@ document.addEventListener('change', ev => {
 async function sendDecalsForAllEntries() {
   const list = entryList();
   if (!list.length) return;
-  const keep = /** @type {EntriesProject} */ (project).activeEntry,
+  const project = openProject(),
+    keep = /** @type {EntriesProject} */ (project).activeEntry,
     items = [];
   try {
     for (const entry of list) {

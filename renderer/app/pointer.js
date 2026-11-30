@@ -9,7 +9,8 @@
  * @returns {Livery.Point}
  */
 function canvasPoint(ev, snap = true) {
-  const m = art.getScreenCTM().inverse(),
+  // Only asked while the artboard is on screen (its own pointer events, or a zoom over it).
+  const m = /** @type {DOMMatrix} */ (art.getScreenCTM()).inverse(),
     p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m);
   if (snap && $('#snap').checked) return { x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 };
   return { x: p.x, y: p.y };
@@ -99,7 +100,7 @@ art.addEventListener('pointerdown', ev => {
   }
 
   if (tool === 'rect' || tool === 'ellipse') {
-    if (!activeView().regions.some(r => r.role === 'body')) return toast('Define a paintable body first.');
+    if (!activeView()?.regions.some(r => r.role === 'body')) return toast('Define a paintable body first.');
     record();
     const l = M.layer(tool, {
       x: p.x,
@@ -139,7 +140,10 @@ art.addEventListener('pointerdown', ev => {
       startClient: { x: ev.clientX, y: ev.clientY },
       kind: ev.altKey ? 'point-handles' : 'point',
       index: selectedNode,
-      original: M.clone(selection().points[selectedNode])
+      // A point handle is only drawn on a selected shape that has points.
+      original: M.clone(
+        /** @type {Livery.ShapePoint[]} */ (/** @type {Livery.Layer} */ (selection()).points)[selectedNode]
+      )
     };
     drag.pointerId = ev.pointerId;
     art.setPointerCapture(ev.pointerId);
@@ -194,8 +198,8 @@ art.addEventListener('pointerdown', ev => {
     multiSelected.clear();
     if (id && !wasSelected) {
       selectedPaint = 'r:' + id;
-      const r = activeView().regions.find(r => r.id === id);
-      expandedPaintGroups.add(r.partLabel || 'Unlabelled');
+      const r = activeView()?.regions.find(r => r.id === id);
+      if (r) expandedPaintGroups.add(r.partLabel || 'Unlabelled');
     }
   }
   renderCanvas();
@@ -224,11 +228,13 @@ art.addEventListener('pointermove', ev => {
     return;
   }
   if (drag.kind === 'pan') {
+    // A pan drag always has a start.
+    const start = /** @type {Livery.Point} */ (drag.start);
     drag.last = { x: ev.clientX, y: ev.clientY };
     viewBox = {
       ...drag.box,
-      x: drag.box.x - (ev.clientX - drag.start.x) / drag.scale,
-      y: drag.box.y - (ev.clientY - drag.start.y) / drag.scale
+      x: drag.box.x - (ev.clientX - start.x) / drag.scale,
+      y: drag.box.y - (ev.clientY - start.y) / drag.scale
     };
     scheduleFitCanvas();
     return;
@@ -262,10 +268,12 @@ art.addEventListener('pointermove', ev => {
   }
 
   if (drag.kind === 'draw') {
-    l.x = Math.min(p.x, drag.start.x);
-    l.y = Math.min(p.y, drag.start.y);
-    l.w = Math.max(2, Math.abs(p.x - drag.start.x));
-    l.h = Math.max(2, Math.abs(p.y - drag.start.y));
+    // A draw drag always has a start.
+    const start = /** @type {Livery.Point} */ (drag.start);
+    l.x = Math.min(p.x, start.x);
+    l.y = Math.min(p.y, start.y);
+    l.w = Math.max(2, Math.abs(p.x - start.x));
+    l.h = Math.max(2, Math.abs(p.y - start.y));
     if (ev.shiftKey) l.h = l.w;
   }
   if (drag.kind === 'resize') {
@@ -280,7 +288,8 @@ art.addEventListener('pointermove', ev => {
   if (['point', 'point-handles', 'curve-handle'].includes(drag.kind)) {
     const q = M.inversePoint(M.layerMatrix(l), p),
       pos = { x: q.x / l.w, y: q.y / l.h },
-      node = l.points[drag.index];
+      // Point drags only start on a shape that has points.
+      node = /** @type {Livery.ShapePoint[]} */ (l.points)[drag.index];
     if (drag.kind === 'point') {
       const original = drag.original,
         dx = pos.x - original.x,
@@ -322,12 +331,14 @@ function endDrag(ev) {
     }
     return;
   }
-  if (kind === 'draw' && selection() && selection().w <= 3 && selection().h <= 3) {
-    const l = selection();
+  const l = kind === 'draw' ? selection() : undefined;
+  if (l && l.w <= 3 && l.h <= 3) {
+    // A draw drag always has a start.
+    const start = /** @type {Livery.Point} */ (drag.start);
     l.w = l.kind === 'ellipse' ? 100 : 180;
     l.h = 100;
-    l.x = drag.start.x - l.w / 2;
-    l.y = drag.start.y - l.h / 2;
+    l.x = start.x - l.w / 2;
+    l.y = start.y - l.h / 2;
   }
   drag = null;
   try {

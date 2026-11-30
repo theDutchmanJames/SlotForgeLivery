@@ -99,7 +99,7 @@ function keyHTML(keys) {
 const keyRows = (/** @type {HelpKeyRow[]} */ list) =>
   list
     .map(name => (typeof name === 'string' ? keyLabel(name) : name))
-    .filter(Boolean)
+    .filter(row => row !== undefined)
     .map(
       ([label, keys]) =>
         `<div class="hp-key"><span>${e(label)}</span><span class="hp-keys">${keyHTML(keys)}</span></div>`
@@ -107,7 +107,10 @@ const keyRows = (/** @type {HelpKeyRow[]} */ list) =>
     .join('');
 
 // ------------------------------------------------------------------------ Where you are
-const pageShown = (/** @type {string} */ id) => !!document.getElementById(id) && !document.getElementById(id).hidden;
+const pageShown = (/** @type {string} */ id) => {
+  const page = document.getElementById(id);
+  return !!page && !page.hidden;
+};
 const firstVisible = (/** @type {string} */ selector) =>
   [...document.querySelectorAll(selector)].find(el => {
     const r = el.getBoundingClientRect();
@@ -421,7 +424,7 @@ function renderHelp() {
           )
           .join('')}</div>`
       : ''
-  }${(c.know || []).length ? `<h3>Good to know</h3><ul class="hp-know">${c.know.map(t => `<li>${e(t)}</li>`).join('')}</ul>` : ''}${
+  }${(c.know || []).length ? `<h3>Good to know</h3><ul class="hp-know">${(c.know || []).map(t => `<li>${e(t)}</li>`).join('')}</ul>` : ''}${
     c.tour && HELP_TOURS[c.tour]
       ? `<h3>Take the tour</h3><p class="hp-note">${e(HELP_TOURS[c.tour].about)}</p><button class="primary" data-help-tour="${c.tour}">${icon('target')}Start the tour</button>`
       : ''
@@ -520,10 +523,12 @@ function startTour(id) {
 // A single mark from Help here: points at one control.
 /** @param {HelpItem} item */
 function pointAt(item) {
-  const el = firstVisible(item.point);
+  const at = item.point;
+  if (!at) return;
+  const el = firstVisible(at);
   if (!el) return;
   el.scrollIntoView({ block: 'nearest' });
-  helpTour = { id: 'point', steps: [{ at: item.point, title: item.label, text: item.tip || 'Here.' }], at: 0 };
+  helpTour = { id: 'point', steps: [{ at, title: item.label, text: item.tip || 'Here.' }], at: 0 };
   drawTour();
 }
 function endTour() {
@@ -543,8 +548,9 @@ function drawTour() {
     last = helpTour.at === helpTour.steps.length - 1;
   box.hidden = false;
   box.innerHTML = `<div class="ht-ring" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="ht-coach" role="dialog" aria-modal="true" aria-labelledby="ht-title"><span class="ht-count">${single ? 'Here' : `Tour · ${helpTour.at + 1} of ${helpTour.steps.length}`}</span><b id="ht-title">${e(step.title)}</b><p>${e(step.text)}</p><div class="ht-row">${single ? '' : `<button data-tour-back ${helpTour.at ? '' : 'disabled'}>Back</button>`}<span class="ht-grow"></span>${single ? '' : '<span class="ht-esc">Esc ends</span>'}<button class="primary" data-tour-next>${single ? 'Got it' : last ? 'Done' : 'Next'}</button></div></div>`;
-  placeCoach(box.querySelector('.ht-coach'), r);
-  box.querySelector('[data-tour-next]').focus();
+  // Both were just written into the box.
+  placeCoach(/** @type {PageElement} */ (box.querySelector('.ht-coach')), r);
+  /** @type {PageElement} */ (box.querySelector('[data-tour-next]')).focus();
 }
 // Beside the control when there is room, else below or above it, else inside its top corner.
 /**
@@ -578,7 +584,7 @@ function toggleKeys(open = !helpKeysOpen) {
   sheet.innerHTML = `<div class="hk-sheet" role="dialog" aria-modal="true" aria-labelledby="hk-title"><div class="hk-head"><h2 id="hk-title">Keyboard</h2><span class="hk-hint">Press <kbd>?</kbd> to open, <kbd>Esc</kbd> to close</span><button class="hp-close" data-keys-close aria-label="Close">${icon('close')}</button></div><div class="hk-cols">${HELP_KEYS.map(
     ([group, list]) => `<section><h4>${e(group)}</h4>${keyRows(list)}</section>`
   ).join('')}</div><p class="hk-note">Tool keys work on the canvas, not while you type in a field.</p></div>`;
-  sheet.querySelector('[data-keys-close]').focus();
+  /** @type {PageElement} */ (sheet.querySelector('[data-keys-close]')).focus();
 }
 
 // ------------------------------------------------------------------------ Events
@@ -645,7 +651,9 @@ window.addEventListener('resize', () => {
 // Help here follows the page: the pages redraw themselves, and the studio calls queueHelp().
 new MutationObserver(queueHelp).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 for (const id of ['garage-page', 'setup-page', 'pack-page', 'settings-page', 'show-page'])
-  new MutationObserver(queueHelp).observe(document.getElementById(id), { childList: true });
+  new MutationObserver(queueHelp).observe(/** @type {HTMLElement} */ (document.getElementById(id)), {
+    childList: true
+  });
 
 // The version comes from the app, so it is never out of date.
 function startHelp() {

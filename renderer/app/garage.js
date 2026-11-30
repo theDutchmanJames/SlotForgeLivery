@@ -43,7 +43,12 @@ function projectCarKey(p) {
 }
 function garageCars() {
   const live = liveProjects(),
-    cars = store.templates.map(t => ({ key: t.id, name: t.name, scale: t.scale || '', template: t }));
+    cars = store.templates.map(t => ({
+      key: t.id,
+      name: t.name,
+      scale: t.scale || '',
+      template: /** @type {Livery.Template | null} */ (t)
+    }));
   for (const p of live) {
     const key = projectCarKey(p);
     if (!cars.some(c => c.key === key))
@@ -231,7 +236,8 @@ function mainHTML(cars) {
       gridHTML(liveProjects(), { withCar: true })
     );
   if (s.startsWith('car:')) {
-    const car = cars.find(c => 'car:' + c.key === s),
+    // renderGarage leaves a car section whose car is gone, so the car is there.
+    const car = /** @type {ReturnType<typeof garageCars>[number]} */ (cars.find(c => 'car:' + c.key === s)),
       views = /** @type {Livery.ViewName[]} */ (
         car.template ? car.template.storageSummary?.views || Object.keys(car.template.views || {}) : []
       );
@@ -249,7 +255,7 @@ function mainHTML(cars) {
     );
   }
   if (LIBRARY_SECTIONS.includes(s)) {
-    const kind = LIBRARY_KINDS.find(k => k[0] === s);
+    const kind = /** @type {string[]} */ (LIBRARY_KINDS.find(k => k[0] === s));
     return (
       headHTML(
         'Your library',
@@ -325,11 +331,11 @@ function detailHTML(cars) {
     }<div class="gr-dact"><button class="primary" data-project-open="${e(p.id)}">${icon('brush')}Open in Paint Studio</button><div class="gr-row"><button data-garage-duplicate="${e(p.id)}">${icon('copy')}Duplicate</button><button data-garage-other-car="${e(p.id)}">${icon('car')}Use on another car…</button></div><div class="gr-row"><button data-project-export="${e(p.id)}">${icon('share')}Share…</button><button data-garage-design="${e(p.id)}">${icon('save')}Save as design</button></div><button class="ghost danger" data-project-delete="${e(p.id)}">${icon('trash')}Move to Trash</button></div>`;
   }
   if (s.startsWith('car:')) {
-    const car = cars.find(c => 'car:' + c.key === s);
+    const car = /** @type {ReturnType<typeof garageCars>[number]} */ (cars.find(c => 'car:' + c.key === s));
     return `${car.template ? `<div class="gr-dpic">${cardPreview(car.template, 'templates')}</div>` : ''}<div class="gr-dsec"><span class="gr-eyebrow">Car</span><h2>${e(car.name)}</h2><p class="note">${car.template ? 'Every livery keeps its own copy of the car, so editing it here never changes a livery you already made.' : 'This car is not in your library: its liveries carry their own copy.'}</p></div>${car.template ? `<div class="gr-dact"><button class="primary" data-garage-new="${e(car.key)}">${icon('plus')}New livery on this car</button><div class="gr-row"><button data-garage-edit-car="${e(car.key)}">${icon('pen')}Edit details</button><button data-garage-share-car="${e(car.key)}">${icon('share')}Share the car</button></div></div>` : ''}<p class="gr-hint">${icon('projects')}Choose a livery to see its details.</p>`;
   }
   if (LIBRARY_SECTIONS.includes(s)) {
-    const kind = LIBRARY_KINDS.find(k => k[0] === s);
+    const kind = /** @type {string[]} */ (LIBRARY_KINDS.find(k => k[0] === s));
     return `<div class="gr-dsec"><span class="gr-eyebrow">About this section</span><p>${e(kind[4])}</p><p class="note">${e(kind[5])}</p><p class="note">${e(kind[6])}</p></div><div class="gr-dact"><button data-action="export-selection">${icon('share')}Share several items…</button></div>`;
   }
   if (s === 'trash')
@@ -345,7 +351,7 @@ function restoreHTML() {
     return `<div class="gr-dsec"><span class="gr-eyebrow">Restore</span><p class="note">Reading ${e(r.name)}…</p></div>`;
   if (r.error)
     return `<div class="gr-dsec"><span class="gr-eyebrow">Restore</span><p class="note">${e(r.error)}</p></div>`;
-  const names = r.items.map(([bucket, item]) => [
+  const names = (r.items || []).map(([bucket, item]) => [
     item.name,
     { templates: 'car', liveries: 'saved design', assets: 'artwork', fonts: 'font', projects: 'livery' }[bucket]
   ]);
@@ -369,8 +375,8 @@ function renderGarage() {
     railScroll = page.querySelector('.gr-rail')?.scrollTop || 0,
     focusId = document.activeElement?.id;
   page.innerHTML = `<aside class="gr-rail" aria-label="Garage sections">${railHTML(cars)}</aside><section class="gr-main ${LIBRARY_SECTIONS.includes(garageSection) ? 'library-dialog' : ''}" aria-label="${e(garageSection)}">${mainHTML(cars)}</section><aside class="gr-detail" aria-label="Details">${detailHTML(cars)}</aside>`;
-  page.querySelector('.gr-main').scrollTop = scroll;
-  page.querySelector('.gr-rail').scrollTop = railScroll;
+  /** @type {PageElement} */ (page.querySelector('.gr-main')).scrollTop = scroll;
+  /** @type {PageElement} */ (page.querySelector('.gr-rail')).scrollTop = railScroll;
   if (LIBRARY_SECTIONS.includes(garageSection)) wireLibraryPage();
   if (garageSection === 'backups' && !garageBackups) loadGarageBackups();
   if (focusId && focusId !== 'garage-name') document.getElementById(focusId)?.focus({ preventScroll: true });
@@ -432,7 +438,7 @@ function chooseCarDialog(p) {
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="garage-other-apply">Start the livery</button>`
   );
   $('#garage-other-apply').onclick = async () => {
-    const t = await libraryClient.hydrate(store, 'templates', $('#garage-other-car').value);
+    const t = await libraryClient.hydrate(store, 'templates', /** @type {string} */ ($('#garage-other-car').value));
     if (!t) return;
     await FontLibrary.loadAll(p);
     const fresh = M.applyLivery(M.newProject(t, `${p.name} · ${t.name}`), M.liveryFromProject(p, p.name));
@@ -533,14 +539,14 @@ document.addEventListener('click', async ev => {
       libraryTab = 'templates';
       useLibrary(t.id);
     } else if (d.garageEditCar || d.garageShareCar) {
-      const id = d.garageEditCar || d.garageShareCar,
+      const id = /** @type {string} */ (d.garageEditCar || d.garageShareCar),
         t = await libraryClient.hydrate(store, 'templates', id);
       if (!t) return;
       libraryTab = 'templates';
       if (d.garageEditCar) editLibraryDetails(id);
       else await exportPackage('template', t, t.name);
     } else if (d.garageStatus) {
-      const p = await loadedProject(garageSelected);
+      const p = garageSelected && (await loadedProject(garageSelected));
       if (!p) return;
       if (d.garageStatus === 'finished') p.status = 'finished';
       else delete p.status;
@@ -612,11 +618,15 @@ document.addEventListener('click', async ev => {
 document.addEventListener('dblclick', ev => {
   const card = eventClosest(ev, '#garage-page [data-garage-select]');
   if (!card) return;
-  document.querySelector(`#garage-page [data-project-open="${CSS.escape(card.dataset.garageSelect)}"]`)?.click();
+  document
+    .querySelector(
+      `#garage-page [data-project-open="${CSS.escape(/** @type {string} */ (card.dataset.garageSelect))}"]`
+    )
+    ?.click();
 });
 document.addEventListener('input', ev => {
   if (eventField(ev).id !== 'garage-search') return;
-  garageQuery = eventField(ev).value;
+  garageQuery = /** @type {string} */ (eventField(ev).value);
   const cars = garageCars(),
     car = cars.find(c => 'car:' + c.key === garageSection),
     grid = $('#garage-grid');
@@ -632,8 +642,8 @@ document.addEventListener('change', async ev => {
     setPreference('garageSort', eventField(ev).value);
     renderGarage();
   } else if (eventField(ev).id === 'garage-name') {
-    const value = eventField(ev).value.trim(),
-      p = value && (await loadedProject(garageSelected));
+    const value = /** @type {string} */ (eventField(ev).value).trim(),
+      p = value && garageSelected && (await loadedProject(garageSelected));
     if (!p) return renderGarage();
     p.name = M.name(value);
     if (project?.id === p.id) renderHeader();

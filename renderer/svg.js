@@ -132,7 +132,7 @@ const VectorExports = (function () {
       if (++count > 3500)
         throw new Error('This SVG has too many objects. Simplify it to fewer than 3,500 objects first.');
       const n = document.createElementNS(NS, el.localName);
-      if (mapped.has(el.id)) n.setAttribute('id', mapped.get(el.id));
+      if (mapped.has(el.id)) n.setAttribute('id', /** @type {string} */ (mapped.get(el.id)));
       const clipping =
         el.getAttribute('clip-path') ||
         (el.getAttribute('style') || '').match(/(?:^|;)\s*clip-path\s*:\s*([^;]+)/)?.[1];
@@ -162,7 +162,7 @@ const VectorExports = (function () {
       }
       if (el.localName === 'text' || el.localName === 'tspan') {
         for (const child of el.childNodes) {
-          if (child.nodeType === 3) n.appendChild(document.createTextNode(child.textContent));
+          if (child.nodeType === 3) n.appendChild(document.createTextNode(/** @type {string} */ (child.textContent)));
           else if (child.nodeType === 1) copy(/** @type {Element} */ (child), n, trail);
         }
       } else for (const child of el.children) copy(child, n, trail);
@@ -171,7 +171,7 @@ const VectorExports = (function () {
     for (const child of source.documentElement.children) copy(child, out);
     for (const k of ['viewBox', 'width', 'height', 'fill', 'stroke'])
       if (source.documentElement.hasAttribute(k)) {
-        const v = safeValue(k, source.documentElement.getAttribute(k));
+        const v = safeValue(k, /** @type {string} */ (source.documentElement.getAttribute(k)));
         if (v !== null) out.setAttribute(k, v);
       }
     return out;
@@ -199,7 +199,8 @@ const VectorExports = (function () {
         );
       /** @type {{ id: string, name: string, role: Livery.Region['role'], markup: string, bounds: Livery.Box, area: number, closed: boolean, fill: string }[]} */
       const raw = [];
-      const rootCTM = svg.getCTM();
+      // The svg is attached to the page, so it has a matrix.
+      const rootCTM = /** @type {DOMMatrix} */ (svg.getCTM());
       for (const [i, el] of shapes.entries()) {
         let bb;
         try {
@@ -208,7 +209,7 @@ const VectorExports = (function () {
           continue;
         }
         if (bb.width === 0 && bb.height === 0) continue;
-        const mat = rootCTM.inverse().multiply(el.getCTM());
+        const mat = rootCTM.inverse().multiply(el.getCTM() ?? undefined);
         const corners = [
           [bb.x, bb.y],
           [bb.x + bb.width, bb.y],
@@ -219,10 +220,10 @@ const VectorExports = (function () {
           copy = /** @type {SVGElement} */ (el.cloneNode(true));
         copy.removeAttribute('id');
         for (const k of paintAttrs) {
-          /** @type {Element} */
+          /** @type {Element | null} */
           let node = el;
           while (node && !node.hasAttribute(k) && node !== svg) node = node.parentElement;
-          if (node?.hasAttribute(k)) copy.setAttribute(k, node.getAttribute(k));
+          if (node?.hasAttribute(k)) copy.setAttribute(k, /** @type {string} */ (node.getAttribute(k)));
         }
         copy.setAttribute('data-geometry', 'true');
         // Filled PostScript paths close implicitly, even when no Z is emitted.
@@ -240,7 +241,7 @@ const VectorExports = (function () {
         /** @type {Element} */
         let branch = copy;
         for (
-          let ancestor = /** @type {Element} */ (el.parentElement);
+          let ancestor = /** @type {Element | null} */ (el.parentElement);
           ancestor && ancestor !== svg;
           ancestor = ancestor.parentElement
         ) {
@@ -340,8 +341,8 @@ const VectorExports = (function () {
       geometryCache.set(key, markup);
       geometryBytes += 2 * (key.length + markup.length);
       while (geometryCache.size > 1024 || geometryBytes > 16 * 1024 * 1024) {
-        const first = geometryCache.keys().next().value;
-        geometryBytes -= 2 * (first.length + geometryCache.get(first).length);
+        const first = /** @type {string} */ (geometryCache.keys().next().value);
+        geometryBytes -= 2 * (first.length + /** @type {string} */ (geometryCache.get(first)).length);
         geometryCache.delete(first);
       }
     }
@@ -357,10 +358,10 @@ const VectorExports = (function () {
     const doc = new DOMParser().parseFromString(`<svg xmlns="${NS}">${region.markup}</svg>`, 'image/svg+xml');
     // A region appears in masks, outlines and library previews. Give each copy its own IDs.
     const idMap = new Map([...doc.querySelectorAll('[id]')].map((n, i) => [n.id, `${geometryToken}${i}`]));
-    for (const n of doc.querySelectorAll('[id]')) n.id = idMap.get(n.id);
+    for (const n of doc.querySelectorAll('[id]')) n.id = /** @type {string} */ (idMap.get(n.id));
     for (const n of doc.querySelectorAll('[clip-path]')) {
-      const ref = n.getAttribute('clip-path').match(/^url\(#([^)]*)\)$/)?.[1];
-      if (idMap.has(ref)) n.setAttribute('clip-path', `url(#${idMap.get(ref)})`);
+      const ref = /** @type {string} */ (n.getAttribute('clip-path')).match(/^url\(#([^)]*)\)$/)?.[1];
+      if (ref !== undefined && idMap.has(ref)) n.setAttribute('clip-path', `url(#${idMap.get(ref)})`);
     }
     for (const el of doc.querySelectorAll('[data-geometry]')) {
       if (mode === 'original') continue;
@@ -546,8 +547,8 @@ const VectorExports = (function () {
       artworkCache.set(key, { markup, bytes });
       artworkBytes += bytes;
       while (artworkCache.size > 256 || artworkBytes > 16 * 1024 * 1024) {
-        const first = artworkCache.keys().next().value;
-        artworkBytes -= artworkCache.get(first).bytes;
+        const first = /** @type {string} */ (artworkCache.keys().next().value);
+        artworkBytes -= /** @type {{ bytes: number }} */ (artworkCache.get(first)).bytes;
         artworkCache.delete(first);
       }
     }
@@ -587,7 +588,7 @@ const VectorExports = (function () {
     if (l.kind === 'rect') shape = `<rect width="${l.w}" height="${l.h}"/>`;
     if (l.kind === 'ellipse') shape = `<ellipse cx="${l.w / 2}" cy="${l.h / 2}" rx="${l.w / 2}" ry="${l.h / 2}"/>`;
     if (l.kind === 'polygon')
-      shape = `<path d="${M.pathData(M.mapPathPoints(l.points, p => ({ x: p.x * l.w, y: p.y * l.h })))}"/>`;
+      shape = `<path d="${M.pathData(M.mapPathPoints(/** @type {Livery.ShapePoint[]} */ (l.points), p => ({ x: p.x * l.w, y: p.y * l.h })))}"/>`;
     if (l.kind === 'text') {
       const text = M.textValues(l),
         font = `text-anchor="middle" font-family="${e(l.fontData?.family || l.font || 'Arial')}" font-weight="${l.fontData ? '400' : '700'}"`,
@@ -607,9 +608,9 @@ const VectorExports = (function () {
         shape = `<text x="${l.w / 2}" y="${l.h * 0.8}" ${font} font-size="${l.h}" textLength="${l.w}" lengthAdjust="${adjust}">${e(l.text)}</text>`;
     }
     if (l.kind === 'vector')
-      return `<g ${interactive ? `data-layer="${l.id}"` : ''} transform="matrix(${matrix.join(' ')})" opacity="${l.opacity ?? 1}" fill="black"><svg width="${l.w}" height="${l.h}" overflow="hidden">${window.DecalArtwork.markup(l.svg, l.crop)}</svg></g>`;
+      return `<g ${interactive ? `data-layer="${l.id}"` : ''} transform="matrix(${matrix.join(' ')})" opacity="${l.opacity ?? 1}" fill="black"><svg width="${l.w}" height="${l.h}" overflow="hidden">${window.DecalArtwork.markup(/** @type {string} */ (l.svg), l.crop)}</svg></g>`;
     if (l.kind === 'image')
-      shape = `<image width="${l.w}" height="${l.h}" href="${e(opts.live ? liveHref(l.src) : l.src)}" preserveAspectRatio="xMidYMid meet"/>`;
+      shape = `<image width="${l.w}" height="${l.h}" href="${e(opts.live ? liveHref(/** @type {string} */ (l.src)) : /** @type {string} */ (l.src))}" preserveAspectRatio="xMidYMid meet"/>`;
     if (l.kind === 'line') {
       const style = M.lineStyle(l),
         samples = l.points ? M.lineSamples(l) : null,
@@ -628,7 +629,10 @@ const VectorExports = (function () {
                 offset
                   ? M.offsetPath(samples, offset)
                   : M.pathData(
-                      M.mapPathPoints(l.points, p => ({ x: p.x * l.w, y: p.y * l.h })),
+                      M.mapPathPoints(/** @type {Livery.ShapePoint[]} */ (l.points), p => ({
+                        x: p.x * l.w,
+                        y: p.y * l.h
+                      })),
                       false
                     )
               }" fill="none" stroke="currentColor" stroke-width="${stripe.width}" stroke-linecap="${style.cap}" stroke-linejoin="round"/>`
@@ -702,14 +706,15 @@ const VectorExports = (function () {
       !a || !b || (a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h);
     const perPanel = v.vectorSource
       ? bodies.map((body, i) => {
-          const sourceIndex = body.contourIndex === -1 ? (order.get(body.sourceRegionId) ?? -1) : -1;
+          const sourceIndex =
+            body.contourIndex === -1 && body.sourceRegionId !== undefined ? (order.get(body.sourceRegionId) ?? -1) : -1;
           return {
             id: `${id}-panel-${i}`,
             body,
             blockers: reference.filter(
               r =>
                 r.role !== 'detail' &&
-                (sourceIndex < 0 || order.get(r.id) > sourceIndex) &&
+                (sourceIndex < 0 || (order.get(r.id) ?? -1) > sourceIndex) &&
                 overlaps(body.bounds, r.bounds)
             )
           };
@@ -732,8 +737,8 @@ const VectorExports = (function () {
     maskCache.set(id, { signature, markup, bytes });
     maskBytes += bytes;
     while (maskCache.size > 8 || maskBytes > 16 * 1024 * 1024) {
-      const first = maskCache.keys().next().value;
-      maskBytes -= maskCache.get(first).bytes;
+      const first = /** @type {string} */ (maskCache.keys().next().value);
+      maskBytes -= /** @type {{ bytes: number }} */ (maskCache.get(first)).bytes;
       maskCache.delete(first);
     }
     return display(markup);
@@ -775,7 +780,7 @@ const VectorExports = (function () {
           scope = paint.gradient?.scope;
         const peers = scope === 'label' && r.partLabel ? bodies.filter(a => a.partLabel === r.partLabel) : [r];
         const bounds =
-          scope === 'view'
+          scope === 'view' && v.bounds
             ? v.bounds
             : M.boundsOfPoints(
                 peers.flatMap(a => [
@@ -878,7 +883,9 @@ const VectorExports = (function () {
       return { id: l.id, transform, markup: layerMarkup(local, opts.interactive && !opts.prepare, opts) };
     });
     const art = `<g opacity="${artOpacity}" mask="${artMask}">${artItems.map(item => `<g transform="${item.transform}">${item.markup}</g>`).join('')}</g>`;
-    return { under: cached.under, over: cached.over, art, artItems, artMask, artOpacity };
+    // Set above when it was missing or stale.
+    const view = /** @type {NonNullable<typeof cached>} */ (cached);
+    return { under: view.under, over: view.over, art, artItems, artMask, artOpacity };
   }
   /**
    * @param {Livery.Project} project
@@ -958,7 +965,7 @@ const VectorExports = (function () {
       const ids = new Map(
         v.vectorSource.regions.map((/** @type {any} */ r, /** @type {number} */ i) => [
           r.id,
-          vectorSource.regions[i].id
+          /** @type {Livery.CarView} */ (vectorSource).regions[i].id
         ])
       );
       for (const r of regions)

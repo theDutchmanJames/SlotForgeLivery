@@ -160,7 +160,9 @@ function cardPreview(item, bucket) {
       '"><small>Loading preview…</small></div>'
     );
   }
-  return '<div class="library-preview">' + packagePreview(item, bucket, item.id, true) + '</div>';
+  return (
+    '<div class="library-preview">' + packagePreview(item, bucket, /** @type {string} */ (item.id), true) + '</div>'
+  );
 }
 // Pictures being loaded: a second call while the first runs does not load them twice.
 /** @type {WeakSet<Element>} */
@@ -171,10 +173,12 @@ async function loadCardPreviews() {
   // Two thumbnails at a time prevents large imports from flooding the canvas renderer.
   async function next() {
     while (targets.length) {
-      const el = targets.shift();
+      // The loop only runs while there is one left.
+      const el = /** @type {PageElement} */ (targets.shift());
       if (!el.isConnected) continue;
-      const bucket = el.dataset.previewBucket,
-        id = el.dataset.previewId,
+      // cardPreview always writes both with data-preview-id.
+      const bucket = /** @type {string} */ (el.dataset.previewBucket),
+        id = /** @type {string} */ (el.dataset.previewId),
         key = StorageCodec.keyOf(bucket, id);
       try {
         const result = await window.desktop.libraryPreview(key);
@@ -196,7 +200,7 @@ async function loadCardPreviews() {
           const canvas = document.createElement('canvas');
           canvas.width = 240;
           canvas.height = 140;
-          const context = canvas.getContext('2d');
+          const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
           const svg = holder.querySelector('svg'),
             img = holder.querySelector('img');
           if (svg) {
@@ -255,7 +259,7 @@ function carUsage(template) {
   return count ? `Used by ${count} project${count === 1 ? '' : 's'}` : 'Not used yet';
 }
 function renderLibraryItems() {
-  const query = $('#library-search')?.value.toLowerCase() || '',
+  const query = $('#library-search')?.value?.toLowerCase() || '',
     items = /** @type {LibraryListEntry[]} */ (store[libraryTab]).filter(a =>
       [a.name, a.creator, a.description].some(value =>
         String(value || '')
@@ -336,12 +340,17 @@ function editLibraryDetails(id) {
     renderLibraryItems();
     if ($('#library-items')) $('#library-items').scrollTop = scroll;
   };
-  const field = (/** @type {string} */ id, /** @type {string} */ label, /** @type {string} */ value, max = 180) =>
+  const field = (
+    /** @type {string} */ id,
+    /** @type {string} */ label,
+    /** @type {string | undefined} */ value,
+    max = 180
+  ) =>
     `<div class="field"><label for="${id}">${label}</label><input id="${id}" maxlength="${max}" value="${e(value || '')}"></div>`;
   const area = (
     /** @type {string} */ id,
     /** @type {string} */ label,
-    /** @type {string} */ value,
+    /** @type {string | undefined} */ value,
     /** @type {number} */ max
   ) =>
     `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" maxlength="${max}">${e(value || '')}</textarea></div>`;
@@ -377,10 +386,18 @@ function editLibraryDetails(id) {
       })
     );
     if (tab === 'templates')
-      /** @type {Livery.Template} */ (item).scale = $('#library-detail-scale').value.trim().slice(0, 180);
+      /** @type {Livery.Template} */ (item).scale = /** @type {string} */ ($('#library-detail-scale').value)
+        .trim()
+        .slice(0, 180);
     if (tab === 'liveries') {
-      /** @type {Livery.SavedLivery} */ (item).paints = $('#library-detail-paints').value.slice(0, 12000);
-      /** @type {Livery.SavedLivery} */ (item).notes = $('#library-detail-notes').value.slice(0, 12000);
+      /** @type {Livery.SavedLivery} */ (item).paints = /** @type {string} */ ($('#library-detail-paints').value).slice(
+        0,
+        12000
+      );
+      /** @type {Livery.SavedLivery} */ (item).notes = /** @type {string} */ ($('#library-detail-notes').value).slice(
+        0,
+        12000
+      );
     }
     item.updated = new Date().toISOString();
     // A save while the window was open may have put a light copy in the library: put this one back.
@@ -429,7 +446,7 @@ function useLibrary(id) {
       () => {
         hideGarage();
         record();
-        project = M.applyLivery(project, /** @type {Livery.SavedLivery} */ (item));
+        project = M.applyLivery(openProject(), /** @type {Livery.SavedLivery} */ (item));
         selected = null;
         tool = 'select';
         preparing = false;
@@ -454,7 +471,10 @@ function useLibrary(id) {
     });
   } else if (/** @type {Livery.Asset} */ (item).type === 'image') {
     const w = 240,
-      h = (w * /** @type {Livery.Asset} */ (item).height) / /** @type {Livery.Asset} */ (item).width;
+      // Image assets always carry their size (see addImage and the package check).
+      h =
+        (w * /** @type {number} */ (/** @type {Livery.Asset} */ (item).height)) /
+        /** @type {number} */ (/** @type {Livery.Asset} */ (item).width);
     addLayer(
       M.layer('image', {
         name: item.name,
@@ -466,7 +486,8 @@ function useLibrary(id) {
       })
     );
   } else {
-    const l = stripGroup(M.clone(/** @type {Livery.Asset} */ (item).layer));
+    // Neither a group nor an image: a shape, which always has its layer.
+    const l = stripGroup(M.clone(/** @type {Livery.Layer} */ (/** @type {Livery.Asset} */ (item).layer)));
     l.name = item.name;
     l.id = M.uid();
     l.x = 500 - l.w / 2;

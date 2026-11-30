@@ -24,7 +24,8 @@ const DecalArtworkExports = (function () {
    */
   function sanitize(source) {
     if (cache.has(source)) {
-      const value = cache.get(source);
+      // Present: has() was checked just above.
+      const value = /** @type {DecalArtworkClean} */ (cache.get(source));
       cache.delete(source);
       cache.set(source, value);
       return value;
@@ -33,8 +34,9 @@ const DecalArtworkExports = (function () {
     cache.set(source, clean);
     bytes += source.length + clean.svg.length;
     while (bytes > 24e6 && cache.size > 1) {
-      const key = cache.keys().next().value;
-      bytes -= key.length + cache.get(key).svg.length;
+      // The cache holds more than one entry here, so the oldest key exists.
+      const key = /** @type {string} */ (cache.keys().next().value);
+      bytes -= key.length + /** @type {DecalArtworkClean} */ (cache.get(key)).svg.length;
       cache.delete(key);
     }
     return clean;
@@ -141,7 +143,8 @@ const DecalArtworkExports = (function () {
         ])
       ).find(n => !n.closest('defs,clipPath,mask,pattern,symbol'));
       const d = first?.getAttribute('d') || '',
-        b0 = first?.getBBox(),
+        // Only read below once first is known to be a path.
+        b0 = /** @type {DOMRect} */ (first?.getBBox()),
         rectangular =
           first?.localName === 'rect' ||
           (first?.localName === 'path' &&
@@ -155,7 +158,8 @@ const DecalArtworkExports = (function () {
         getComputedStyle(first).opacity === '1'
       ) {
         const b = first.getBBox(),
-          m = svg.getCTM().inverse().multiply(first.getCTM()),
+          // The svg is attached to the page, so it has a matrix.
+          m = /** @type {DOMMatrix} */ (svg.getCTM()).inverse().multiply(first.getCTM() ?? undefined),
           points = [
             [b.x, b.y],
             [b.x + b.width, b.y],

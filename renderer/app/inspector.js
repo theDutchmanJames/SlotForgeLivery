@@ -13,13 +13,15 @@ function paintTargets() {
     ? items.filter(l => !['image', 'vector'].includes(l.kind))
     : paintRegions().length
       ? paintRegions()
-      : [project];
+      : project
+        ? [project]
+        : [];
 }
 function currentPaint() {
   const items = artworkSelection();
   return items.length
     ? M.paintOf(items.find(l => !['image', 'vector'].includes(l.kind)) || items[0])
-    : M.paintOf(project, paintRegions()[0]);
+    : M.paintOf(openProject(), paintRegions()[0]);
 }
 /**
  * @param {'fillType' | 'gradient' | 'finish' | 'effect'} key
@@ -132,7 +134,7 @@ function colourField(value) {
 /** @param {Livery.Layer} l */
 function outlineFields(l) {
   const width = l.outlineWidth || 0,
-    colour = M.colour(l.outlineColour, '#ffffff');
+    colour = M.colour(l.outlineColour || '', '#ffffff');
   return `<div class="field outline-controls"><label for="outline-width">Outline width</label><div class="row"><input id="outline-width" type="number" min="0" max="500" step="0.5" value="${width}"><input type="color" id="outline-colour" value="${colour}" aria-label="Outline colour"><button class="eyedropper" data-eyedropper="outline" title="Pick the outline colour from the screen" aria-label="Pick the outline colour from the screen">${icon('eyedropper')}</button></div><p class="note">0 means no outline. The outline sits outside the edge, ideal for race numbers.</p></div>`;
 }
 /** @param {Livery.Layer} l */
@@ -195,24 +197,23 @@ function buildInspector() {
     renderMultiArtwork(box);
     return;
   }
-  const l = selection(),
+  const open = project,
+    l = selection(),
     parts = l ? [] : paintRegions(),
     part = parts[0],
-    mixed = parts.length > 1 && new Set(parts.map(r => r.colour || project.base)).size > 1,
+    mixed = parts.length > 1 && new Set(parts.map(r => r.colour || open.base)).size > 1,
     target = currentPaint();
-  box.innerHTML = `<div class="heading"><span class="section-icon">${icon(l?.kind === 'line' ? 'line' : l ? 'rect' : 'paint')}</span><div><strong>${l ? 'Selected artwork' : part ? e(paintSelectionName()) : 'Base paint'}</strong><small>${l ? e(l.name) : part ? parts.length + ' paintable ' + (parts.length === 1 ? 'area' : 'areas') + ' · ' + M.LABELS[currentView] + ' view' : 'Default for areas without their own colour'}</small></div></div>${l ? `<div class="field"><label for="layer-name">Name</label><input id="layer-name" value="${e(l.name)}"></div>` : ''}${l?.kind === 'line' ? lineFields(l) : ''}${l ? fitFields() : ''}${l?.kind === 'text' ? `<div class="field"><label for="text-value">Text / number</label><input id="text-value" value="${e(l.text)}"></div>${textFromField(l)}<div class="field"><label for="font-value">Typeface</label><select id="font-value">${fontOptions(l)}</select><button class="wide quiet" data-action="upload-font" style="margin-top:8px">Import font…</button></div>${textStyleFields(l)}` : ''}${!['image', 'vector'].includes(l?.kind) ? `${fillFields(target)}<div class="field"><label>${mixed ? 'Mixed colours · apply to selected areas' : target.fillType === 'gradient' ? 'Base colour' : 'Colour'}</label>${colourField(target.fill)}</div>${finishFields(target)}${l && M.OUTLINE_KINDS.includes(l.kind) ? outlineFields(l) + shadowFields(l) : ''}` : '<p class="note">Imported artwork keeps its original colours and transparency. Use Position & size and Fit to angled view to place it.</p>'}${l ? `<div class="separator"></div><h3>Position & size</h3><div class="row"><div class="field"><label for="pos-x">X</label><input id="pos-x" data-num="x" type="number" value="${Math.round(l.x)}"></div><div class="field"><label for="pos-y">Y</label><input id="pos-y" data-num="y" type="number" value="${Math.round(l.y)}"></div></div><div class="row"><div class="field"><label for="size-w">${l.kind === 'line' && !l.points ? 'Length' : 'Width'}</label><input id="size-w" data-num="w" type="number" min="2" value="${Math.round(l.w)}"></div><div class="field"><label for="size-h">${l.kind === 'line' && !l.points ? 'Overall thickness' : 'Height'}</label><input id="size-h" data-num="h" type="number" min="2" value="${Math.round(l.h)}"></div></div><div class="row"><div class="field"><label for="rotation">Rotation °</label><input id="rotation" data-num="rotation" type="number" min="-360" max="360" value="${Math.round(l.rotation)}"></div><div class="field"><label for="opacity">Opacity</label><input id="opacity" data-num="opacity" type="number" min="0" max="1" step=".1" value="${l.opacity}"></div></div>${l.kind === 'polygon' || l.kind === 'line' ? `<div class="curve-tools"><button data-action="edit-curve">${icon('nodes')}Edit points & curves</button>${tool === 'nodes' ? `<p class="note">Drag a point to move it. Drag a handle to bend the curve. Alt-drag a point to create handles, or a handle to adjust one side.</p><div class="row"><button data-action="smooth-point" ${selectedNode === null ? 'disabled' : ''}>Smooth point</button><button data-action="corner-point" ${selectedNode === null ? 'disabled' : ''}>Corner point</button></div>` : ''}</div>` : ''}${mmReadout(l)}${alignFields(1)}<p class="note">Artwork is clipped to bodywork. Windows and openings stay protected.</p><button class="wide" data-action="copy-view">${icon('mirror')}On another side…</button>` : `<p class="note">Real size, paints, mirroring and printing are in the Workshop tab.</p>`}<div class="separator"></div><h3>Layers · ${M.LABELS[currentView]} view</h3><div class="layer-list"><div class="layer-row locked">${icon('eye')}Body details ${icon('lock')}</div>${artworkRows()}${paintLayerRows()}<div class="layer-row ${!selected && !paintRegions().length ? 'active' : ''}"><button class="layer-name" data-action="base">${icon('paint')}Base paint</button></div></div>${l ? `<div class="layer-actions"><button data-action="duplicate" title="Duplicate" aria-label="Duplicate">${icon('copy')}</button><button data-action="delete" title="Delete" aria-label="Delete artwork">${icon('trash')}</button></div><button class="wide" style="margin-top:9px" data-action="save-asset">${icon('folder')}Add to Library</button>` : '<button class="wide" data-action="shapes">' + icon('plus') + 'Add a shape</button>'}${activeView()?.vectorSource ? '<button class="wide quiet" style="margin-top:8px" data-action="repair-template">Edit areas & labels</button>' : ''}`;
+  box.innerHTML = `<div class="heading"><span class="section-icon">${icon(l?.kind === 'line' ? 'line' : l ? 'rect' : 'paint')}</span><div><strong>${l ? 'Selected artwork' : part ? e(paintSelectionName()) : 'Base paint'}</strong><small>${l ? e(l.name) : part ? parts.length + ' paintable ' + (parts.length === 1 ? 'area' : 'areas') + ' · ' + M.LABELS[currentView] + ' view' : 'Default for areas without their own colour'}</small></div></div>${l ? `<div class="field"><label for="layer-name">Name</label><input id="layer-name" value="${e(l.name)}"></div>` : ''}${l?.kind === 'line' ? lineFields(l) : ''}${l ? fitFields() : ''}${l?.kind === 'text' ? `<div class="field"><label for="text-value">Text / number</label><input id="text-value" value="${e(l.text)}"></div>${textFromField(l)}<div class="field"><label for="font-value">Typeface</label><select id="font-value">${fontOptions(l)}</select><button class="wide quiet" data-action="upload-font" style="margin-top:8px">Import font…</button></div>${textStyleFields(l)}` : ''}${!['image', 'vector'].includes(l?.kind ?? '') ? `${fillFields(target)}<div class="field"><label>${mixed ? 'Mixed colours · apply to selected areas' : target.fillType === 'gradient' ? 'Base colour' : 'Colour'}</label>${colourField(target.fill)}</div>${finishFields(target)}${l && M.OUTLINE_KINDS.includes(l.kind) ? outlineFields(l) + shadowFields(l) : ''}` : '<p class="note">Imported artwork keeps its original colours and transparency. Use Position & size and Fit to angled view to place it.</p>'}${l ? `<div class="separator"></div><h3>Position & size</h3><div class="row"><div class="field"><label for="pos-x">X</label><input id="pos-x" data-num="x" type="number" value="${Math.round(l.x)}"></div><div class="field"><label for="pos-y">Y</label><input id="pos-y" data-num="y" type="number" value="${Math.round(l.y)}"></div></div><div class="row"><div class="field"><label for="size-w">${l.kind === 'line' && !l.points ? 'Length' : 'Width'}</label><input id="size-w" data-num="w" type="number" min="2" value="${Math.round(l.w)}"></div><div class="field"><label for="size-h">${l.kind === 'line' && !l.points ? 'Overall thickness' : 'Height'}</label><input id="size-h" data-num="h" type="number" min="2" value="${Math.round(l.h)}"></div></div><div class="row"><div class="field"><label for="rotation">Rotation °</label><input id="rotation" data-num="rotation" type="number" min="-360" max="360" value="${Math.round(l.rotation)}"></div><div class="field"><label for="opacity">Opacity</label><input id="opacity" data-num="opacity" type="number" min="0" max="1" step=".1" value="${l.opacity}"></div></div>${l.kind === 'polygon' || l.kind === 'line' ? `<div class="curve-tools"><button data-action="edit-curve">${icon('nodes')}Edit points & curves</button>${tool === 'nodes' ? `<p class="note">Drag a point to move it. Drag a handle to bend the curve. Alt-drag a point to create handles, or a handle to adjust one side.</p><div class="row"><button data-action="smooth-point" ${selectedNode === null ? 'disabled' : ''}>Smooth point</button><button data-action="corner-point" ${selectedNode === null ? 'disabled' : ''}>Corner point</button></div>` : ''}</div>` : ''}${mmReadout(l)}${alignFields(1)}<p class="note">Artwork is clipped to bodywork. Windows and openings stay protected.</p><button class="wide" data-action="copy-view">${icon('mirror')}On another side…</button>` : `<p class="note">Real size, paints, mirroring and printing are in the Workshop tab.</p>`}<div class="separator"></div><h3>Layers · ${M.LABELS[currentView]} view</h3><div class="layer-list"><div class="layer-row locked">${icon('eye')}Body details ${icon('lock')}</div>${artworkRows()}${paintLayerRows()}<div class="layer-row ${!selected && !paintRegions().length ? 'active' : ''}"><button class="layer-name" data-action="base">${icon('paint')}Base paint</button></div></div>${l ? `<div class="layer-actions"><button data-action="duplicate" title="Duplicate" aria-label="Duplicate">${icon('copy')}</button><button data-action="delete" title="Delete" aria-label="Delete artwork">${icon('trash')}</button></div><button class="wide" style="margin-top:9px" data-action="save-asset">${icon('folder')}Add to Library</button>` : '<button class="wide" data-action="shapes">' + icon('plus') + 'Add a shape</button>'}${activeView()?.vectorSource ? '<button class="wide quiet" style="margin-top:8px" data-action="repair-template">Edit areas & labels</button>' : ''}`;
   if (parts.length > 1) {
-    const mixedAppearance = new Set(parts.map(r => JSON.stringify(M.paintOf(project, r)))).size > 1;
-    box
-      .querySelector('.heading')
-      .insertAdjacentHTML(
-        'afterend',
-        `<p class="note">${mixedAppearance ? 'Mixed appearances. ' : ''}Changes apply to all ${parts.length} selected areas.</p>`
-      );
+    const mixedAppearance = new Set(parts.map(r => JSON.stringify(M.paintOf(open, r)))).size > 1;
+    /** @type {Element} */ (box.querySelector('.heading')).insertAdjacentHTML(
+      'afterend',
+      `<p class="note">${mixedAppearance ? 'Mixed appearances. ' : ''}Changes apply to all ${parts.length} selected areas.</p>`
+    );
   }
   if (tool === 'nodes') {
     const controls = box.querySelector('.curve-tools');
-    if (controls) box.querySelector('.heading').after(controls);
+    if (controls) /** @type {Element} */ (box.querySelector('.heading')).after(controls);
   }
   dockInspector();
 }
@@ -222,9 +223,10 @@ function rememberInspectorFolders(container) {
   const state = { ...inspectorFolderState() };
   let changed = false;
   for (const el of container.querySelectorAll('[data-inspector-folder]')) {
-    const key = el.dataset.inspectorFolder;
+    const key = /** @type {string} */ (el.dataset.inspectorFolder);
     if (state[key] !== el.open) {
-      state[key] = el.open;
+      // Folders are <details>, so open is always set.
+      state[key] = /** @type {boolean} */ (el.open);
       changed = true;
     }
   }
@@ -248,7 +250,8 @@ function organiseInspector(container) {
       reuse: false
     };
   const folder = (/** @type {string} */ key, /** @type {string} */ title) => {
-    if (folders.has(key)) return folders.get(key);
+    const made = folders.get(key);
+    if (made) return made;
     const details = document.createElement('details');
     details.className = 'inspector-folder';
     details.dataset.inspectorFolder = key;
@@ -271,7 +274,7 @@ function organiseInspector(container) {
       node.open = inspectorFolderState().fit ?? fitPanelOpen;
       fitPanelOpen = node.open;
       const summary = node.querySelector('summary');
-      summary.innerHTML = icon('folder') + '<span>Fit to angled view</span>';
+      if (summary) summary.innerHTML = icon('folder') + '<span>Fit to angled view</span>';
       continue;
     }
     let key, title;
@@ -327,7 +330,7 @@ function organiseInspector(container) {
       title = 'Reuse';
     }
     if (key) {
-      const details = folder(key, title);
+      const details = folder(key, /** @type {string} */ (title));
       if (!details.parentNode) node.before(details);
       details.append(node);
     }
@@ -338,7 +341,7 @@ document.addEventListener(
   ev => {
     const el = /** @type {HTMLDetailsElement} */ (ev.target);
     if (!el.matches?.('[data-inspector-folder]') || !el.isConnected) return;
-    const key = el.dataset.inspectorFolder;
+    const key = /** @type {string} */ (el.dataset.inspectorFolder);
     if (key === 'fit') fitPanelOpen = el.open;
     if (inspectorFolderState()[key] === el.open) return;
     store.settings = { ...store.settings, inspectorFolders: { ...inspectorFolderState(), [key]: el.open } };
@@ -350,7 +353,7 @@ document.addEventListener(
 function copyableAppearance() {
   const items = artworkSelection();
   if (items.length === 1) return { name: items[0].name, style: M.appearanceOf(items[0]) };
-  if (items.length) return null;
+  if (items.length || !project) return null;
   const parts = paintRegions(),
     styles = parts.map(r => M.appearanceOf(r, project));
   if (styles.length && styles.some(s => JSON.stringify(s) !== JSON.stringify(styles[0]))) return null;
@@ -364,7 +367,9 @@ function appearanceTargets() {
     ? items.map(item => ({ item, mode: 'layer' }))
     : parts.length
       ? parts.map(item => ({ item, mode: 'panel' }))
-      : [{ item: project, mode: 'base' }];
+      : project
+        ? [{ item: project, mode: 'base' }]
+        : [];
 }
 function canPasteAppearance() {
   return (
@@ -375,7 +380,7 @@ function canPasteAppearance() {
         ((mode === 'layer' &&
           /** @type {InspectorCopiedStyle} */ (/** @type {unknown} */ (appearanceClipboard)).style.opacity !==
             undefined) ||
-          (!['image', 'vector'].includes(item.kind) &&
+          (!['image', 'vector'].includes(item.kind ?? '') &&
             /** @type {InspectorCopiedStyle} */ (/** @type {unknown} */ (appearanceClipboard)).style.paint))
     )
   );
@@ -406,7 +411,7 @@ function pasteAppearance() {
   toast('Appearance pasted.');
 }
 function dockInspector() {
-  const box = document.querySelector('#inspector'),
+  const box = $('#inspector'),
     children = [...box.children],
     index = children.findIndex(n => n.tagName === 'H3' && n.textContent.startsWith('Layers'));
   if (index < 0) return;
@@ -437,12 +442,13 @@ function dockInspector() {
   placeLayers(dock);
 }
 function renderPreparation() {
-  const v = activeView(),
+  // Preparing is only on with a car open on a view.
+  const v = /** @type {Livery.CarView} */ (activeView()),
     r = region();
   if (v.vectorSource && !v.regions.length) {
     renderPanelStart();
     return;
   }
   $('#inspector').innerHTML =
-    `<div class="heading"><span class="section-icon">${icon('nodes')}</span><div><strong>Prepare template</strong><small>${M.LABELS[currentView]} view · ${v.source === 'photo' ? 'Photo tracing' : 'Vector regions'}</small></div></div><p class="note">Click a region on the car, or choose it below. Mark the body, protect openings, and keep only useful detail lines.</p>${v.photo ? `<label class="checkbox-line"><input id="show-photo" type="checkbox" ${v.showPhoto ? 'checked' : ''}>Show reference photograph</label><label class="gradient-range" for="photo-opacity"><span>Photo opacity</span><output>${Math.round((v.photoOpacity ?? 0.65) * 100)}%</output><input id="photo-opacity" type="range" min="10" max="100" step="5" value="${Math.round((v.photoOpacity ?? 0.65) * 100)}"></label><button class="wide quiet" data-action="centre-guide">Add a centre guide for symmetry</button>` : ''}${v.vectorSource ? `<button class="wide primary" data-action="setup-car">${icon('paint')}Choose panels and parts</button>` : ''}${v.source !== 'photo' ? `<button class="wide${v.vectorSource ? ' quiet' : ''}" data-action="repair-template" ${!v.vectorSource && v.regions.some(r => r.recovered) ? 'disabled' : ''}>${icon('paint')}${v.vectorSource ? 'Detailed panel editor' : 'Recover paintable areas'}</button><p class="note" style="margin-top:8px">${v.vectorSource ? 'Only your selected panels appear below. Reopen the chooser to add or remove panels.' : 'Body missing from a line drawing? Select enclosed panels and turn them into paintable shapes.'}</p>${v.vectorSource ? '<button class="wide quiet" data-action="generate-regions">Generate all vector regions…</button><div class="separator"></div>' : ''}` : ''}<div class="field"><label>Selected region</label><input id="region-name" ${r ? '' : 'disabled'} value="${r ? e(r.name) : 'Select a region'}"></div><div class="role-row">${['body', 'protected', 'detail', 'hidden'].map(role => `<button data-role="${role}" aria-pressed="${r?.role === role}" ${r ? '' : 'disabled'}>${role === 'body' ? 'Body' : role === 'protected' ? 'Protect' : role === 'detail' ? 'Detail' : 'Hide'}</button>`).join('')}</div>${r && r.role !== 'detail' && r.role !== 'hidden' ? `<div class="field"><label for="region-colour">${r.role === 'body' ? 'Part colour (optional override)' : 'Protected area colour'}</label><div class="row"><input id="region-colour" type="color" value="${r.colour || (r.role === 'body' ? project.base : '#58636f')}"><button data-action="region-reset">Reset</button></div></div>` : ''}<div class="region-list">${v.regions.map(a => `<button data-select-region="${a.id}" class="${a.id === selectedRegion ? 'active' : ''}"><span>${e(a.name)}</span><small>${a.partLabel ? e(a.partLabel) + ' · ' : ''}${a.role}</small></button>`).join('')}</div><div class="separator"></div><h3>Trace a new region</h3><select id="trace-role" aria-label="New traced region type">${['body', 'protected', 'detail'].map(k => `<option value="${k}" ${traceRole === k ? 'selected' : ''}>${k === 'body' ? 'Paintable body' : k === 'protected' ? 'Protected area' : 'Detail outline'}</option>`).join('')}</select><button class="wide" data-action="trace" style="margin-top:8px">${icon('pen')}Trace with points</button>${drawPoints.length ? `<div class="row" style="margin-top:8px"><button data-action="finish-draw" ${drawPoints.length < 3 ? 'disabled' : ''}>Finish region</button><button data-action="cancel-draw">Cancel</button></div>` : ''}<p class="note">Click for corners; drag for curves. Click near the first point or press Enter to close. Backspace removes a point; Esc cancels.</p>${r ? `<button class="wide danger" data-action="delete-region">${icon('trash')}Delete selected region</button>` : ''}<div class="separator"></div><button class="wide primary" data-action="finish-preparation">${icon('check')}Save template & start painting</button><button class="wide quiet" style="margin-top:8px" data-action="replace-view">Replace this view…</button><p class="note">Template changes affect this project and the saved template. Other projects keep their own copy.</p>`;
+    `<div class="heading"><span class="section-icon">${icon('nodes')}</span><div><strong>Prepare template</strong><small>${M.LABELS[currentView]} view · ${v.source === 'photo' ? 'Photo tracing' : 'Vector regions'}</small></div></div><p class="note">Click a region on the car, or choose it below. Mark the body, protect openings, and keep only useful detail lines.</p>${v.photo ? `<label class="checkbox-line"><input id="show-photo" type="checkbox" ${v.showPhoto ? 'checked' : ''}>Show reference photograph</label><label class="gradient-range" for="photo-opacity"><span>Photo opacity</span><output>${Math.round((v.photoOpacity ?? 0.65) * 100)}%</output><input id="photo-opacity" type="range" min="10" max="100" step="5" value="${Math.round((v.photoOpacity ?? 0.65) * 100)}"></label><button class="wide quiet" data-action="centre-guide">Add a centre guide for symmetry</button>` : ''}${v.vectorSource ? `<button class="wide primary" data-action="setup-car">${icon('paint')}Choose panels and parts</button>` : ''}${v.source !== 'photo' ? `<button class="wide${v.vectorSource ? ' quiet' : ''}" data-action="repair-template" ${!v.vectorSource && v.regions.some(r => r.recovered) ? 'disabled' : ''}>${icon('paint')}${v.vectorSource ? 'Detailed panel editor' : 'Recover paintable areas'}</button><p class="note" style="margin-top:8px">${v.vectorSource ? 'Only your selected panels appear below. Reopen the chooser to add or remove panels.' : 'Body missing from a line drawing? Select enclosed panels and turn them into paintable shapes.'}</p>${v.vectorSource ? '<button class="wide quiet" data-action="generate-regions">Generate all vector regions…</button><div class="separator"></div>' : ''}` : ''}<div class="field"><label>Selected region</label><input id="region-name" ${r ? '' : 'disabled'} value="${r ? e(r.name) : 'Select a region'}"></div><div class="role-row">${['body', 'protected', 'detail', 'hidden'].map(role => `<button data-role="${role}" aria-pressed="${r?.role === role}" ${r ? '' : 'disabled'}>${role === 'body' ? 'Body' : role === 'protected' ? 'Protect' : role === 'detail' ? 'Detail' : 'Hide'}</button>`).join('')}</div>${r && r.role !== 'detail' && r.role !== 'hidden' ? `<div class="field"><label for="region-colour">${r.role === 'body' ? 'Part colour (optional override)' : 'Protected area colour'}</label><div class="row"><input id="region-colour" type="color" value="${r.colour || (r.role === 'body' ? openProject().base : '#58636f')}"><button data-action="region-reset">Reset</button></div></div>` : ''}<div class="region-list">${v.regions.map(a => `<button data-select-region="${a.id}" class="${a.id === selectedRegion ? 'active' : ''}"><span>${e(a.name)}</span><small>${a.partLabel ? e(a.partLabel) + ' · ' : ''}${a.role}</small></button>`).join('')}</div><div class="separator"></div><h3>Trace a new region</h3><select id="trace-role" aria-label="New traced region type">${['body', 'protected', 'detail'].map(k => `<option value="${k}" ${traceRole === k ? 'selected' : ''}>${k === 'body' ? 'Paintable body' : k === 'protected' ? 'Protected area' : 'Detail outline'}</option>`).join('')}</select><button class="wide" data-action="trace" style="margin-top:8px">${icon('pen')}Trace with points</button>${drawPoints.length ? `<div class="row" style="margin-top:8px"><button data-action="finish-draw" ${drawPoints.length < 3 ? 'disabled' : ''}>Finish region</button><button data-action="cancel-draw">Cancel</button></div>` : ''}<p class="note">Click for corners; drag for curves. Click near the first point or press Enter to close. Backspace removes a point; Esc cancels.</p>${r ? `<button class="wide danger" data-action="delete-region">${icon('trash')}Delete selected region</button>` : ''}<div class="separator"></div><button class="wide primary" data-action="finish-preparation">${icon('check')}Save template & start painting</button><button class="wide quiet" style="margin-top:8px" data-action="replace-view">Replace this view…</button><p class="note">Template changes affect this project and the saved template. Other projects keep their own copy.</p>`;
 }

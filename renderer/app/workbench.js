@@ -15,7 +15,8 @@ function closeMenus() {
   for (const menu of document.querySelectorAll('.pop-menu:not([hidden])')) {
     if (menu.id === 'context-menu') continue;
     menu.hidden = true;
-    document.querySelector(menu.dataset.opener)?.setAttribute('aria-expanded', 'false');
+    const opener = menu.dataset.opener;
+    if (opener) document.querySelector(opener)?.setAttribute('aria-expanded', 'false');
   }
   $('#context-menu')?.remove();
 }
@@ -25,18 +26,20 @@ function focusFirst(menu) {
 }
 /** @param {string} id The menu's element id. */
 function toggleMenu(id) {
-  const menu = document.getElementById(id),
-    open = menu.hidden;
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  const open = menu.hidden;
   closeMenus();
   if (!open) return;
   menu.hidden = false;
-  document.querySelector(menu.dataset.opener)?.setAttribute('aria-expanded', 'true');
+  const opener = menu.dataset.opener;
+  if (opener) document.querySelector(opener)?.setAttribute('aria-expanded', 'true');
   focusFirst(menu);
 }
 document.addEventListener('click', ev => {
   const opener = eventClosest(ev, '[aria-haspopup="menu"][aria-controls]');
   if (opener) {
-    toggleMenu(opener.getAttribute('aria-controls'));
+    toggleMenu(opener.getAttribute('aria-controls') ?? '');
     return;
   }
   const item = eventClosest(ev, '.pop-menu button');
@@ -101,7 +104,7 @@ function syncInspectorTabs() {
 }
 document.addEventListener('click', ev => {
   const b = eventClosest(ev, '[data-inspector-tab]');
-  if (b) showInspectorTab(b.dataset.inspectorTab);
+  if (b) showInspectorTab(/** @type {string} */ (b.dataset.inspectorTab));
 });
 document.addEventListener('keydown', ev => {
   const b = eventClosest(ev, '[data-inspector-tab]');
@@ -109,7 +112,7 @@ document.addEventListener('keydown', ev => {
   ev.preventDefault();
   const next = b.dataset.inspectorTab === 'selection' ? 'workshop' : 'selection';
   showInspectorTab(next);
-  document.querySelector(`[data-inspector-tab="${next}"]`).focus();
+  document.querySelector(`[data-inspector-tab="${next}"]`)?.focus();
 });
 // Runs after every inspector render: the Layers column, the tabs and the Workshop tab.
 function afterInspector() {
@@ -179,9 +182,9 @@ function workshopRow(action, ic, title, text) {
 }
 function renderWorkshop() {
   const box = $('#workshop-panel');
-  if (box.hidden || !project || !activeView()) return;
-  const v = activeView(),
-    steps = paintingSteps(),
+  const v = activeView();
+  if (box.hidden || !project || !v) return;
+  const steps = paintingSteps(),
     other = OPPOSITE_SIDE[currentView],
     views = Object.keys(project.template.views).length,
     focusId = document.activeElement?.id;
@@ -308,7 +311,7 @@ function openContextMenu(x, y) {
   } else {
     add(act('paint-catalogue'), 'paint', 'Choose paint…');
     add(act('shapes'), 'plus', 'Add a shape…');
-    if (activeView().vectorSource) add(act('repair-template'), 'nodes', 'Edit areas & labels…');
+    if (activeView()?.vectorSource) add(act('repair-template'), 'nodes', 'Edit areas & labels…');
   }
   const menu = document.createElement('div');
   menu.id = 'context-menu';
@@ -331,12 +334,14 @@ document.addEventListener('contextmenu', ev => {
   if (!row && (!onCanvas || !['select', 'nodes', 'paint'].includes(tool))) return;
   ev.preventDefault();
   const hitId = row ? row.dataset.selectLayer : eventClosest(ev, '[data-layer]')?.dataset.layer,
-    hit = hitId && layers().find(l => l.id === hitId),
+    hit = hitId ? layers().find(l => l.id === hitId) : undefined,
     group = row?.dataset.artGroup;
   if (group || hit) {
-    const key = group ? 'group:' + group : hit.groupId && !ev.altKey && !row ? 'group:' + hit.groupId : hit.id,
+    // Without a group there is a hit.
+    const one = /** @type {Livery.Layer} */ (hit),
+      key = group ? 'group:' + group : one.groupId && !ev.altKey && !row ? 'group:' + one.groupId : one.id,
       ids = new Set(artworkSelection().map(l => l.id)),
-      wanted = group ? layers().filter(l => l.groupId === group) : [hit];
+      wanted = group ? layers().filter(l => l.groupId === group) : [one];
     if (!wanted.every(l => ids.has(l.id))) {
       chooseArtwork(key);
       render();

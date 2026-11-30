@@ -63,22 +63,27 @@ let packOpen = false,
  * @param {Livery.Project} [p]
  * @returns {PackState}
  */
-function packOf(p = project) {
+function packOf(p = openProject()) {
   const pack = /** @type {PackSaved} */ (/** @type {PackProject} */ (p).printPack || {}),
     s = /** @type {Partial<PackSettings>} */ (pack.settings || {});
   return {
     off: Array.isArray(pack.off) ? pack.off : null,
     order: Array.isArray(pack.order) ? pack.order : [],
     settings: {
-      scale: PACK_SCALES.includes(s.scale) ? s.scale : PACK_SCALES.includes(p.template.scale) ? p.template.scale : null,
-      paper: ['A4', 'A3', 'Letter'].includes(s.paper) ? s.paper : 'A4',
+      scale:
+        s.scale && PACK_SCALES.includes(s.scale)
+          ? s.scale
+          : p.template.scale && PACK_SCALES.includes(p.template.scale)
+            ? p.template.scale
+            : null,
+      paper: s.paper && ['A4', 'A3', 'Letter'].includes(s.paper) ? s.paper : 'A4',
       crop: s.crop !== false,
       bar: s.bar !== false,
       shopping: s.shopping !== false,
       notes: s.notes !== false,
       bothSides: s.bothSides !== false,
       design: s.design === true,
-      pngSize: PACK_PNG_SIZES.includes(s.pngSize) ? s.pngSize : 2000,
+      pngSize: s.pngSize && PACK_PNG_SIZES.includes(s.pngSize) ? s.pngSize : 2000,
       pngEffects: s.pngEffects !== false,
       allEntries: s.allEntries === true
     }
@@ -96,7 +101,7 @@ function savePack(patch) {
 }
 // View reference pages and pictures start unticked; the plan, painting order and masks are in.
 /** @param {Livery.Project} [p] */
-function defaultOff(p = project) {
+function defaultOff(p = openProject()) {
   return [
     ...Object.keys(p.template.views).map(k => 'view:' + k),
     ...Object.keys(p.template.views).map(k => 'png:' + k)
@@ -115,8 +120,10 @@ const packIsOn = (id, pack = packOf()) => !(pack.off ?? defaultOff()).includes(i
 function packMm(view, pack = packOf()) {
   const mm = M.mmPerUnit(view);
   if (!mm) return null;
-  const from = SCALE_FACTOR[project.template.scale],
-    to = SCALE_FACTOR[pack.settings.scale];
+  const own = openProject().template.scale,
+    want = pack.settings.scale,
+    from = own && SCALE_FACTOR[own],
+    to = want && SCALE_FACTOR[want];
   return from && to ? (mm * from) / to : mm;
 }
 
@@ -127,7 +134,7 @@ function packMm(view, pack = packOf()) {
 /** @type {{ signature: string, heavy: string[], pages: PackPage[] } | null} */
 let packPagesCache = null;
 /** @param {Livery.Project} [p] */
-function packPages(p = project) {
+function packPages(p = openProject()) {
   if (p !== project) return buildPackPages(p);
   // Long strings (pictures, fonts) are compared one by one instead of inside the signature.
   const heavy = /** @type {string[]} */ ([]),
@@ -137,7 +144,7 @@ function packPages(p = project) {
         : typeof v === 'string' && v.length > 4096
           ? (heavy.push(v), '\u0000' + (heavy.length - 1))
           : v,
-    signature = JSON.stringify([p, liveryColours(p), SCALE_FACTOR[p.template.scale]], light),
+    signature = JSON.stringify([p, liveryColours(p), SCALE_FACTOR[p.template.scale ?? '']], light),
     c = packPagesCache;
   if (c && c.signature === signature && c.heavy.length === heavy.length && c.heavy.every((h, i) => h === heavy[i]))
     return c.pages;
@@ -214,9 +221,10 @@ function buildPackPages(p) {
 function maskPage(p, step, keys, pack, id, title, sub, index = 0) {
   const s = pack.settings,
     pieces = keys.map(k => {
-      const view = p.template.views[k],
-        mm = packMm(view, pack),
-        b = view.bounds;
+      // Only measured views get mask pages, so the view, its bounds and its size are there.
+      const view = /** @type {Livery.CarView} */ (p.template.views[k]),
+        mm = /** @type {number} */ (packMm(view, pack)),
+        b = /** @type {Livery.Box} */ (view.bounds);
       return { k, b, w: b.w * mm, h: b.h * mm };
     }),
     width = Math.max(...pieces.map(x => x.w)),
@@ -340,7 +348,9 @@ function packCard(pg, pack) {
 }
 function renderPack() {
   if (!packOpen) return;
-  const page = $('#pack-page'),
+  // The pack only opens with a car open.
+  const project = openProject(),
+    page = $('#pack-page'),
     scroll = page.querySelector('.pk-main')?.scrollTop || 0,
     pack = packOf(),
     s = pack.settings,
@@ -361,7 +371,7 @@ function renderPack() {
   const main = large
     ? `<div class="pk-large"><span class="pk-host" data-pack-host="${e(large.id)}" data-pack-large></span></div>`
     : `<header class="pk-head"><div><span class="pk-eyebrow">Everything for the bench, in one PDF</span><h1>Print pack</h1><p>Tick the pages you want and put them in order on the right.</p></div><button data-action="studio">${icon('back')}Back to painting</button></header>
-<div class="pk-bar" role="group" aria-label="Settings for the whole pack"><span class="pk-set"><small>Scale</small>${PACK_SCALES.map(x => chip(`data-pack-scale="${x}"`, s.scale === x, x, !SCALE_FACTOR[project.template.scale])).join('')}</span><span class="pk-set"><small>Paper</small>${['A4', 'A3', 'Letter'].map(x => chip(`data-pack-paper="${x}"`, s.paper === x, x)).join('')}</span>${packToggle('data-pack-setting="crop"', s.crop, 'Crop marks')}${packToggle('data-pack-setting="bar"', s.bar, '50 mm check bar')}${entryList().length > 1 ? packToggle('data-pack-setting="allEntries"', s.allEntries, `All ${entryList().length} entries`, 'the ticked pages for each car') : ''}</div>
+<div class="pk-bar" role="group" aria-label="Settings for the whole pack"><span class="pk-set"><small>Scale</small>${PACK_SCALES.map(x => chip(`data-pack-scale="${x}"`, s.scale === x, x, !SCALE_FACTOR[project.template.scale ?? ''])).join('')}</span><span class="pk-set"><small>Paper</small>${['A4', 'A3', 'Letter'].map(x => chip(`data-pack-paper="${x}"`, s.paper === x, x)).join('')}</span>${packToggle('data-pack-setting="crop"', s.crop, 'Crop marks')}${packToggle('data-pack-setting="bar"', s.bar, '50 mm check bar')}${entryList().length > 1 ? packToggle('data-pack-setting="allEntries"', s.allEntries, `All ${entryList().length} entries`, 'the ticked pages for each car') : ''}</div>
 <section class="pk-group"><h3><b>Workshop plan</b><small>${group('plan').length} pages</small><span class="pk-gopts">${packToggle('data-pack-setting="shopping"', s.shopping, 'Shopping list')}${packToggle('data-pack-setting="notes"', s.notes, 'Notes')}</span></h3><div class="pk-pages">${group(
         'plan'
       )
@@ -411,18 +421,22 @@ function renderPack() {
     host._packHtml = pg.html;
     host._packPaper = pg.paper + pg.turn;
     if (host.dataset.packLarge !== undefined) {
-      const box = page.querySelector('.pk-large').getBoundingClientRect(),
+      // A large page's host sits inside .pk-large.
+      const box = /** @type {PageElement} */ (page.querySelector('.pk-large')).getBoundingClientRect(),
         [w, h] = paperSize(pg);
       fillPaper(host, pg, Math.max(200, Math.min(box.width - 40, ((box.height - 40) * w) / h)));
     } else fillPaper(host, pg, pg.turn === 'landscape' ? 186 : 132);
   }
+  // reusePics means every picture drawn now has an old one to put back.
   if (reusePics)
-    for (const n of page.querySelectorAll('[data-pack-pic]')) n.replaceWith(oldPics.get(n.dataset.packPic));
-  page.querySelector('.pk-main').scrollTop = scroll;
+    for (const n of page.querySelectorAll('[data-pack-pic]'))
+      n.replaceWith(/** @type {PageElement} */ (oldPics.get(n.dataset.packPic)));
+  /** @type {PageElement} */ (page.querySelector('.pk-main')).scrollTop = scroll;
 }
 
 // ---------------------------------------------------------------- Saving
 async function savePackPDF() {
+  const project = openProject();
   const queue = packQueue();
   if (!queue.length) return toast('Tick at least one page.');
   toast('Preparing your print pack…');
@@ -447,7 +461,8 @@ async function savePackPDF() {
   }
 }
 async function savePackPictures() {
-  const pack = packOf(),
+  const project = openProject(),
+    pack = packOf(),
     keys = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(
       k => project.template.views[k] && packIsOn('png:' + k, pack)
     ),
@@ -457,7 +472,13 @@ async function savePackPictures() {
       name = snapshot.name + '-' + M.LABELS[k];
     if (window.desktop) {
       if (!(await window.desktop.exportPNG({ name, dataURL: canvas.toDataURL('image/png') }))) return;
-    } else download(await new Promise(resolve => canvas.toBlob(resolve, 'image/png')), name + '.png');
+    } else {
+      const blob = await /** @type {Promise<Blob | null>} */ (
+        new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+      );
+      if (!blob) throw new Error('The picture could not be made.');
+      download(blob, name + '.png');
+    }
   }
   toast(keys.length === 1 ? 'Picture saved.' : `${keys.length} pictures saved.`);
 }
@@ -542,9 +563,12 @@ let packDrag = null;
 document.addEventListener('dragstart', ev => {
   const item = eventClosest(ev, '[data-pack-item]');
   if (!item) return;
-  packDrag = item.dataset.packItem;
-  ev.dataTransfer.effectAllowed = 'move';
-  ev.dataTransfer.setData('text/plain', packDrag);
+  const id = /** @type {string} */ (item.dataset.packItem),
+    // A real dragstart always carries a dataTransfer.
+    data = /** @type {DataTransfer} */ (ev.dataTransfer);
+  packDrag = id;
+  data.effectAllowed = 'move';
+  data.setData('text/plain', id);
 });
 document.addEventListener('dragover', ev => {
   if (packDrag && eventClosest(ev, '[data-pack-item]')) ev.preventDefault();
@@ -557,7 +581,7 @@ document.addEventListener('drop', ev => {
       .map(pg => pg.id)
       .filter(id => id !== packDrag),
     r = target.getBoundingClientRect(),
-    at = ids.indexOf(target.dataset.packItem) + (ev.clientY > r.top + r.height / 2 ? 1 : 0);
+    at = ids.indexOf(/** @type {string} */ (target.dataset.packItem)) + (ev.clientY > r.top + r.height / 2 ? 1 : 0);
   ids.splice(at < 0 ? ids.length : at, 0, packDrag);
   packDrag = null;
   packSetOrder(ids);

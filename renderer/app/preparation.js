@@ -8,7 +8,8 @@ function renderPanelStart() {
 }
 function repairTemplate() {
   if (drawPoints.length) return toast('Finish or cancel your outline first.');
-  const view = activeView();
+  // only offered in the preparation panel of the open view
+  const view = /** @type {Livery.CarView} */ (activeView());
   if (view.vectorSource) return choosePaintablePanels();
   if (view.regions.some(r => r.recovered))
     return toast('Areas have already been recovered. Select a region and change its Body / Protect role.');
@@ -39,7 +40,7 @@ function repairTemplate() {
         ? 'Hover over a filtered area, then click to restore it as paintable.'
         : TemplateRepair.summary(result);
     }
-    const preview = M.snapshotCopy(project);
+    const preview = M.snapshotCopy(openProject());
     preview.template.views[currentView] = TemplateRepair.apply(view, result, chosen);
     preview.base = '#ed7877';
     preview.views[currentView] = [];
@@ -101,7 +102,10 @@ function repairTemplate() {
         if (next) {
           result.candidates = next.candidates;
           result.excluded = next.excluded;
-          result.sources = [...new Set(result.candidates.filter(r => r.recovered).map(r => r.sourceRegionId))];
+          // recovered areas always record their source region
+          result.sources = [
+            ...new Set(result.candidates.filter(r => r.recovered).map(r => /** @type {string} */ (r.sourceRegionId)))
+          ];
           chosen.add(next.added.id);
           refresh();
         }
@@ -136,7 +140,7 @@ function repairTemplate() {
   $('#apply-repair').onclick = () => {
     if (!chosen.size) return;
     record();
-    project.template.views[currentView] = TemplateRepair.apply(view, result, chosen);
+    openProject().template.views[currentView] = TemplateRepair.apply(view, result, chosen);
     selectedRegion = [...chosen][0];
     tool = 'select';
     updateBounds();
@@ -148,8 +152,9 @@ function repairTemplate() {
   refresh();
 }
 function updateBounds() {
-  const v = activeView(),
-    body = v.regions.filter(r => r.role === 'body');
+  const v = activeView();
+  if (!v) return;
+  const body = v.regions.filter(r => r.role === 'body');
   if (body.length)
     v.bounds = M.boundsOfPoints(
       body.flatMap(r => [
@@ -160,14 +165,14 @@ function updateBounds() {
 }
 function choosePaintablePanels() {
   PanelStudio.open({
-    project,
+    project: openProject(),
     viewKey: currentView,
     openDialog,
     closeDialog,
     reportError,
     onApply: next => {
       record();
-      project.template.views[currentView] = next;
+      openProject().template.views[currentView] = next;
       selectedRegion = null;
       updateBounds();
       defaultPaintSelection();
@@ -183,11 +188,12 @@ function choosePaintablePanels() {
 }
 function generateVectorRegions() {
   const view = activeView();
-  if (!view?.vectorSource) return;
+  const source = view?.vectorSource;
+  if (!view || !source) return;
   const run = () => {
     record();
     const existing = M.clone(view.regions);
-    const generated = M.clone(view.vectorSource);
+    const generated = M.clone(source);
     const selectedSources = new Set(existing.filter(r => r.contourIndex === -1).map(r => r.sourceRegionId));
     generated.regions = generated.regions.filter(r => !selectedSources.has(r.id));
     if (existing.length) {
@@ -201,7 +207,7 @@ function generateVectorRegions() {
     // Every vector object becomes an explicit region (the source is no longer needed); the real
     // size you set for this view is kept.
     if (view.realWidthMm) generated.realWidthMm = view.realWidthMm;
-    project.template.views[currentView] = generated;
+    openProject().template.views[currentView] = generated;
     selectedRegion = null;
     changed();
     render();

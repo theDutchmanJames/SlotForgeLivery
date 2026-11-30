@@ -166,7 +166,8 @@ function updateFitInput(el) {
 document.addEventListener(
   'toggle',
   ev => {
-    if (eventField(ev).matches?.('.fit-controls')) fitPanelOpen = eventField(ev).open;
+    // .fit-controls is a <details>, so open is always set.
+    if (eventField(ev).matches?.('.fit-controls')) fitPanelOpen = /** @type {boolean} */ (eventField(ev).open);
   },
   true
 );

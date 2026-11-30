@@ -75,7 +75,10 @@ const pairMirrors = (/** @type {Livery.ViewName} */ from, /** @type {Livery.View
  * @param {boolean} mirror
  */
 function pairCopies(items, from, to, mirror) {
-  return M.mirrorView(items, project.template.views[from].bounds, project.template.views[to].bounds, mirror);
+  // Both sides are views of the open car (checked by the callers with pairHas()). A view without
+  // bounds is drawn in the default box (svg.js), so it is fitted to that one.
+  const views = openProject().template.views;
+  return M.mirrorView(items, views[from]?.bounds || { x: 50, y: 50, w: 900, h: 500 }, views[to]?.bounds, mirror);
 }
 // Puts the items of the current side on side `to`. Call inside mutate().
 /**
@@ -86,7 +89,8 @@ function pairCopies(items, from, to, mirror) {
  */
 function putOnSide(items, to, mode) {
   if (!items.length || !pairHas(to) || to === currentView) return 0;
-  const list = (project.views[to] ||= []),
+  const project = openProject(),
+    list = (project.views[to] ||= []),
     partnerOf = (/** @type {Livery.Layer} */ l) => (l.pairLink ? list.find(x => x.pairLink === l.pairLink) : null);
   if (mode === 'only') {
     const gone = new Set(items.map(partnerOf).filter(Boolean));
@@ -119,7 +123,8 @@ function putOnSide(items, to, mode) {
 }
 // A link lives once per side and on at least two sides; anything else is let go.
 function pairTidy() {
-  const sides = /** @type {Map<string, Set<string>>} */ (new Map());
+  const project = openProject(),
+    sides = /** @type {Map<string, Set<string>>} */ (new Map());
   for (const [k, list] of Object.entries(project.views || {})) {
     const seen = new Set();
     for (const l of list || []) {
@@ -130,13 +135,14 @@ function pairTidy() {
         continue;
       }
       seen.add(l.pairLink);
-      if (!sides.has(l.pairLink)) sides.set(l.pairLink, new Set());
-      sides.get(l.pairLink).add(k);
+      let on = sides.get(l.pairLink);
+      if (!on) sides.set(l.pairLink, (on = new Set()));
+      on.add(k);
     }
   }
   for (const list of Object.values(project.views || {}))
     for (const l of list || [])
-      if (l.pairLink && sides.get(l.pairLink)?.size < 2) {
+      if (l.pairLink && (sides.get(l.pairLink)?.size ?? 0) < 2) {
         delete l.pairLink;
         delete l.pairMode;
       }
@@ -153,11 +159,13 @@ function syncPairs() {
   for (const [k, list] of Object.entries(project.views)) {
     if (k === currentView || !list?.length || !pairHas(k)) continue;
     for (const mode of ['mirror', 'same']) {
-      const pairs = source
-        .filter(l => (l.pairMode || 'mirror') === mode)
-        .map(l => [l, list.find(x => x.pairLink === l.pairLink)])
-        // A locked layer on the other side stays where it is.
-        .filter(([, p]) => p && !p.locked);
+      const pairs = /** @type {[Livery.Layer, Livery.Layer][]} */ (
+        source
+          .filter(l => (l.pairMode || 'mirror') === mode)
+          .map(l => [l, list.find(x => x.pairLink === l.pairLink)])
+          // A locked layer on the other side stays where it is.
+          .filter(([, p]) => p && !p.locked)
+      );
       if (!pairs.length) continue;
       const made = pairCopies(
           pairs.map(([l]) => l),
@@ -165,7 +173,7 @@ function syncPairs() {
           /** @type {Livery.ViewName} */ (k),
           mode === 'mirror'
         ),
-        groups = /** @type {Map<string, string>} */ (new Map());
+        groups = /** @type {Map<string, string | undefined>} */ (new Map());
       for (const [l, p] of pairs)
         if (l.groupId && p.groupId && !groups.has(l.groupId)) groups.set(l.groupId, p.groupId);
       pairs.forEach(([l, p], i) => {
@@ -187,7 +195,7 @@ function syncPairs() {
 // The sides a layer is on, besides this one.
 const pairSidesOf = (/** @type {Livery.Layer | null | undefined} */ l) =>
   l?.pairLink
-    ? Object.entries(project.views)
+    ? Object.entries(openProject().views)
         .filter(([k, list]) => k !== currentView && (list || []).some(x => x.pairLink === l.pairLink))
         .map(([k]) => k)
     : [];
@@ -199,7 +207,7 @@ const pairSidesOf = (/** @type {Livery.Layer | null | undefined} */ l) =>
  */
 const pairModeOf = (l, to) => {
   if (!l?.pairLink) return 'only';
-  return (project.views[/** @type {Livery.ViewName} */ (to)] || []).some(x => x.pairLink === l.pairLink)
+  return (openProject().views[/** @type {Livery.ViewName} */ (to)] || []).some(x => x.pairLink === l.pairLink)
     ? l.pairMode || 'mirror'
     : 'only';
 };
@@ -227,8 +235,10 @@ function renderCompare() {
   }
   // Sides keep their order: the one that comes first in M.VIEWS is on the left.
   row.classList.toggle('pair-after', M.VIEWS.indexOf(partner) < M.VIEWS.indexOf(currentView));
-  const mm = project.template.views[partner].realWidthMm,
-    here = activeView().realWidthMm;
+  // pairOn() means a car is open on a view, and partner is one of its views.
+  const project = openProject(),
+    mm = /** @type {Livery.CarView} */ (project.template.views[partner]).realWidthMm,
+    here = /** @type {Livery.CarView} */ (activeView()).realWidthMm;
   $('#pair-label').innerHTML =
     `<b>${e(pairLabel(currentView))}</b><span>you are working here</span>${here ? `<small>${formatMm(here)} mm</small>` : ''}`;
   // The other side is drawn again only when something on it changed (long strings such as
@@ -272,7 +282,8 @@ function renderPairSwitch() {
       ['left', 'right'],
       ['front', 'rear']
     ]).filter(([a, b]) => pairHas(a) && pairHas(b)),
-    isPair = (/** @type {[string, string]} */ [a, b]) => on && [a, b].includes(currentView) && [a, b].includes(partner),
+    isPair = (/** @type {[string, string]} */ [a, b]) =>
+      on && [a, b].includes(currentView) && !!partner && [a, b].includes(partner),
     natural = pairs.some(isPair),
     others = compareChoices();
   box.hidden = false;
@@ -314,13 +325,17 @@ function drawPairMarks() {
     nodes = /** @type {Map<Element, Map<string, Element>>} */ (new Map()),
     nodesOf = (/** @type {Element} */ svg) => {
       if (!nodes.has(svg))
-        nodes.set(svg, new Map([...svg.querySelectorAll('[data-layer]')].map(n => [n.dataset.layer, n])));
-      return nodes.get(svg);
+        nodes.set(
+          svg,
+          new Map([...svg.querySelectorAll('[data-layer]')].map(n => [/** @type {string} */ (n.dataset.layer), n]))
+        );
+      return /** @type {Map<string, Element>} */ (nodes.get(svg));
     },
     centre = (/** @type {Element} */ svg, /** @type {string | null | undefined} */ id) => {
       const r = id && nodesOf(svg).get(id)?.getBoundingClientRect();
       return r && r.height ? r.top + r.height / 2 : null;
     },
+    project = openProject(),
     linkedThere = new Set((project.views[partner] || []).map(x => x.pairLink).filter(Boolean));
   // Spine: one dot per linked layer (one per group), at its height; the selection gets a hollow
   // dot when it is not on the other side yet.
@@ -352,7 +367,8 @@ function drawPairMarks() {
     py = (p && centre(paneSvg, p.id)) ?? y,
     mmPer = viewMm(),
     b = M.artworkBounds(chosen),
-    up = mmPer ? `${formatMm((activeView().bounds.y + activeView().bounds.h - (b.y + b.h / 2)) * mmPer)} mm up` : '',
+    bounds = /** @type {Livery.CarView} */ (activeView()).bounds,
+    up = mmPer && bounds ? `${formatMm((bounds.y + bounds.h - (b.y + b.h / 2)) * mmPer)} mm up` : '',
     line = (/** @type {DOMRect} */ box, /** @type {number} */ top, /** @type {string} */ label) => {
       const g = document.createElement('div');
       g.className = 'pair-guide';
@@ -395,7 +411,7 @@ function openPairPop(anchor, to = compareView()) {
     h = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
   pop.style.top = Math.max(60, Math.min(innerHeight - h - 8, r.bottom + 8)) + 'px';
-  pop.querySelector('input:checked').focus();
+  pop.querySelector('input:checked')?.focus();
 }
 function closePairPop() {
   pairPopFor = null;
@@ -440,7 +456,7 @@ function mirrorWholeSide() {
   const source = layers();
   if (!source.length) return toast('This side has no artwork yet.');
   const mode = pairMirrors(currentView, target) ? 'mirror' : 'same',
-    own = (project.views[target] || []).filter(x => !x.pairLink || !source.some(l => l.pairLink === x.pairLink));
+    own = (openProject().views[target] || []).filter(x => !x.pairLink || !source.some(l => l.pairLink === x.pairLink));
   openDialog(
     `Everything on the ${pairLabel(target)} too`,
     `Every layer of the ${pairLabel(currentView)} goes onto the ${pairLabel(target)}, ${mode === 'mirror' ? 'mirrored' : 'the same'}, and stays in step.`,
@@ -452,6 +468,7 @@ function mirrorWholeSide() {
     closeDialog();
     let count = 0;
     mutate(() => {
+      const project = openProject();
       if (replace && own.length) project.views[target] = project.views[target].filter(x => !own.includes(x));
       count = putOnSide(layers(), target, mode);
     });
@@ -464,7 +481,7 @@ function copyToViewDialog() {
   if (!items.length) return;
   const targets = compareChoices(),
     first = (pairOn() && compareView()) || PAIR_OPPOSITE[currentView],
-    to = targets.includes(first) ? first : targets[0];
+    to = first && targets.includes(first) ? first : targets[0];
   if (!to) return toast('Add another view first.');
   const choice = (/** @type {string} */ k) =>
     pairModeOf(items[0], k) === 'only'
@@ -482,12 +499,13 @@ function copyToViewDialog() {
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="copy-apply">Apply</button>`
   );
   $('#copy-target').onchange = () => {
-    const pick = choice($('#copy-target').value);
+    const pick = choice(/** @type {string} */ ($('#copy-target').value));
     document.querySelectorAll('[name="copy-mode"]').forEach(r => (r.checked = r.value === pick));
   };
   $('#copy-apply').onclick = () => {
     const k = /** @type {Livery.ViewName} */ ($('#copy-target').value),
-      mode = document.querySelector('[name="copy-mode"]:checked').value;
+      mode = document.querySelector('[name="copy-mode"]:checked')?.value;
+    if (!mode) return;
     mutate(() => putOnSide(items, k, mode));
     closeDialog();
     toast(mode === 'only' ? `Removed from the ${pairLabel(k)}.` : `On the ${pairLabel(k)} too.`);
@@ -525,7 +543,7 @@ document.addEventListener('click', ev => {
   if (b?.hasAttribute('data-pair-cancel')) return closePairPop();
   if (b?.id === 'pair-apply') return applyPairPop();
   const side = eventClosest(ev, '#compare-pane .compare-art');
-  if (side) workOnSide(side.dataset.pairView, eventClosest(ev, '[data-layer]')?.dataset.layer);
+  if (side) workOnSide(/** @type {string} */ (side.dataset.pairView), eventClosest(ev, '[data-layer]')?.dataset.layer);
 });
 document.addEventListener('change', ev => {
   if (eventField(ev).id === 'compare-view' && eventField(ev).value)

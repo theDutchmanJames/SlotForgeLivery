@@ -55,7 +55,7 @@ const MaskPreviewExports = (function () {
       canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      canvas.getContext('2d').drawImage(source, 0, 0);
+      /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).drawImage(source, 0, 0);
       const href = canvas.toDataURL('image/png'),
         image = new Image();
       image.src = href;

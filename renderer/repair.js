@@ -106,6 +106,8 @@ const TemplateRepairExports = (function () {
     const candidates = [],
       /** @type {string[]} */
       backgrounds = [];
+    // a view without bounds uses the usual default car area
+    const viewBounds = view.bounds || { x: 50, y: 50, w: 900, h: 500 };
     try {
       for (const region of view.regions) {
         const group = document.createElementNS(NS, 'g');
@@ -118,7 +120,10 @@ const TemplateRepairExports = (function () {
           const style = getComputedStyle(original),
             box = original.getBBox();
           if (style.fill === 'none' || !box.width || !box.height) continue;
-          const mat = svg.getCTM().inverse().multiply(original.getCTM());
+          // both are in the document (hidden, not display:none), so they have a matrix
+          const mat = /** @type {DOMMatrix} */ (svg.getCTM())
+            .inverse()
+            .multiply(/** @type {DOMMatrix} */ (original.getCTM()));
           /** @type {(b: DOMRect) => Livery.Box} */
           const transformedBounds = b =>
             M.boundsOfPoints(
@@ -147,7 +152,7 @@ const TemplateRepairExports = (function () {
                 r.bounds.x + r.bounds.w <= rb.x + rb.w + 0.1 &&
                 r.bounds.y + r.bounds.h <= rb.y + rb.h + 0.1
             );
-          if (white && rectLike && encloses && rb.w * rb.h > view.bounds.w * view.bounds.h * 0.8) {
+          if (white && rectLike && encloses && rb.w * rb.h > viewBounds.w * viewBounds.h * 0.8) {
             backgrounds.push(region.id);
             continue;
           }
@@ -258,11 +263,18 @@ const TemplateRepairExports = (function () {
         }
         group.remove();
       }
-      const filtered = simplify(candidates, view.bounds, preserve);
+      const filtered = simplify(candidates, viewBounds, preserve);
       return {
         ...filtered,
         backgrounds: [...new Set(backgrounds)],
-        sources: [...new Set(filtered.candidates.filter(r => r.recovered).map(r => r.sourceRegionId))]
+        sources: [
+          ...new Set(
+            filtered.candidates
+              .filter(r => r.recovered)
+              // recovered areas always record their source region
+              .map(r => /** @type {string} */ (r.sourceRegionId))
+          )
+        ]
       };
     } finally {
       svg.remove();

@@ -27,8 +27,10 @@ function moveArtwork(originals, dx, dy) {
   }
 }
 function artworkSelection() {
-  if (selected?.startsWith('group:')) return layers().filter(l => l.groupId === selected.slice(6));
-  if (multiSelected.size > 1 && multiSelected.has(selected)) return layers().filter(l => multiSelected.has(l.id));
+  const key = selected;
+  if (key?.startsWith('group:')) return layers().filter(l => l.groupId === key.slice(6));
+  if (multiSelected.size > 1 && key !== null && multiSelected.has(key))
+    return layers().filter(l => multiSelected.has(l.id));
   return layers().filter(l => l.id === selected);
 }
 /**
@@ -91,8 +93,9 @@ function alignmentUnits() {
           .filter(a => a.groupId === l.groupId)
           .every(a => ids.has(a.id)),
       key = complete ? 'group:' + l.groupId : l.id;
-    if (!units.has(key)) units.set(key, []);
-    units.get(key).push(l);
+    let unit = units.get(key);
+    if (!unit) units.set(key, (unit = []));
+    unit.push(l);
   }
   return [...units.values()];
 }
@@ -104,7 +107,9 @@ function alignArtwork(mode) {
   if ((mode === 'across' || mode === 'down') && units.length < 3)
     return toast('Select at least three items to space them evenly.');
   const boxes = units.map(u => M.artworkBounds(u)),
-    target = units.length > 1 ? M.artworkBounds(units.flat()) : activeView().bounds,
+    // A view without bounds is drawn in the default box (svg.js).
+    target =
+      units.length > 1 ? M.artworkBounds(units.flat()) : activeView()?.bounds || { x: 50, y: 50, w: 900, h: 500 },
     moves = M.alignmentMoves(boxes, mode, target);
   mutate(() => units.forEach((u, i) => moveArtwork(M.clone(u), moves[i].dx, moves[i].dy)));
 }
@@ -132,7 +137,7 @@ function renderMultiArtwork(box) {
 /** @param {Livery.Layer[]} copies */
 function replaceScaledArtwork(copies) {
   const byId = new Map(copies.map(l => [l.id, l]));
-  project.views[currentView] = layers().map(l => byId.get(l.id) || l);
+  openProject().views[currentView] = layers().map(l => byId.get(l.id) || l);
 }
 /** @param {number} factor */
 function scaleSelectedArtwork(factor) {
@@ -182,7 +187,7 @@ function groupArtwork() {
         index = list.slice(0, last + 1).filter(l => l.groupId !== groupId).length,
         rest = list.filter(l => l.groupId !== groupId);
       rest.splice(index, 0, ...members);
-      project.views[currentView] = rest;
+      openProject().views[currentView] = rest;
       chooseArtwork('group:' + groupId);
     })
   );
@@ -226,8 +231,8 @@ function duplicateArtwork() {
 /** @param {Livery.Layer} layer */
 function fontOptions(layer) {
   const fonts = [...(store.fonts || [])];
-  if (layer.fontData && !fonts.some(f => f.fontData.family === layer.fontData.family))
-    fonts.push({ name: layer.fontData.name, fontData: layer.fontData });
+  const own = layer.fontData;
+  if (own && !fonts.some(f => f.fontData.family === own.family)) fonts.push({ name: own.name, fontData: own });
   return (
     `<optgroup label="Built-in">${M.BUILTIN_FONTS.map(f => `<option value="${e(f)}" ${layer.font === f && !layer.fontData ? 'selected' : ''}>${e(f)}</option>`).join('')}</optgroup>` +
     (fonts.length
@@ -265,7 +270,8 @@ function useFont(item) {
 /** @param {Iterable<File>} files Font files the user chose. */
 async function importFonts(files) {
   const owner = project?.id,
-    layerId = selection()?.kind === 'text' ? selection().id : null,
+    chosen = selection(),
+    layerId = chosen?.kind === 'text' ? chosen.id : null,
     libraryContext = $('#dialog').open ? $('#library-items') : null,
     fromLibrary = !!libraryContext;
   const candidates = [];
@@ -277,8 +283,10 @@ async function importFonts(files) {
       item = { id: M.uid(), name: fontData.name, fontData, updated: new Date().toISOString() };
       store.fonts.push(item);
     }
-    if (libraryClient.isLazy(item)) item = await libraryClient.hydrate(store, 'fonts', item.id);
-    imported.push(item);
+    // Only library fonts are lazy, and they always have an id.
+    if (libraryClient.isLazy(item)) item = await libraryClient.hydrate(store, 'fonts', /** @type {string} */ (item.id));
+    // Gone if the font was deleted while it was loading.
+    if (item) imported.push(item);
   }
   scheduleSave();
   if (imported.length === 1 && owner === project?.id && layerId === selection()?.id && layerId && !fromLibrary)
@@ -290,7 +298,8 @@ async function importFonts(files) {
 /** @param {Livery.Asset} a */
 function assetPreview(a) {
   if (a.type === 'image') return `<img src="${e(a.src)}" alt="">`;
-  const items = a.type === 'group' ? a.layers : [a.layer],
+  // A group asset has layers, a shape asset one layer (made so by Livery, checked on import).
+  const items = /** @type {Livery.Layer[]} */ (a.type === 'group' ? a.layers : [a.layer]),
     b = M.artworkBounds(items),
     pad = Math.max(b.w, b.h) * 0.08;
   return `<svg viewBox="${b.x - pad} ${b.y - pad} ${b.w + pad * 2} ${b.h + pad * 2}">${items.map(l => V.layerMarkup(l, false, { preview: true })).join('')}</svg>`;

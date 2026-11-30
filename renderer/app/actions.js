@@ -35,11 +35,11 @@ const actions = {
   'export-selection': () => openPackageExport(),
   'export-all': () => exportPackage('library', store, 'SlotForge Livery Library'),
   'export-project': () => project && exportPackage('project', project, project.name),
-  rename: () => project && askName('Name this project', project.name, n => mutate(() => (project.name = n))),
+  rename: () => project && askName('Name this project', project.name, n => mutate(() => (openProject().name = n))),
   'save-livery': () => {
     if (!project) return toast('Create a project first.');
     askName('Save a reusable livery', project.name, n => {
-      store.liveries.push(M.liveryFromProject(project, n));
+      store.liveries.push(M.liveryFromProject(openProject(), n));
       scheduleSave();
       toast('Livery saved to your library.');
     });
@@ -105,20 +105,22 @@ const actions = {
   },
   'finish-preparation': () => {
     if (drawPoints.length) return toast('Finish or cancel your outline first.');
-    if (!activeView().regions.some(r => r.role === 'body'))
-      return toast('Mark or trace at least one paintable body region.');
+    const view = activeView();
+    if (!view) return;
+    const p = openProject();
+    if (!view.regions.some(r => r.role === 'body')) return toast('Mark or trace at least one paintable body region.');
     updateBounds();
-    activeView().showPhoto = false;
-    project.template.updated = new Date().toISOString();
-    const i = store.templates.findIndex(t => t.id === project.template.id);
+    view.showPhoto = false;
+    p.template.updated = new Date().toISOString();
+    const i = store.templates.findIndex(t => t.id === p.template.id);
     if (i >= 0)
       store.templates[i] = {
-        ...M.clone(project.template),
+        ...M.clone(p.template),
         name: store.templates[i].name,
         scale: store.templates[i].scale,
         ...libraryMetadata(store.templates[i])
       };
-    else store.templates.push(M.clone(project.template));
+    else store.templates.push(M.clone(p.template));
     preparing = false;
     tool = 'select';
     selectedRegion = null;
@@ -135,15 +137,17 @@ const actions = {
       'danger'
     ),
   'delete-region': () => {
-    if (region())
+    const view = activeView();
+    if (view && region())
       mutate(() => {
-        activeView().regions = activeView().regions.filter(r => r.id !== selectedRegion);
+        view.regions = view.regions.filter(r => r.id !== selectedRegion);
         selectedRegion = null;
         updateBounds();
       });
   },
   'region-reset': () => {
-    if (region()) mutate(() => delete region().colour);
+    const r = region();
+    if (r) mutate(() => delete r.colour);
   },
   'custom-shape': () => {
     closeDialog();
@@ -152,7 +156,7 @@ const actions = {
   undo: () => {
     if (undo.length) {
       redo.push(snapshot());
-      project = undo.pop();
+      project = /** @type {Livery.Project} */ (undo.pop());
       selected = null;
       selectedRegion = null;
       drawPoints = [];
@@ -164,7 +168,7 @@ const actions = {
   redo: () => {
     if (redo.length) {
       undo.push(snapshot());
-      project = redo.pop();
+      project = /** @type {Livery.Project} */ (redo.pop());
       selected = null;
       selectedRegion = null;
       drawPoints = [];
@@ -180,7 +184,7 @@ const actions = {
     const ids = new Set(artworkSelection().map(l => l.id));
     if (ids.size)
       mutate(() => {
-        project.views[currentView] = layers().filter(l => !ids.has(l.id));
+        openProject().views[currentView] = layers().filter(l => !ids.has(l.id));
         selected = null;
         multiSelected.clear();
       });

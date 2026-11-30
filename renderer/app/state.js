@@ -91,7 +91,7 @@ function icon(n) {
 }
 function fillIcons() {
   document.querySelectorAll('[data-icon]').forEach((/** @type {HTMLElement} */ el) => {
-    el.innerHTML = icon(el.dataset.icon);
+    el.innerHTML = icon(el.dataset.icon || '');
     el.removeAttribute('data-icon');
   });
 }

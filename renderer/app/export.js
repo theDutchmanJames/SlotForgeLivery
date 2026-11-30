@@ -17,11 +17,12 @@ function notesDialog() {
     `<button data-action="close-dialog">Cancel</button><button id="notes-save" class="primary">Save notes</button>`
   );
   $('#notes-save').onclick = () => {
-    const paints = $('#paint-notes').value,
-      notes = $('#workshop-notes').value;
+    const paints = /** @type {HTMLTextAreaElement} */ ($('#paint-notes')).value,
+      notes = /** @type {HTMLTextAreaElement} */ ($('#workshop-notes')).value;
     mutate(() => {
-      project.paints = paints;
-      project.notes = notes;
+      const p = openProject();
+      p.paints = paints;
+      p.notes = notes;
     });
     closeDialog();
   };
@@ -47,7 +48,7 @@ const reportCSS = () =>
  * @param {Livery.Project} [p]
  * @param {ExportReportOptions} [options]
  */
-function reportParts(p = project, { shopping = true, notes = true } = {}) {
+function reportParts(p = openProject(), { shopping = true, notes = true } = {}) {
   const used = /** @type {Map<string, ExportPaintUse>} */ (new Map()),
     add = (/** @type {string} */ name, /** @type {Livery.Paint} */ paint, ref = '') =>
       used.set(name + JSON.stringify(paint) + ref, { name, ref, ...paint });
@@ -57,7 +58,8 @@ function reportParts(p = project, { shopping = true, notes = true } = {}) {
       if (!['image', 'vector'].includes(l.kind)) {
         add(l.name, M.paintOf(l), l.paintRef);
         if (l.kind === 'line')
-          l.lineStripes.forEach((s, i) => {
+          // Lines always have stripes (the model checks this on load).
+          /** @type {Livery.LineStripe[]} */ (l.lineStripes).forEach((s, i) => {
             if (s.colour) add(l.name + ' · stripe ' + (i + 1), { ...M.paintOf(l), fill: s.colour, fillType: 'solid' });
           });
       }
@@ -88,7 +90,7 @@ function reportDocument(title, css, body) {
 }
 /** @param {ExportReportOptions} [options] */
 function makeReport(options) {
-  const p = project,
+  const p = openProject(),
     parts = reportParts(p, options);
   return reportDocument(p.name, parts.css, parts.summary + parts.order + Object.values(parts.views).join(''));
 }
@@ -113,7 +115,8 @@ async function preparePrintableReport(html) {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+    // A new canvas always has a 2D context.
+    /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).drawImage(img, 0, 0, width, height);
     const output = doc.createElement('img');
     output.src = canvas.toDataURL('image/png');
     output.alt = 'Workshop design view';
@@ -134,7 +137,7 @@ async function rasterSVG(source, width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+  /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).drawImage(img, 0, 0, width, height);
   return canvas;
 }
 /**
@@ -146,7 +149,7 @@ async function rasterSVG(source, width, height) {
 async function pngArtwork(projectSnapshot, key, effects = false) {
   const source = V.standalone(projectSnapshot, key, 'png-export', { effects }),
     canvas = await rasterSVG(source, 1000, 600),
-    pixels = canvas.getContext('2d').getImageData(0, 0, 1000, 600).data;
+    pixels = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, 1000, 600).data;
   let left = 1000,
     top = 600,
     right = -1,
@@ -239,7 +242,10 @@ function exportPNGDialog() {
           toast('Transparent PNG saved.');
         }
       } else {
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        const blob = await /** @type {Promise<Blob | null>} */ (
+          new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+        );
+        if (!blob) throw new Error('The PNG could not be made.');
         if (!current()) return;
         download(blob, name + '.png');
         closeDialog();

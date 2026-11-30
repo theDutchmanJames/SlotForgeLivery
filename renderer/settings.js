@@ -6,7 +6,13 @@
  *   read gives the saved settings; save stores a change to them
  */
 const LiverySettingsExports = function ({ read, save }) {
-  const page = document.querySelector('#settings-page');
+  // always in index.html
+  const page = /** @type {PageElement} */ (document.querySelector('#settings-page'));
+  // a part of the rendered settings page, for code that only runs after render()
+  /** @type {(selector: string) => PageElement} */
+  const part = selector => /** @type {PageElement} */ (page.querySelector(selector));
+  /** @type {() => HTMLSelectElement} */
+  const themeCopy = () => /** @type {HTMLSelectElement} */ (page.querySelector('#theme-copy'));
   /** @type {SettingsThemeColours | null} the Custom colours being edited */
   let draft = null;
   /** @type {(key: string) => SettingsThemeColours} */
@@ -38,7 +44,7 @@ const LiverySettingsExports = function ({ read, save }) {
   }
   /** @param {Livery.Settings} [settings] */
   function apply(settings = read()) {
-    const theme = Theme.THEMES.some(([k]) => k === settings?.theme) ? settings.theme : 'dark';
+    const theme = Theme.THEMES.some(([k]) => k === settings?.theme) ? /** @type {string} */ (settings.theme) : 'dark';
     const colors = Theme.customOf(settings),
       root = document.documentElement;
     root.dataset.theme = theme;
@@ -55,10 +61,12 @@ const LiverySettingsExports = function ({ read, save }) {
     const custom = page.querySelector('[data-theme-pick="custom"]');
     if (custom) setColors(custom, colors);
   }
+  // only called while the custom colours are being edited
   function preview() {
-    apply({ theme: 'custom', customColors: draft });
-    const warning = page.querySelector('#theme-warning');
-    warning.textContent = Theme.problems(draft).join(' ');
+    const colours = /** @type {SettingsThemeColours} */ (draft);
+    apply({ theme: 'custom', customColors: colours });
+    const warning = part('#theme-warning');
+    warning.textContent = Theme.problems(colours).join(' ');
     warning.hidden = !warning.textContent;
   }
   function render() {
@@ -76,21 +84,23 @@ const LiverySettingsExports = function ({ read, save }) {
       <p id="theme-warning" class="inline-note" role="status" hidden></p><div class="theme-editor-actions"><button id="cancel-theme-colors">Cancel</button><button class="primary" id="save-theme-colors">Save custom colours</button></div></section></div>`;
     apply();
   }
+  // only called once draft is set
   function updateInputs() {
+    const colours = /** @type {SettingsThemeColours} */ (draft);
     page.querySelectorAll('[data-theme-color]').forEach(input => {
-      input.value = draft[/** @type {keyof SettingsThemeColours} */ (input.dataset.themeColor)];
+      input.value = colours[/** @type {keyof SettingsThemeColours} */ (input.dataset.themeColor)];
     });
     preview();
   }
   function edit() {
     const settings = read();
     draft = settings?.customColors ? Theme.customOf(settings) : palette(settings?.theme || 'dark');
-    page.querySelector('#custom-theme-editor').hidden = false;
-    page.querySelector('#theme-copy').value = Theme.THEMES.some(([k]) => k === settings?.theme && k !== 'custom')
-      ? settings.theme
+    part('#custom-theme-editor').hidden = false;
+    themeCopy().value = Theme.THEMES.some(([k]) => k === settings?.theme && k !== 'custom')
+      ? /** @type {string} */ (settings.theme)
       : 'dark';
     updateInputs();
-    page.querySelector('#custom-theme-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    part('#custom-theme-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function cancel() {
     draft = null;
@@ -114,7 +124,7 @@ const LiverySettingsExports = function ({ read, save }) {
     if (b.dataset.themePick) choose(b.dataset.themePick);
     if (b.id === 'edit-theme-colors') edit();
     if (b.id === 'copy-theme-colors') {
-      draft = palette(page.querySelector('#theme-copy').value);
+      draft = palette(themeCopy().value);
       updateInputs();
     }
     if (b.id === 'cancel-theme-colors') cancel();

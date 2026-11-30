@@ -47,7 +47,7 @@
       }
       return /** @type {T} */ (out);
     }
-    return typeof value === 'number' && !Number.isFinite(value) ? null : value;
+    return typeof value === 'number' && !Number.isFinite(value) ? /** @type {T} */ (null) : value;
   }
   /** @param {unknown} value */
   const escape = value =>
@@ -157,7 +157,7 @@
   }
   // Outlines sit behind the fill (paint-order stroke), so `outlineWidth` is the
   // visible width outside the shape edge, in artwork units.
-  const OUTLINE_KINDS = ['rect', 'ellipse', 'polygon', 'text'];
+  const OUTLINE_KINDS = /** @type {(string | undefined)[]} */ (['rect', 'ellipse', 'polygon', 'text']);
   // Team colours: a short list of distinct hex colours saved with a design.
   const PALETTE_SIZE = 12;
   /**
@@ -224,7 +224,9 @@
    */
   function outlineValues(item) {
     const width = OUTLINE_KINDS.includes(item?.kind) ? number(item.outlineWidth, 0, 0, 500) : 0;
-    return width > 0 ? { outlineWidth: width, outlineColour: colour(item.outlineColour, '#ffffff') } : {};
+    return width > 0
+      ? { outlineWidth: width, outlineColour: colour(/** @type {string} */ (item.outlineColour), '#ffffff') }
+      : {};
   }
   // Real-world scale: each view can record how wide the car is on the real
   // shell, in mm. That gives millimetres per artboard unit for the view.
@@ -258,7 +260,9 @@
     if (!OUTLINE_KINDS.includes(item?.kind)) return {};
     const x = number(item.shadowX, 0, -200, 200),
       y = number(item.shadowY, 0, -200, 200);
-    return x || y ? { shadowX: x, shadowY: y, shadowColour: colour(item.shadowColour, '#000000') } : {};
+    return x || y
+      ? { shadowX: x, shadowY: y, shadowColour: colour(/** @type {string} */ (item.shadowColour), '#000000') }
+      : {};
   }
   // Text: 'stretch' fits letters to the box; 'space' keeps letter shapes and
   // spreads the spacing. Bend arches the baseline (-1 dips, +1 arches up).
@@ -283,7 +287,7 @@
   function appearanceOf(item, project = null) {
     /** @type {Livery.Appearance} */
     const result = {};
-    if (!['image', 'vector'].includes(item.kind)) {
+    if (!['image', 'vector'].includes(/** @type {string} */ (item.kind))) {
       const paint = project ? paintOf(project, item) : paintOf(item);
       result.paint = { fill: paint.fill, fillType: paint.fillType, finish: paint.finish, effect: paint.effect };
       if (paint.gradient) result.paint.gradient = clone(paint.gradient);
@@ -310,7 +314,7 @@
    * @returns {Livery.Paintable}
    */
   function applyAppearance(item, appearance, mode = 'layer') {
-    if (appearance.paint && !['image', 'vector'].includes(item.kind)) {
+    if (appearance.paint && !['image', 'vector'].includes(/** @type {string} */ (item.kind))) {
       const p = clone(appearance.paint);
       item[mode === 'panel' ? 'colour' : mode === 'base' ? 'base' : 'fill'] = p.fill;
       item.fillType = p.fillType;
@@ -726,7 +730,8 @@
    * @returns {Livery.Point[]}
    */
   function lineSamples(l) {
-    const points = mapPathPoints(l.points, p => ({ x: p.x * l.w, y: p.y * l.h })),
+    // Only called for lines with points.
+    const points = mapPathPoints(/** @type {Livery.ShapePoint[]} */ (l.points), p => ({ x: p.x * l.w, y: p.y * l.h })),
       out = [points[0]];
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
@@ -743,7 +748,8 @@
           x: u * u * u * a.x + 3 * u * u * t * c.x + 3 * u * t * t * d.x + t * t * t * b.x,
           y: u * u * u * a.y + 3 * u * u * t * c.y + 3 * u * t * t * d.y + t * t * t * b.y
         };
-        if (Math.hypot(p.x - out.at(-1).x, p.y - out.at(-1).y) > 0.0001) out.push(p);
+        const last = /** @type {Livery.Point} */ (out.at(-1));
+        if (Math.hypot(p.x - last.x, p.y - last.y) > 0.0001) out.push(p);
       }
     }
     return out;
@@ -881,8 +887,12 @@
         n.y = cy - n.h / 2;
         if (n.kind === 'line' && n.points) {
           const scale = Math.min(sx, sy);
-          n.lineStripes = n.lineStripes.map(s => ({ ...s, width: s.width * scale }));
-          n.lineGap *= scale;
+          // Validated lines always have stripes and a gap.
+          n.lineStripes = /** @type {Livery.LineStripe[]} */ (n.lineStripes).map(s => ({
+            ...s,
+            width: s.width * scale
+          }));
+          n.lineGap = /** @type {number} */ (n.lineGap) * scale;
         }
         return n;
       });
@@ -1091,8 +1101,9 @@
       n.y = cy - n.h / 2;
       if (n.kind === 'line') {
         const scale = Math.sqrt(sx * sy);
-        n.lineStripes = n.lineStripes.map(s => ({ ...s, width: s.width * scale }));
-        n.lineGap *= scale;
+        // Validated lines always have stripes and a gap.
+        n.lineStripes = /** @type {Livery.LineStripe[]} */ (n.lineStripes).map(s => ({ ...s, width: s.width * scale }));
+        n.lineGap = /** @type {number} */ (n.lineGap) * scale;
       }
       if (n.shadowX && mirror) n.shadowX = -n.shadowX;
       if (n.groupId) {
@@ -1167,7 +1178,7 @@
         .map((_box, i) => i)
         .sort((a, b) => boxes[a][pos] + boxes[a][size] / 2 - (boxes[b][pos] + boxes[b][size] / 2));
       const first = boxes[order[0]],
-        last = boxes[order.at(-1)],
+        last = boxes[/** @type {number} */ (order.at(-1))],
         span = last[pos] + last[size] - first[pos],
         gap = (span - order.reduce((sum, i) => sum + boxes[i][size], 0)) / (order.length - 1);
       let at = first[pos];
@@ -1283,8 +1294,12 @@
       l.w *= factor;
       l.h *= factor;
       if (l.kind === 'line') {
-        l.lineStripes = l.lineStripes.map(s => ({ ...s, width: s.width * factor }));
-        l.lineGap *= factor;
+        // Validated lines always have stripes and a gap.
+        l.lineStripes = /** @type {Livery.LineStripe[]} */ (l.lineStripes).map(s => ({
+          ...s,
+          width: s.width * factor
+        }));
+        l.lineGap = /** @type {number} */ (l.lineGap) * factor;
       }
       if (l.outlineWidth) l.outlineWidth *= factor;
       if (l.shadowX) l.shadowX *= factor;
@@ -1349,9 +1364,11 @@
    * @returns {Livery.Layer[]}
    */
   function placeGroup(asset, cx = 500, cy = 300) {
-    const b = artworkBounds(asset.layers),
+    // A group asset always has layers.
+    const layers = /** @type {Livery.Layer[]} */ (asset.layers),
+      b = artworkBounds(layers),
       groupId = uid();
-    return asset.layers.map(l => ({
+    return layers.map(l => ({
       ...clone(l),
       id: uid(),
       groupId,
@@ -1433,7 +1450,7 @@
       }
       if (n.points) {
         n.points = mapPathPoints(n.points, p => ({ x: 1 - p.x, y: p.y }));
-        if (n.kind === 'line') n.lineStripes.reverse();
+        if (n.kind === 'line') /** @type {Livery.LineStripe[]} */ (n.lineStripes).reverse();
       }
     }
     return n;

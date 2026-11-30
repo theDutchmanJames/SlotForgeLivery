@@ -143,7 +143,7 @@ document.addEventListener('click', async ev => {
     }
     if (b.dataset.view) {
       const k = /** @type {Livery.ViewName} */ (b.dataset.view);
-      if (project.template.views[k]) {
+      if (project?.template.views[k]) {
         currentView = k;
         resetViewSelection();
         fit();
@@ -167,10 +167,11 @@ document.addEventListener('click', async ev => {
       renderLibraryItems();
       return;
     }
-    if (b.dataset.textFit && selection()?.kind === 'text') {
+    const textLayer = b.dataset.textFit ? selection() : undefined;
+    if (textLayer?.kind === 'text') {
       mutate(() => {
-        if (b.dataset.textFit === 'space') selection().textFit = 'space';
-        else delete selection().textFit;
+        if (b.dataset.textFit === 'space') textLayer.textFit = 'space';
+        else delete textLayer.textFit;
       });
       return;
     }
@@ -179,7 +180,7 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.swatch || b.dataset.pickColour) {
-      applyColour(b.dataset.swatch || b.dataset.pickColour);
+      applyColour(/** @type {string} */ (b.dataset.swatch || b.dataset.pickColour));
       return;
     }
     if (b.dataset.paintSelect) {
@@ -200,8 +201,9 @@ document.addEventListener('click', async ev => {
       });
       return;
     }
-    if (b.dataset.finish) {
-      mutate(() => setPaintProperty('finish', b.dataset.finish));
+    const finish = b.dataset.finish;
+    if (finish) {
+      mutate(() => setPaintProperty('finish', finish));
       return;
     }
     if (b.dataset.selectLayer) {
@@ -229,26 +231,28 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.lockLayer) {
-      mutate(() => {
-        const l = layers().find(a => a.id === b.dataset.lockLayer);
-        if (l.locked) delete l.locked;
-        else l.locked = true;
-      });
+      // A row left over from a layer that is gone does nothing (and adds no undo step).
+      const l = layers().find(a => a.id === b.dataset.lockLayer);
+      if (l)
+        mutate(() => {
+          if (l.locked) delete l.locked;
+          else l.locked = true;
+        });
       return;
     }
     if (b.dataset.visible) {
-      mutate(() => {
-        const l = layers().find(a => a.id === b.dataset.visible);
-        l.visible = !l.visible;
-      });
+      const l = layers().find(a => a.id === b.dataset.visible);
+      if (l) mutate(() => (l.visible = !l.visible));
       return;
     }
     if (b.dataset.role) {
-      mutate(() => {
-        region().role = /** @type {Livery.Region['role']} */ (b.dataset.role);
-        delete region().colour;
-        updateBounds();
-      });
+      const r = region();
+      if (r)
+        mutate(() => {
+          r.role = /** @type {Livery.Region['role']} */ (b.dataset.role);
+          delete r.colour;
+          updateBounds();
+        });
       return;
     }
     if (b.dataset.selectRegion) {
@@ -291,8 +295,11 @@ document.addEventListener('click', async ev => {
     }
     if (b.dataset.libraryExport) {
       const a = /** @type {EventsLibraryItem[]} */ (store[libraryTab]).find(a => a.id === b.dataset.libraryExport);
+      if (!a) return;
       exportPackage(
-        { templates: 'template', liveries: 'livery', assets: 'asset', fonts: 'font' }[libraryTab],
+        /** @type {string} */ (
+          { templates: 'template', liveries: 'livery', assets: 'asset', fonts: 'font' }[libraryTab]
+        ),
         a,
         a.name
       ).catch(reportError);
@@ -325,6 +332,7 @@ document.addEventListener('click', async ev => {
     }
     if (b.dataset.projectExport) {
       const p = store.projects.find(p => p.id === b.dataset.projectExport);
+      if (!p) return;
       exportPackage('project', p, p.name).catch(reportError);
       return;
     }
@@ -459,7 +467,7 @@ document.addEventListener('change', async ev => {
     }
     if (['shadow-x', 'shadow-y', 'shadow-colour'].includes(el.id) && selection()) {
       mutate(() => {
-        const l = selection();
+        const l = /** @type {Livery.Layer} */ (selection());
         delete l.shadowX;
         delete l.shadowY;
         delete l.shadowColour;
@@ -467,9 +475,9 @@ document.addEventListener('change', async ev => {
           l,
           M.shadowValues({
             kind: l.kind,
-            shadowX: $('#shadow-x').value,
-            shadowY: $('#shadow-y').value,
-            shadowColour: $('#shadow-colour').value
+            shadowX: /** @type {string} */ ($('#shadow-x').value),
+            shadowY: /** @type {string} */ ($('#shadow-y').value),
+            shadowColour: /** @type {string} */ ($('#shadow-colour').value)
           })
         );
       });
@@ -481,9 +489,9 @@ document.addEventListener('change', async ev => {
     }
     if ((el.id === 'outline-width' || el.id === 'outline-colour') && selection()) {
       const width = M.number($('#outline-width')?.value, 0, 0, 500),
-        colour = M.colour($('#outline-colour')?.value, '#ffffff');
+        colour = M.colour(/** @type {string} */ ($('#outline-colour')?.value), '#ffffff');
       mutate(() => {
-        const l = selection();
+        const l = /** @type {Livery.Layer} */ (selection());
         delete l.outlineWidth;
         delete l.outlineColour;
         Object.assign(l, M.outlineValues({ kind: l.kind, outlineWidth: width, outlineColour: colour }));
@@ -501,22 +509,23 @@ document.addEventListener('change', async ev => {
     }
     if (el.dataset.num && selection()) {
       const k = el.dataset.num;
-      mutate(
-        () =>
-          (selection()[k] =
-            k === 'rotation'
-              ? M.angle(el.value)
-              : M.number(
-                  el.value,
-                  k === 'opacity' ? 1 : 0,
-                  k === 'w' || k === 'h' ? 2 : k === 'opacity' ? 0 : -10000,
-                  k === 'opacity' ? 1 : 10000
-                ))
-      );
+      mutate(() => {
+        const l = /** @type {Livery.Layer} */ (selection());
+        l[k] =
+          k === 'rotation'
+            ? M.angle(el.value)
+            : M.number(
+                el.value,
+                k === 'opacity' ? 1 : 0,
+                k === 'w' || k === 'h' ? 2 : k === 'opacity' ? 0 : -10000,
+                k === 'opacity' ? 1 : 10000
+              );
+      });
       return;
     }
+    const named = el.id === 'layer-name' || el.id === 'text-value' ? selection() : undefined;
     if (el.id === 'layer-name') {
-      mutate(() => (selection().name = M.name(el.value)));
+      if (named) mutate(() => (named.name = M.name(el.value)));
       return;
     }
     if (el.id === 'art-group-name') {
@@ -524,28 +533,34 @@ document.addEventListener('change', async ev => {
       return;
     }
     if (el.id === 'text-value') {
-      mutate(() => (selection().text = el.value.slice(0, 500)));
+      if (named) mutate(() => (named.text = (el.value ?? '').slice(0, 500)));
       return;
     }
     if (el.id === 'font-value') {
       const font = (store.fonts || []).find(f => f.fontData.family === el.value);
       if (font) {
-        const loaded = await libraryClient.hydrate(store, 'fonts', font.id);
+        // Fonts saved in the library always have an id.
+        const loaded = await libraryClient.hydrate(store, 'fonts', /** @type {string} */ (font.id));
         await FontLibrary.loadAll(loaded);
         useFont(loaded);
-      } else if (M.BUILTIN_FONTS.includes(el.value))
-        mutate(() => {
-          selection().font = el.value;
-          delete selection().fontData;
-        });
+      } else if (M.BUILTIN_FONTS.includes(el.value)) {
+        const l = selection();
+        if (l)
+          mutate(() => {
+            l.font = el.value;
+            delete l.fontData;
+          });
+      }
       return;
     }
     if (el.id === 'region-name') {
-      mutate(() => (region().name = M.name(el.value)));
+      const r = region();
+      if (r) mutate(() => (r.name = M.name(el.value)));
       return;
     }
     if (el.id === 'region-colour') {
-      mutate(() => (region().colour = el.value));
+      const r = region();
+      if (r) mutate(() => (r.colour = el.value));
       return;
     }
     if (el.id === 'trace-role') {
@@ -553,7 +568,9 @@ document.addEventListener('change', async ev => {
       return;
     }
     if (el.id === 'show-photo') {
-      activeView().showPhoto = el.checked;
+      const view = activeView();
+      if (!view) return;
+      view.showPhoto = el.checked;
       changed();
       renderCanvas();
       return;
@@ -563,7 +580,7 @@ document.addEventListener('change', async ev => {
   }
 });
 $('#car-file').onchange = async ev => {
-  const file = eventField(ev).files[0];
+  const file = /** @type {FileList} */ (eventField(ev).files)[0];
   eventField(ev).value = '';
   if (file)
     try {
@@ -581,7 +598,7 @@ $('#dialog').addEventListener('cancel', ev => {
   pendingAdd = null;
 });
 $('#font-file').onchange = async ev => {
-  const files = [...eventField(ev).files];
+  const files = [.../** @type {FileList} */ (eventField(ev).files)];
   eventField(ev).value = '';
   if (files.length)
     try {
@@ -591,7 +608,7 @@ $('#font-file').onchange = async ev => {
     }
 };
 $('#image-file').onchange = async ev => {
-  const file = eventField(ev).files[0];
+  const file = /** @type {FileList} */ (eventField(ev).files)[0];
   eventField(ev).value = '';
   if (file)
     try {
@@ -601,7 +618,7 @@ $('#image-file').onchange = async ev => {
     }
 };
 $('#package-file').onchange = async ev => {
-  const file = eventField(ev).files[0];
+  const file = /** @type {FileList} */ (eventField(ev).files)[0];
   eventField(ev).value = '';
   if (file)
     try {
@@ -620,7 +637,7 @@ document.addEventListener('contextmenu', ev => {
   const b = eventClosest(ev, '[data-team-colour],[data-layer-team]');
   if (!b || !project) return;
   ev.preventDefault();
-  removeLiveryColour(b.dataset.teamColour || b.dataset.layerTeam);
+  removeLiveryColour(/** @type {string} */ (b.dataset.teamColour || b.dataset.layerTeam));
 });
 
 // Text bend updates live while dragging; one undo step per drag.
@@ -631,7 +648,7 @@ document.addEventListener('input', ev => {
     record();
     textBendDraft = true;
   }
-  const l = selection(),
+  const l = /** @type {Livery.Layer} */ (selection()),
     bend = M.number(eventField(ev).value, 0, -100, 100) / 100;
   if (bend) l.textBend = bend;
   else delete l.textBend;

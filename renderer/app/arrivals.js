@@ -36,7 +36,7 @@ const carSignature = (/** @type {Livery.Template} */ t) =>
       .sort()
       .map(k => [
         k,
-        (t.views[k].regions || []).map(r => [
+        (t.views[k]?.regions || []).map(r => [
           r.role,
           r.name,
           r.partLabel || '',
@@ -106,7 +106,8 @@ async function arriveNow(additions, info) {
       if (clash) item.name = arrivalName(bucket, item.name);
       /** @type {LibraryListEntry[]} */ (store[bucket]).push(item);
       // A livery that was in the Trash goes back there, not into Arrivals.
-      if (!item.trashedAt) items.push({ bucket, id: item.id, clash: clash ? clash.id : null });
+      if (!item.trashedAt)
+        items.push({ bucket, id: /** @type {string} */ (item.id), clash: clash ? clash.id || null : null });
     }
   garageArrival = { file: info.file || 'package', exported: info.exported || null, items, yours };
   arrivalPick = items[0] ? items[0].bucket + ':' + items[0].id : null;
@@ -120,9 +121,10 @@ async function arriveNow(additions, info) {
   );
 }
 const arrivalItems = () =>
-  (garageArrival?.items || [])
-    .map(x => ({ ...x, item: /** @type {LibraryListEntry[]} */ (store[x.bucket]).find(i => i.id === x.id) }))
-    .filter(x => x.item);
+  (garageArrival?.items || []).flatMap(x => {
+    const item = /** @type {LibraryListEntry[]} */ (store[x.bucket]).find(i => i.id === x.id);
+    return item ? [{ ...x, item }] : [];
+  });
 function arrivalSummary(list = arrivalItems()) {
   const count = (/** @type {string} */ b) => list.filter(x => x.bucket === b).length;
   const parts = [
@@ -146,9 +148,13 @@ function sendBack(list) {
     ).filter(i => !gone.has(bucket + ':' + i.id));
   }
   if (project && gone.has('projects:' + project.id)) closeOpenProject(project.id);
-  garageArrival.items = garageArrival.items.filter(x => !gone.has(x.bucket + ':' + x.id));
-  if (arrivalPick && gone.has(arrivalPick))
-    arrivalPick = garageArrival.items[0] ? garageArrival.items[0].bucket + ':' + garageArrival.items[0].id : null;
+  // A click left over after the package was closed: nothing more to update.
+  const arrival = garageArrival;
+  if (arrival) {
+    arrival.items = arrival.items.filter(x => !gone.has(x.bucket + ':' + x.id));
+    if (arrivalPick && gone.has(arrivalPick))
+      arrivalPick = arrival.items[0] ? arrival.items[0].bucket + ':' + arrival.items[0].id : null;
+  }
   scheduleSave();
 }
 function endArrival() {
@@ -173,10 +179,12 @@ function arrivalPicture(x) {
 }
 /** @param {ArrivalShown} x */
 function arrivalCard(x) {
-  const key = x.bucket + ':' + x.id,
+  // Only shown while a package is in (renderGarage leaves Arrivals when there is none).
+  const arrival = /** @type {ArrivalPackage} */ (garageArrival),
+    key = x.bucket + ':' + x.id,
     where =
       x.bucket === 'projects'
-        ? `${projectCarName(/** @type {Livery.Project} */ (x.item))} · ${garageArrival.yours.includes(projectCarKey(/** @type {Livery.Project} */ (x.item))) ? 'on your car' : garageArrival.items.some(a => a.bucket === 'templates' && a.id === projectCarKey(/** @type {Livery.Project} */ (x.item))) ? 'with its car' : 'a livery'}`
+        ? `${projectCarName(/** @type {Livery.Project} */ (x.item))} · ${arrival.yours.includes(projectCarKey(/** @type {Livery.Project} */ (x.item))) ? 'on your car' : arrival.items.some(a => a.bucket === 'templates' && a.id === projectCarKey(/** @type {Livery.Project} */ (x.item))) ? 'with its car' : 'a livery'}`
         : /** @type {Partial<Record<Livery.Bucket, string>>} */ ({
             templates: 'A car',
             liveries: 'Saved designs',
@@ -186,10 +194,14 @@ function arrivalCard(x) {
   return `<button class="gr-card ar-card ${arrivalPick === key ? 'on' : ''}" data-arrival-pick="${e(key)}" aria-pressed="${arrivalPick === key}">${arrivalPicture(x)}<span class="ar-ribbon">${x.clash ? 'New · name in use' : 'New'}</span><span class="gr-card-body"><strong>${e(x.item.name)}</strong><small class="gr-card-car">${e(where)}</small></span></button>`;
 }
 function arrivalsMainHTML() {
+  // Only shown while a package is in (renderGarage leaves Arrivals when there is none).
+  const arrival = /** @type {ArrivalPackage} */ (garageArrival);
   const list = arrivalItems(),
-    yours = garageArrival.yours.map(id => store.templates.find(t => t.id === id)).filter(Boolean),
+    yours = /** @type {Livery.Template[]} */ (
+      arrival.yours.map(id => store.templates.find(t => t.id === id)).filter(Boolean)
+    ),
     onlyCar = list.length === 1 && list[0].bucket === 'templates';
-  return `<div class="ar-bar"><span class="ar-pkg">.sfpaint</span><span class="gr-grow"><b>${e(garageArrival.file)} came in</b><small>${list.length ? e(arrivalSummary(list)) + ', as your own copies' : 'Nothing new: all of it is yours already'}${garageArrival.exported ? ' · exported ' + e(new Date(garageArrival.exported).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })) : ''}</small></span>${list.length ? `<button data-arrival-back-all>${icon('undo')}Send ${list.length === 1 ? 'it' : 'it all'} back</button>` : ''}${onlyCar ? `<button class="primary" data-arrival-new="${e(list[0].id)}">${icon('plus')}New livery on it</button>` : `<button class="primary" data-arrival-done>${icon('check')}Done</button>`}</div>${headHTML('Just arrived', 'Arrivals', '')}<div class="gr-grid ar-grid">${list.map(arrivalCard).join('')}${yours
+  return `<div class="ar-bar"><span class="ar-pkg">.sfpaint</span><span class="gr-grow"><b>${e(arrival.file)} came in</b><small>${list.length ? e(arrivalSummary(list)) + ', as your own copies' : 'Nothing new: all of it is yours already'}${arrival.exported ? ' · exported ' + e(new Date(arrival.exported).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })) : ''}</small></span>${list.length ? `<button data-arrival-back-all>${icon('undo')}Send ${list.length === 1 ? 'it' : 'it all'} back</button>` : ''}${onlyCar ? `<button class="primary" data-arrival-new="${e(list[0].id)}">${icon('plus')}New livery on it</button>` : `<button class="primary" data-arrival-done>${icon('check')}Done</button>`}</div>${headHTML('Just arrived', 'Arrivals', '')}<div class="gr-grid ar-grid">${list.map(arrivalCard).join('')}${yours
     .map(
       t =>
         `<div class="gr-card ar-card ar-yours">${cardPreview(t, 'templates')}<span class="ar-ribbon">Yours</span><span class="gr-card-body"><strong>${e(t.name)}</strong><small class="gr-card-car">The car was yours already: not added twice</small></span></div>`

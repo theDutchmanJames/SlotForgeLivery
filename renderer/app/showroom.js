@@ -80,7 +80,7 @@ async function showShowroom() {
     return reportError(error);
   }
   if (!showOpen) return;
-  showPick ||= showCars[0]?.key;
+  showPick ||= showCars?.[0]?.key || null;
   renderShowroom();
 }
 function leaveShowroom() {
@@ -97,12 +97,15 @@ function leaveShowroom() {
 // ------------------------------------------------------------------------ Drawing
 function renderShowroom() {
   if (!showOpen || !showCars) return;
-  const page = $('#show-page'),
+  const cars = showCars,
+    page = $('#show-page'),
     scroll = page.querySelector('.sr-main')?.scrollTop || 0,
     shown = showCars.filter(c => showKind === 'all' || c.kind === showKind),
     car = showCars.find(c => c.key === showPick) || showCars[0],
     views = Object.keys(car.template.views),
-    panels = (/** @type {Livery.ViewName} */ k) => car.template.views[k].regions.filter(r => r.role === 'body').length,
+    // Every stock car has all four views.
+    panels = (/** @type {Livery.ViewName} */ k) =>
+      /** @type {Livery.CarView} */ (car.template.views[k]).regions.filter(r => r.role === 'body').length,
     // What you typed stays while the same car is chosen.
     same = page.dataset.pick === car.key,
     typedName = same ? page.querySelector('#show-name')?.value : null,
@@ -119,7 +122,7 @@ function renderShowroom() {
   page.innerHTML = `<main class="sr-main"><header class="sr-head"><div><span class="sr-eyebrow">No drawing of your own? Start from one of ours</span><h1>Showroom</h1><p>Nine race cars, each with a left and right side, the top and a front three-quarter view, ready to paint.</p></div><button data-show-back>${icon('back')}${project ? 'Back to painting' : 'Back'}</button></header>
 <div class="sr-kinds" role="group" aria-label="Kind of car">${SHOW_KINDS.map(
     ([k, label]) =>
-      `<button data-show-kind="${k}" aria-pressed="${showKind === k}">${label}${k === 'all' ? ' ' + showCars.length : ''}</button>`
+      `<button data-show-kind="${k}" aria-pressed="${showKind === k}">${label}${k === 'all' ? ' ' + cars.length : ''}</button>`
   ).join('')}</div>
 <div class="sr-grid">${shown
     .map(
@@ -137,7 +140,7 @@ function renderShowroom() {
 <div class="field"><label for="show-scale">Scale of your model</label><select id="show-scale">${CAR_SCALES.map(s => `<option ${s === scale ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
 <button class="primary sr-start" id="show-start">${icon('brush')}Start painting</button><p class="sr-note">The car is added to your Garage the first time you paint it.</p></div></aside>`;
   page.dataset.pick = car.key;
-  page.querySelector('.sr-main').scrollTop = scroll;
+  /** @type {PageElement} */ (page.querySelector('.sr-main')).scrollTop = scroll;
 }
 
 // ------------------------------------------------------------------------ Start painting
@@ -146,7 +149,7 @@ async function startStockCar() {
   if (!car) return;
   const scale = $('#show-scale').value,
     name =
-      $('#show-name').value.trim() ||
+      /** @type {string} */ ($('#show-name').value).trim() ||
       M.nextLiveryName(
         car.template.name,
         store.projects.map(p => p.name)
@@ -168,7 +171,7 @@ async function startStockCar() {
   leaveShowroom();
   setProject(M.newProject(template, name));
   // A side is where most liveries start.
-  if (project.template.views.left) {
+  if (openProject().template.views.left) {
     currentView = 'left';
     resetViewSelection();
     fit();
@@ -186,8 +189,8 @@ document.addEventListener('click', ev => {
     renderShowroom();
   } else if (b.dataset.showKind) {
     showKind = b.dataset.showKind;
-    if (!showCars.some(c => c.key === showPick && (showKind === 'all' || c.kind === showKind)))
-      showPick = showCars.find(c => showKind === 'all' || c.kind === showKind)?.key || showPick;
+    if (!showCars?.some(c => c.key === showPick && (showKind === 'all' || c.kind === showKind)))
+      showPick = showCars?.find(c => showKind === 'all' || c.kind === showKind)?.key || showPick;
     renderShowroom();
   } else if (b.hasAttribute('data-show-back')) leaveShowroom();
   else if (b.id === 'show-start') {

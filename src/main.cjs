@@ -139,7 +139,7 @@ ipcMain.handle('library:thumbnail', (_, data) => libraryStorage.thumbnail(data))
 ipcMain.handle('library:missing-media', (_, hashes) => libraryStorage.missingMedia(hashes));
 ipcMain.handle('library:snapshot', () => libraryStorage.snapshot());
 ipcMain.handle('package:save', async (_, { name, data }) => {
-  const result = await dialog.showSaveDialog(mainWindow, {
+  const result = await dialog.showSaveDialog(/** @type {LiveryWindow} */ (mainWindow), {
     title: 'Export library package',
     defaultPath:
       String(name || 'Livery package')
@@ -166,7 +166,7 @@ ipcMain.handle('backup:choose-folder', async () => {
     rememberBackupFolder(process.env.PAINTSHOP_TEST_BACKUP_DIR);
     return process.env.PAINTSHOP_TEST_BACKUP_DIR;
   }
-  const result = await dialog.showOpenDialog(mainWindow, {
+  const result = await dialog.showOpenDialog(/** @type {LiveryWindow} */ (mainWindow), {
     title: 'Choose a folder for automatic backups',
     properties: ['openDirectory', 'createDirectory']
   });
@@ -230,8 +230,8 @@ ipcMain.handle('backup:reveal', async (_, { folder, name } = {}) => {
 // Livery's names and release file names are in update-names.cjs.
 /** @type {InstanceType<typeof UpdateCheck> | null} */
 let updateCheck = null;
-/** @type {NodeJS.Timeout | null} */
-let updateTimer = null;
+/** @type {NodeJS.Timeout | undefined} */
+let updateTimer;
 function startUpdateCheck() {
   // Development copies, test profiles and SLOTFORGE_NO_UPDATE_CHECK only check when asked.
   const automated = !!process.env.PAINTSHOP_TEST_DATA;
@@ -258,7 +258,7 @@ function startUpdateCheck() {
     /** @type {typeof globalThis & { liveryUpdateCheck?: InstanceType<typeof UpdateCheck> }} */ (
       globalThis
     ).liveryUpdateCheck = updateCheck;
-  updateTimer = setTimeout(() => void updateCheck.startupCheck(), 5 * 1000);
+  updateTimer = setTimeout(() => void updateCheck?.startupCheck(), 5 * 1000);
   updateTimer.unref();
 }
 ipcMain.handle('update:action', async (event, action, payload) => {
@@ -301,7 +301,7 @@ ipcMain.handle('decals:save', async (_, { name, data }) => {
   if (text.length > 160 * 1024 * 1024) throw new Error('The decal pack exceeds 160 MB.');
   const result = process.env.PAINTSHOP_TEST_DECALS
     ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_DECALS }
-    : await dialog.showSaveDialog(mainWindow, {
+    : await dialog.showSaveDialog(/** @type {LiveryWindow} */ (mainWindow), {
         title: 'Send decals to SlotForge Decals',
         defaultPath:
           String(name || 'Livery decals')
@@ -324,7 +324,7 @@ ipcMain.handle('png:save', async (_, { name, dataURL }) => {
   const bytes = Buffer.from(dataURL.slice(22), 'base64');
   if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))
     throw new Error('Invalid PNG image');
-  const result = await dialog.showSaveDialog(mainWindow, {
+  const result = await dialog.showSaveDialog(/** @type {LiveryWindow} */ (mainWindow), {
     title: 'Export transparent PNG',
     defaultPath:
       String(name || 'Livery')
@@ -341,7 +341,7 @@ ipcMain.handle('pdf:save', async (_, { name, html }) => {
   if (typeof html !== 'string' || html.length > 100 * 1024 * 1024) throw new Error('Invalid report');
   const result = process.env.PAINTSHOP_TEST_PDF
     ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_PDF }
-    : await dialog.showSaveDialog(mainWindow, {
+    : await dialog.showSaveDialog(/** @type {LiveryWindow} */ (mainWindow), {
         title: 'Export workshop PDF',
         defaultPath:
           String(name || 'Livery PDF')
@@ -412,19 +412,20 @@ app.whenReady().then(() => {
   mainWindow
     .loadFile(path.join(root, 'renderer', 'index.html'))
     .catch(error => recoverWindow('Page load failed: ' + error.message));
-  mainWindow.on('close', e => {
-    if (!mainWindow.closing && rendererReady) {
+  const win = mainWindow;
+  win.on('close', e => {
+    if (!win.closing && rendererReady) {
       e.preventDefault();
-      mainWindow.webContents.send('app:closing');
+      win.webContents.send('app:closing');
       closeAsked = true;
     }
   });
   // Closing waits for the last save; a window that stops answering after you closed it still closes.
   // ("Keep editing" after a failed save leaves it open: that window still answers.)
-  mainWindow.on('unresponsive', () => {
-    if (closeAsked && !mainWindow.isDestroyed()) {
-      mainWindow.closing = true;
-      mainWindow.destroy();
+  win.on('unresponsive', () => {
+    if (closeAsked && !win.isDestroyed()) {
+      win.closing = true;
+      win.destroy();
     }
   });
   ipcMain.on('app:close-ready', async () => {

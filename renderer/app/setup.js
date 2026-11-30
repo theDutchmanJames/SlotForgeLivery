@@ -53,6 +53,15 @@ const SETUP_COLOURS = ['#4c9aff', '#3ecf8e', '#f2b705', '#a855f7', '#f06b6f', '#
  */
 /** @type {SetupState | null} */
 let setup = null;
+/**
+ * The guided setup, for code that only runs while its page is open.
+ * Throws a clear error when it is closed.
+ * @returns {SetupState}
+ */
+function activeSetup() {
+  if (!setup) throw new Error('The car setup is not open.');
+  return setup;
+}
 /** @param {Pick<Livery.Region, 'sourceRegionId' | 'contourIndex'>} r */
 const setupKey = r => r.sourceRegionId + ':' + r.contourIndex;
 
@@ -76,9 +85,11 @@ function setupStepper(active, clickable = false) {
  * @param {{ fresh?: boolean }} [options] fresh: a car just added, not yet in the library.
  */
 function openSetup(key = currentView, { fresh = false } = {}) {
-  const view = project?.template.views[key];
-  if (!view) return;
-  if (!view.vectorSource) {
+  const p = project,
+    view = p?.template.views[key];
+  if (!p || !view) return;
+  const source = view.vectorSource;
+  if (!source) {
     preparing = true;
     render();
     return toast('Photos are prepared by tracing: use Trace with points on the right.');
@@ -86,7 +97,7 @@ function openSetup(key = currentView, { fresh = false } = {}) {
   /** @type {SetupInspection} */
   let result;
   try {
-    result = TemplateRepair.inspect(view.vectorSource, true, {
+    result = TemplateRepair.inspect(source, true, {
       preserve: [...view.regions, ...(view.panelLabels || [])]
     });
   } catch (error) {
@@ -107,7 +118,7 @@ function openSetup(key = currentView, { fresh = false } = {}) {
     return { region, index: i + 1, existing, paint, label };
   });
   const parts = [...new Set(entries.filter(a => a.paint && a.label).map(a => a.label))],
-    factor = SCALE_FACTOR[project.template.scale];
+    factor = SCALE_FACTOR[p.template.scale ?? ''];
   setup = {
     key,
     step: 3,
@@ -118,8 +129,8 @@ function openSetup(key = currentView, { fresh = false } = {}) {
     part: parts[0] || 'Body',
     fresh,
     saveAs: 'update',
-    newName: project.template.name + ' (copy)',
-    scale: project.template.scale || '1:32',
+    newName: p.template.name + ' (copy)',
+    scale: p.template.scale || '1:32',
     modelMm: view.realWidthMm || '',
     realMm: view.realWidthMm && factor ? Math.round(view.realWidthMm * factor) : '',
     hover: null,
@@ -129,15 +140,18 @@ function openSetup(key = currentView, { fresh = false } = {}) {
   showSetup();
 }
 function setupFit() {
-  const { view, result } = setup,
-    shapes = view.vectorSource.regions.filter(r => r.role !== 'hidden' && !result.backgrounds.includes(r.id)),
+  const s = activeSetup(),
+    { view, result } = s,
+    // The setup page only opens for views with a vector drawing.
+    source = /** @type {Livery.CarView} */ (view.vectorSource),
+    shapes = source.regions.filter(r => r.role !== 'hidden' && !result.backgrounds.includes(r.id)),
     b = M.boundsOfPoints(
       shapes.flatMap(r => [
         { x: r.bounds.x, y: r.bounds.y },
         { x: r.bounds.x + r.bounds.w, y: r.bounds.y + r.bounds.h }
       ])
     );
-  setup.vb = { x: b.x - b.w * 0.06, y: b.y - b.h * 0.1, w: Math.max(50, b.w * 1.12), h: Math.max(30, b.h * 1.2) };
+  s.vb = { x: b.x - b.w * 0.06, y: b.y - b.h * 0.1, w: Math.max(50, b.w * 1.12), h: Math.max(30, b.h * 1.2) };
 }
 function showSetup() {
   if (showOpen) leaveShowroom();
@@ -149,7 +163,7 @@ function showSetup() {
   $('#setup-page').hidden = false;
   document.body.classList.add('setup-open');
   $('#setup-crumb').hidden = false;
-  $('#setup-crumb').textContent = setup.fresh ? 'Add a car' : 'Prepare ' + project.template.name;
+  $('#setup-crumb').textContent = activeSetup().fresh ? 'Add a car' : 'Prepare ' + openProject().template.name;
   renderSetup();
 }
 function leaveSetup() {
@@ -171,9 +185,10 @@ function cancelSetup() {
 // ---------------------------------------------------------------- The view
 // The same view Panel Studio builds: chosen panels become paintable regions with their part name.
 function setupBuild() {
-  const { view, result, entries } = setup,
+  const { view, result, entries } = activeSetup(),
     next = M.clone(view);
-  next.vectorSource.regions.forEach(r => {
+  // The setup page only opens for views with a vector drawing.
+  /** @type {Livery.CarView} */ (next.vectorSource).regions.forEach(r => {
     if (result.backgrounds.includes(r.id)) r.role = 'hidden';
   });
   const offered = new Set(entries.map(a => setupKey(a.region)));
@@ -196,9 +211,10 @@ function setupBuild() {
     ...(view.panelLabels || []).filter(x => !offered.has(setupKey(x))),
     ...entries
       .filter(a => a.paint && a.label)
+      // Offered panels are contours of the drawing, so both are always set.
       .map(a => ({
-        sourceRegionId: a.region.sourceRegionId,
-        contourIndex: a.region.contourIndex,
+        sourceRegionId: /** @type {string} */ (a.region.sourceRegionId),
+        contourIndex: /** @type {number} */ (a.region.contourIndex),
         label: a.label,
         paintable: true
       }))
@@ -206,17 +222,20 @@ function setupBuild() {
   return next;
 }
 /** @param {string} name */
-const partColour = name => SETUP_COLOURS[Math.max(0, setup.parts.indexOf(name)) % SETUP_COLOURS.length];
-const painted = () => setup.entries.filter(a => a.paint);
+const partColour = name => SETUP_COLOURS[Math.max(0, activeSetup().parts.indexOf(name)) % SETUP_COLOURS.length];
+const painted = () => activeSetup().entries.filter(a => a.paint);
 
 // ----------------------------------------------------------------- Drawing
 function setupCanvasHTML() {
-  const preview = M.snapshotCopy(project),
-    vb = setup.vb;
-  preview.template.views[setup.key] = setupBuild();
+  const setup = activeSetup(),
+    preview = M.snapshotCopy(openProject()),
+    // setupFit() sets the view box before the page first draws.
+    vb = /** @type {Livery.Box} */ (setup.vb),
+    built = setupBuild();
+  preview.template.views[setup.key] = built;
   preview.base = '#ffffff';
   preview.views[setup.key] = [];
-  for (const r of preview.template.views[setup.key].regions) if (r.role === 'body') delete r.colour;
+  for (const r of built.regions) if (r.role === 'body') delete r.colour;
   const sorted = [...setup.entries].sort(
     (a, b) => b.region.bounds.w * b.region.bounds.h - a.region.bounds.w * a.region.bounds.h
   );
@@ -252,7 +271,8 @@ function stepHeadHTML(step) {
   }</div>`;
 }
 function sideHTML() {
-  const s = setup;
+  const s = activeSetup(),
+    project = openProject();
   if (s.step === 3) {
     const n = painted().length;
     return `<section class="setup-sec"><h4>Panels <span>${n} of ${s.entries.length} get paint</span></h4><div class="setup-list">${s.entries
@@ -298,7 +318,7 @@ function sideHTML() {
   }</section>`;
 }
 function footHTML() {
-  const s = setup,
+  const s = activeSetup(),
     next = /** @type {Record<number, string>} */ ({
       3: 'Next: name the parts',
       4: 'Next: size',
@@ -319,7 +339,7 @@ function renderSetup() {
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
 }
 function sizeLineHTML() {
-  const s = setup;
+  const s = activeSetup();
   if (!s.modelMm) return '<p class="setup-status">Enter the size on the right, or skip it for now.</p>';
   const model = M.number(s.modelMm).toFixed(1).replace(/\.0$/, '');
   return `<p class="setup-dim"><span></span>${s.realMm ? `${s.realMm} mm real · ` : ''}${model} mm at ${e(s.scale)}<span></span></p>`;
@@ -327,7 +347,8 @@ function sizeLineHTML() {
 
 // ---------------------------------------------------------------- Saving
 function finishSetup() {
-  const s = setup;
+  const s = activeSetup(),
+    project = openProject();
   if (!painted().length) return toast('Choose at least one panel to paint.');
   record();
   const next = setupBuild();
@@ -357,7 +378,8 @@ function finishSetup() {
  * @param {boolean} [value] Paint on or off; toggles when left out.
  */
 function setupToggle(id, value) {
-  const a = setup.entries.find(x => x.region.id === id);
+  const setup = activeSetup(),
+    a = setup.entries.find(x => x.region.id === id);
   if (!a) return;
   if (setup.step === 3) {
     a.paint = value ?? !a.paint;
@@ -371,7 +393,8 @@ function setupToggle(id, value) {
 }
 /** @param {string} name */
 function setupAddPart(name) {
-  const label = M.partLabel(name);
+  const setup = activeSetup(),
+    label = M.partLabel(name);
   if (!label) return;
   if (!setup.parts.includes(label)) setup.parts.push(label);
   setup.part = label;
@@ -380,14 +403,15 @@ function setupAddPart(name) {
 document.addEventListener('click', ev => {
   if (!setup) return;
   const area = eventClosest(ev, '#setup-canvas [data-setup-area]');
-  if (area) return setupToggle(area.dataset.setupArea);
+  if (area) return setupToggle(/** @type {string} */ (area.dataset.setupArea));
   const b = eventClosest(ev, '#setup-page button, #setup-page [data-setup-remove-part]');
   if (!b) return;
   const d = b.dataset,
     s = setup;
   if (d.setupRemovePart) {
     ev.stopPropagation();
-    const keep = s.parts.find(p => p !== d.setupRemovePart);
+    // Remove is only offered while there are two parts or more.
+    const keep = /** @type {string} */ (s.parts.find(p => p !== d.setupRemovePart));
     for (const a of s.entries) if (a.label === d.setupRemovePart) a.label = keep;
     s.parts = s.parts.filter(p => p !== d.setupRemovePart);
     if (s.part === d.setupRemovePart) s.part = keep;
@@ -438,7 +462,7 @@ document.addEventListener('click', ev => {
     const next = setupBuild(),
       key = s.key;
     record();
-    project.template.views[key] = next;
+    openProject().template.views[key] = next;
     currentView = key;
     leaveSetup();
     preparing = true;
@@ -481,7 +505,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('submit', ev => {
   if (eventField(ev).id !== 'setup-new-part') return;
   ev.preventDefault();
-  setupAddPart($('#setup-part-name').value);
+  setupAddPart(/** @type {HTMLInputElement} */ ($('#setup-part-name')).value);
 });
 document.addEventListener('pointerover', ev => {
   if (!setup || setup.step === 5) return;

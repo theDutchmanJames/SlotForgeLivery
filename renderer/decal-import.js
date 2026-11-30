@@ -15,7 +15,7 @@ const DecalImportExports = (function () {
       owner = project?.id,
       view = currentView,
       name = file.name.replace(/\.[^.]+$/, ''),
-      ext = file.name.split('.').pop().toLowerCase();
+      ext = /** @type {string} */ (file.name.split('.').pop()).toLowerCase();
     const live = () => ticket === serial && $('#dialog').open && !!$('#decal-import-marker');
     openDialog(
       'Import decal artwork',
@@ -100,7 +100,9 @@ const DecalImportExports = (function () {
     let camera = [...vb];
     /** @param {MouseEvent} ev */
     const point = ev => {
-      const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(
+        /** @type {DOMMatrix} */ (svg.getScreenCTM()).inverse()
+      );
       return { x: Math.max(vb[0], Math.min(vb[0] + vb[2], p.x)), y: Math.max(vb[1], Math.min(vb[1] + vb[3], p.y)) };
     };
     const paint = () => {
@@ -272,7 +274,7 @@ const DecalImportExports = (function () {
       refresh();
     };
     $('#decal-search').oninput = ev => {
-      filter = eventField(ev).value.trim().toLowerCase();
+      filter = /** @type {string} */ (eventField(ev).value).trim().toLowerCase();
       page = 0;
       refresh();
     };

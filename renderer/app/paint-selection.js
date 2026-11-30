@@ -10,8 +10,9 @@ function paintGroups() {
   for (const r of activeView()?.regions || []) {
     if (r.role !== 'body') continue;
     const name = r.partLabel || 'Unlabelled';
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push(r);
+    let group = groups.get(name);
+    if (!group) groups.set(name, (group = []));
+    group.push(r);
   }
   return [...groups].sort((a, b) => {
     const order = (/** @type {string} */ n) => (M.PART_LABELS.includes(n) ? M.PART_LABELS.indexOf(n) : 999);
@@ -65,8 +66,8 @@ function selectPaint(key, add = false) {
 }
 function defaultPaintSelection() {
   multiPaintSelected.clear();
-  selectedPaint = paintGroups().find(([name]) => name !== 'Unlabelled')?.[0];
-  selectedPaint = selectedPaint ? 'g:' + selectedPaint : null;
+  const first = paintGroups().find(([name]) => name !== 'Unlabelled')?.[0];
+  selectedPaint = first ? 'g:' + first : null;
 }
 function paintLayerRows() {
   const chosen = new Set(selected ? [] : paintRegions().map(r => r.id));
@@ -75,9 +76,9 @@ function paintLayerRows() {
       const key = 'g:' + name,
         open = expandedPaintGroups.has(name),
         visible = regions.some(r => r.paintVisible !== false),
-        colours = [...new Set(regions.map(r => paintChip(M.paintOf(project, r))))],
+        colours = [...new Set(regions.map(r => paintChip(M.paintOf(openProject(), r))))],
         chip = colours.length === 1 ? colours[0] : 'repeating-linear-gradient(135deg,#96a3b0 0 4px,#e5484d 4px 8px)';
-      return `<div class="layer-row paint-group ${regions.every(r => chosen.has(r.id)) ? 'active' : ''}"><button data-paint-expand="${e(name)}" aria-label="${open ? 'Collapse' : 'Expand'} ${e(name)}" aria-expanded="${open}">${open ? '▾' : '▸'}</button><button data-paint-visible="${e(key)}" aria-label="${visible ? 'Hide' : 'Show'} paint on ${e(name)}" style="opacity:${visible ? 1 : 0.35}">${icon('eye')}</button><button class="layer-name" data-paint-select="${e(key)}"><span class="paint-chip" style="background:${chip}"></span><span>${e(name)}</span><small>${regions.length}</small></button></div>${open ? regions.map((r, i) => `<div class="layer-row paint-child ${chosen.has(r.id) ? 'active' : ''}"><button data-paint-visible="r:${r.id}" aria-label="Toggle paint on ${e(r.name)}" style="opacity:${r.paintVisible !== false ? 1 : 0.35}">${icon('eye')}</button><button class="layer-name" data-paint-select="r:${r.id}"><span class="paint-chip" style="background:${paintChip(M.paintOf(project, r))}"></span><span>${e(r.name || 'Area ' + (i + 1))}</span></button></div>`).join('') : ''}`;
+      return `<div class="layer-row paint-group ${regions.every(r => chosen.has(r.id)) ? 'active' : ''}"><button data-paint-expand="${e(name)}" aria-label="${open ? 'Collapse' : 'Expand'} ${e(name)}" aria-expanded="${open}">${open ? '▾' : '▸'}</button><button data-paint-visible="${e(key)}" aria-label="${visible ? 'Hide' : 'Show'} paint on ${e(name)}" style="opacity:${visible ? 1 : 0.35}">${icon('eye')}</button><button class="layer-name" data-paint-select="${e(key)}"><span class="paint-chip" style="background:${chip}"></span><span>${e(name)}</span><small>${regions.length}</small></button></div>${open ? regions.map((r, i) => `<div class="layer-row paint-child ${chosen.has(r.id) ? 'active' : ''}"><button data-paint-visible="r:${r.id}" aria-label="Toggle paint on ${e(r.name)}" style="opacity:${r.paintVisible !== false ? 1 : 0.35}">${icon('eye')}</button><button class="layer-name" data-paint-select="r:${r.id}"><span class="paint-chip" style="background:${paintChip(M.paintOf(openProject(), r))}"></span><span>${e(r.name || 'Area ' + (i + 1))}</span></button></div>`).join('') : ''}`;
     })
     .join('');
 }

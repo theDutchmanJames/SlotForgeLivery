@@ -16,14 +16,14 @@ const HINT_STEPS = [
     text: 'Click a panel on the car, or <b>Base paint</b> in Layers, then click a livery colour on the right.',
     when: () =>
       !preparing &&
-      (project.base || '#ffffff').toLowerCase() === '#ffffff' &&
-      !Object.values(project.template.views).some(v => v?.regions.some(r => r.colour))
+      (openProject().base || '#ffffff').toLowerCase() === '#ffffff' &&
+      !Object.values(openProject().template.views).some(v => v?.regions.some(r => r.colour))
   },
   {
     id: 'artwork',
     title: 'Add stripes, numbers and decals',
     text: 'Use the tools on the left: <b>R</b> rectangle, <b>E</b> ellipse, <b>L</b> line, <b>T</b> text, <b>I</b> decal artwork.',
-    when: () => !preparing && !Object.values(project.views).some(list => list?.length)
+    when: () => !preparing && !Object.values(openProject().views).some(list => list?.length)
   },
   {
     id: 'share',
@@ -57,7 +57,7 @@ document.addEventListener('click', ev => {
     setPreference('showHints', false);
     renderStepHint();
     toast('Tips hidden. Turn them back on in Settings.');
-  } else if (['save-livery', 'pdf', 'png', 'print-pack'].includes(b.dataset.action) && project) {
+  } else if (['save-livery', 'pdf', 'png', 'print-pack'].includes(b.dataset.action ?? '') && project) {
     // Reaching the last step completes the tour.
     if (!(pref('hintsDone', []) || []).includes('share'))
       setPreference('hintsDone', [...(pref('hintsDone', []) || []), 'share']);

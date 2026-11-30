@@ -108,7 +108,7 @@ const UpdateUIExports = (function (root) {
     const s = state;
     if (!s?.notify || !s.latest || dismissed.has(s.latest.version) || dialog()?.open) return;
     if (document.querySelector('dialog[open]')) {
-      clearTimeout(waiting);
+      clearTimeout(waiting ?? undefined);
       waiting = setTimeout(maybeOpen, 1500);
       return;
     }
@@ -148,7 +148,8 @@ const UpdateUIExports = (function (root) {
       );
       bar.max = dl.total || 1;
       bar.value = dl.received || 0;
-      d.querySelector('.update-progress span').textContent =
+      // Drawn with the bar on the first render of this download.
+      /** @type {HTMLElement} */ (d.querySelector('.update-progress span')).textContent =
         `Downloading… ${mb(dl.received || 0)} of ${mb(dl.total || 0)}`;
       return;
     }
@@ -203,7 +204,7 @@ const UpdateUIExports = (function (root) {
     } else if (phase === 'done') {
       progress = el('div', { className: 'update-done', role: 'status' }, [
         el('b', { textContent: `Saved in Downloads: ${dl.name}` }),
-        el('span', { textContent: DONE()[s.kind] || `Close ${app}, then install the new version.` })
+        el('span', { textContent: (s.kind && DONE()[s.kind]) || `Close ${app}, then install the new version.` })
       ]);
       actions = [
         button('Close', 'btn', () => d.close()),
@@ -237,7 +238,7 @@ const UpdateUIExports = (function (root) {
       progress,
       el('div', { className: 'dialog-actions' }, actions)
     ];
-    d.replaceChildren(...parts.filter(Boolean)); // no progress area before a download
+    d.replaceChildren(...parts.filter(part => part !== null)); // no progress area before a download
   }
 
   /**
@@ -348,7 +349,8 @@ const UpdateUIExports = (function (root) {
   function showCard() {
     if (!card) return;
     const s = state;
-    const body = card.querySelector('.update-body');
+    // The card is made with its body (start).
+    const body = /** @type {HTMLElement} */ (card.querySelector('.update-body'));
     body.replaceChildren();
     if (!s) return body.append(el('p', { className: 'ss-note', textContent: 'Loading…' }));
     let pill = el('span', { className: 'ss-pill', textContent: 'Not checked yet' });

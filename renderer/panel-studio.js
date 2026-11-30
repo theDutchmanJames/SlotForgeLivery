@@ -45,12 +45,19 @@ const PanelStudioExports = (function () {
   const key = r => r.sourceRegionId + ':' + r.contourIndex;
   /** @param {PanelStudioOptions} options */
   function open({ project, viewKey, onApply, openDialog, closeDialog, reportError }) {
-    const $ = (/** @type {string} */ s) => document.querySelector(s),
-      view = project.template.views[viewKey];
+    // every element asked for is in index.html or the dialog opened below
+    const $ = (/** @type {string} */ s) => /** @type {PageElement} */ (document.querySelector(s)),
+      found = project.template.views[viewKey];
+    if (!found?.vectorSource) {
+      reportError(new Error('This view has no vector drawing to prepare.'));
+      return;
+    }
+    const view = found,
+      source = found.vectorSource;
     /** @type {RepairResult} */
     let result;
     try {
-      result = TemplateRepair.inspect(view.vectorSource, true, {
+      result = TemplateRepair.inspect(source, true, {
         preserve: [...view.regions, ...(view.panelLabels || [])]
       });
     } catch (error) {
@@ -127,7 +134,7 @@ const PanelStudioExports = (function () {
      */
     function build() {
       const next = M.clone(view);
-      next.vectorSource.regions.forEach(r => {
+      next.vectorSource?.regions.forEach(r => {
         if (result.backgrounds.includes(r.id)) r.role = 'hidden';
       });
       const offered = new Set(entries.map(a => key(a.region)));
@@ -151,9 +158,10 @@ const PanelStudioExports = (function () {
         ...(view.panelLabels || []).filter(a => !offered.has(key(a))),
         ...entries
           .filter(a => a.label)
+          // every offered area records where it came from
           .map(a => ({
-            sourceRegionId: a.region.sourceRegionId,
-            contourIndex: a.region.contourIndex,
+            sourceRegionId: /** @type {string} */ (a.region.sourceRegionId),
+            contourIndex: /** @type {number} */ (a.region.contourIndex),
             label: a.label,
             paintable: a.paintable
           }))
@@ -233,8 +241,9 @@ const PanelStudioExports = (function () {
     function refresh() {
       draw();
       list();
-      if ($('#panel-add-filtered')) {
-        const button = $('#panel-add-filtered');
+      // only there when the drawing was simplified
+      const button = document.querySelector('#panel-add-filtered');
+      if (button) {
         button.setAttribute('aria-pressed', String(mode === 'restore'));
         button.textContent = mode === 'restore' ? 'Done adding areas' : 'Add filtered areas';
         button.disabled = !excluded.length && mode !== 'restore';
@@ -324,8 +333,8 @@ const PanelStudioExports = (function () {
       $('#panel-pan').setAttribute('aria-pressed', String(mode === 'pan'));
       refresh();
     }
-    if ($('#panel-add-filtered'))
-      $('#panel-add-filtered').onclick = () => setMode(mode === 'restore' ? 'select' : 'restore');
+    const addFilteredButton = document.querySelector('#panel-add-filtered');
+    if (addFilteredButton) addFilteredButton.onclick = () => setMode(mode === 'restore' ? 'select' : 'restore');
     /** @param {string} id */
     function toggle(id) {
       remember();
@@ -334,7 +343,7 @@ const PanelStudioExports = (function () {
       refresh();
     }
     function fit() {
-      const shapes = view.vectorSource.regions.filter(r => r.role !== 'hidden' && !result.backgrounds.includes(r.id));
+      const shapes = source.regions.filter(r => r.role !== 'hidden' && !result.backgrounds.includes(r.id));
       const b = M.boundsOfPoints(
         shapes.flatMap(r => [
           { x: r.bounds.x, y: r.bounds.y },
@@ -358,7 +367,9 @@ const PanelStudioExports = (function () {
     }
     // the pointer in drawing units
     /** @type {(ev: MouseEvent) => DOMPoint} */
-    const point = ev => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const point = (
+      ev // the canvas is shown in the open dialog, so it has a screen matrix
+    ) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(/** @type {DOMMatrix} */ (svg.getScreenCTM()).inverse());
     svg.onauxclick = ev => {
       if (ev.button === 1) ev.preventDefault();
     };
@@ -452,7 +463,7 @@ const PanelStudioExports = (function () {
     $('#panel-plus').onclick = () => zoom(1.2);
     $('#panel-fit').onclick = fit;
     $('#panel-numbers').onchange = ev => {
-      numbers = /** @type {PageElement} */ (ev.target).checked;
+      numbers = /** @type {HTMLInputElement} */ (ev.target).checked;
       draw();
     };
     for (const t of ['select', 'pan']) $('#panel-' + t).onclick = () => setMode(t);
@@ -471,7 +482,7 @@ const PanelStudioExports = (function () {
       remember();
       for (const a of entries)
         if (selected.has(a.region.id)) {
-          a.label = b.dataset.partLabel;
+          a.label = b.dataset.partLabel || '';
           if (a.label) {
             a.paintable = true;
             a.included = true;
@@ -505,17 +516,17 @@ const PanelStudioExports = (function () {
       refresh();
     };
     $('#panel-filter').onchange = ev => {
-      filter = /** @type {PageElement} */ (ev.target).value;
+      filter = /** @type {HTMLSelectElement} */ (ev.target).value;
       refresh();
     };
     $('#panel-search').oninput = ev => {
-      query = /** @type {PageElement} */ (ev.target).value.trim().toLowerCase();
+      query = /** @type {HTMLInputElement} */ (ev.target).value.trim().toLowerCase();
       list();
       draw();
     };
     $('#repair-choices').onchange = ev => {
-      if (/** @type {PageElement} */ (ev.target).dataset.repairCheck)
-        toggle(/** @type {PageElement} */ (ev.target).dataset.repairCheck);
+      const id = /** @type {PageElement} */ (ev.target).dataset.repairCheck;
+      if (id) toggle(id);
     };
     $('#repair-choices').onmouseover = ev =>
       highlight(/** @type {Element} */ (ev.target).closest('label')?.querySelector('input')?.dataset.repairCheck);
@@ -526,13 +537,13 @@ const PanelStudioExports = (function () {
     $('#panel-undo').onclick = () => {
       if (history.length) {
         future.push(snapshot());
-        restore(history.pop());
+        restore(/** @type {PanelStudioSnapshot} */ (history.pop()));
       }
     };
     $('#panel-redo').onclick = () => {
       if (future.length) {
         history.push(snapshot());
-        restore(future.pop());
+        restore(/** @type {PanelStudioSnapshot} */ (future.pop()));
       }
     };
     /** @param {KeyboardEvent} ev */

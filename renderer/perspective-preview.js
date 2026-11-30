@@ -22,17 +22,18 @@ const PerspectivePreviewExports = (function () {
     /** @type {Map<string, string>} each layer's current entry key */
     owners = new Map();
   let /** @type {WebGLRenderingContext | null} */ gl,
-    /** @type {WebGLProgram} */
+    /** @type {WebGLProgram | null} */
     program,
     /** @type {number} */
     position,
     /** @type {number} */
     uv,
-    /** @type {WebGLUniformLocation} */
+    // null when the shader does not use it; WebGL then ignores the value
+    /** @type {WebGLUniformLocation | null} */
     matrix,
-    /** @type {WebGLUniformLocation} */
+    /** @type {WebGLUniformLocation | null} */
     box,
-    /** @type {WebGLUniformLocation} */
+    /** @type {WebGLUniformLocation | null} */
     textureUniform,
     failed = false,
     notification = 0,
@@ -48,49 +49,54 @@ const PerspectivePreviewExports = (function () {
     if (gl) return true;
     if (failed) return false;
     try {
-      gl = canvas.getContext('webgl', {
+      const ctx = canvas.getContext('webgl', {
         alpha: true,
         premultipliedAlpha: true,
         antialias: true,
         preserveDrawingBuffer: true
       });
-      if (!gl) throw new Error('No WebGL');
+      if (!ctx) throw new Error('No WebGL');
+      gl = ctx;
       /** @type {(type: number, source: string) => WebGLShader} */
       const shader = (type, source) => {
-        const s = gl.createShader(type);
-        gl.shaderSource(s, source);
-        gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        const s = ctx.createShader(type);
+        if (!s) throw new Error('Cannot create perspective shader');
+        ctx.shaderSource(s, source);
+        ctx.compileShader(s);
+        if (!ctx.getShaderParameter(s, ctx.COMPILE_STATUS))
+          throw new Error(ctx.getShaderInfoLog(s) || 'Cannot compile perspective shader');
         return s;
       };
-      program = gl.createProgram();
-      gl.attachShader(
-        program,
+      const prog = ctx.createProgram();
+      if (!prog) throw new Error('Cannot create perspective preview');
+      program = prog;
+      ctx.attachShader(
+        prog,
         shader(
-          gl.VERTEX_SHADER,
+          ctx.VERTEX_SHADER,
           'attribute vec2 position;attribute vec2 uv;uniform mat3 matrix;uniform vec4 box;varying vec2 tex;void main(){vec3 p=matrix*vec3(position,1.0);gl_Position=vec4(2.0*(p.x-box.x*p.z)/box.z-p.z,p.z-2.0*(p.y-box.y*p.z)/box.w,0.0,p.z);tex=uv;}'
         )
       );
-      gl.attachShader(
-        program,
+      ctx.attachShader(
+        prog,
         shader(
-          gl.FRAGMENT_SHADER,
+          ctx.FRAGMENT_SHADER,
           'precision highp float;varying vec2 tex;uniform sampler2D image;void main(){gl_FragColor=texture2D(image,tex);}'
         )
       );
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Cannot link perspective preview');
-      position = gl.getAttribLocation(program, 'position');
-      uv = gl.getAttribLocation(program, 'uv');
-      matrix = gl.getUniformLocation(program, 'matrix');
-      box = gl.getUniformLocation(program, 'box');
-      textureUniform = gl.getUniformLocation(program, 'image');
-      const buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.enableVertexAttribArray(position);
-      gl.enableVertexAttribArray(uv);
-      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 16, 0);
-      gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 16, 8);
+      ctx.linkProgram(prog);
+      if (!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) throw new Error('Cannot link perspective preview');
+      position = ctx.getAttribLocation(prog, 'position');
+      uv = ctx.getAttribLocation(prog, 'uv');
+      matrix = ctx.getUniformLocation(prog, 'matrix');
+      box = ctx.getUniformLocation(prog, 'box');
+      textureUniform = ctx.getUniformLocation(prog, 'image');
+      const buffer = ctx.createBuffer();
+      ctx.bindBuffer(ctx.ARRAY_BUFFER, buffer);
+      ctx.enableVertexAttribArray(position);
+      ctx.enableVertexAttribArray(uv);
+      ctx.vertexAttribPointer(position, 2, ctx.FLOAT, false, 16, 0);
+      ctx.vertexAttribPointer(uv, 2, ctx.FLOAT, false, 16, 8);
       canvas.addEventListener('webglcontextlost', ev => {
         ev.preventDefault();
         failed = true;
@@ -116,23 +122,25 @@ const PerspectivePreviewExports = (function () {
    */
   function getSource(l, opts, markup) {
     // the layer at the origin, without its identity, placement or warp
-    /** @type {Livery.Layer} */
-    const plain = {
-      ...l,
-      id: undefined,
-      name: undefined,
-      x: 0,
-      y: 0,
-      rotation: 0,
-      ...M.fitValues(),
-      ...M.pinchValues(),
-      affine: undefined,
-      projective: undefined,
-      groupPose: undefined,
-      groupId: undefined,
-      groupName: undefined,
-      opacity: 1
-    };
+    // id and name are left out on purpose (JSON drops undefined)
+    const plain = /** @type {Livery.Layer} */ (
+      /** @type {unknown} */ ({
+        ...l,
+        id: undefined,
+        name: undefined,
+        x: 0,
+        y: 0,
+        rotation: 0,
+        ...M.fitValues(),
+        ...M.pinchValues(),
+        affine: undefined,
+        projective: undefined,
+        groupPose: undefined,
+        groupId: undefined,
+        groupName: undefined,
+        opacity: 1
+      })
+    );
     const key = JSON.stringify([plain, !!opts.effects]),
       owner = (l.id || 'draft') + ':' + !!opts.effects,
       previous = owners.get(owner);
@@ -140,7 +148,7 @@ const PerspectivePreviewExports = (function () {
       const obsolete = entries.get(previous);
       if (obsolete) {
         entries.delete(previous);
-        if (obsolete.texture) gl.deleteTexture(obsolete.texture);
+        if (obsolete.texture) gl?.deleteTexture(obsolete.texture);
         totalBytes -= obsolete.bytes || 0;
       }
     }
@@ -163,7 +171,7 @@ const PerspectivePreviewExports = (function () {
       const oldest = entries.entries().next().value;
       if (!oldest || performance.now() - oldest[1].lastUse < 2000) return { status: 'fallback' };
       entries.delete(oldest[0]);
-      if (oldest[1].texture) gl.deleteTexture(oldest[1].texture);
+      if (oldest[1].texture) gl?.deleteTexture(oldest[1].texture);
       totalBytes -= oldest[1].bytes || 0;
     }
     entry = { bounds: b, status: 'loading', outputs: new Map(), bytes, lastUse: performance.now() };
@@ -182,18 +190,21 @@ const PerspectivePreviewExports = (function () {
     image
       .decode()
       .then(() => {
-        if (failed || entries.get(key) !== entry) return;
-        const texture = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        // a lost context sets failed and clears gl
+        const context = gl;
+        if (failed || !context || entries.get(key) !== entry) return;
+        const texture = context.createTexture();
+        if (!texture) throw new Error('No texture'); // reported as failed below
+        context.bindTexture(context.TEXTURE_2D, texture);
+        context.pixelStorei(context.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, image);
         for (const [param, value] of [
-          [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
-          [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-          [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+          [context.TEXTURE_MIN_FILTER, context.LINEAR],
+          [context.TEXTURE_MAG_FILTER, context.LINEAR],
+          [context.TEXTURE_WRAP_S, context.CLAMP_TO_EDGE],
+          [context.TEXTURE_WRAP_T, context.CLAMP_TO_EDGE]
         ])
-          gl.texParameteri(gl.TEXTURE_2D, param, value);
+          context.texParameteri(context.TEXTURE_2D, param, value);
         entry.texture = texture;
         entry.status = 'ready';
         notify();
@@ -214,10 +225,12 @@ const PerspectivePreviewExports = (function () {
    */
   function render(l, m, opts, markup) {
     if (!init()) return null;
+    // init() succeeded, so the context is set
+    const context = /** @type {WebGLRenderingContext} */ (gl);
     const entry = getSource(l, opts, markup);
     if (entry.status !== 'ready') return null;
     const key = JSON.stringify(m);
-    if (entry.outputs.has(key)) return entry.outputs.get(key);
+    if (entry.outputs.has(key)) return /** @type {PerspectiveOutput} */ (entry.outputs.get(key));
     try {
       const b = entry.bounds,
         corners = [
@@ -231,28 +244,29 @@ const PerspectivePreviewExports = (function () {
       const scale = Math.min(2, 2048 / Math.max(bounds.w, bounds.h));
       canvas.width = Math.max(2, Math.ceil(bounds.w * scale));
       canvas.height = Math.max(2, Math.ceil(bounds.h * scale));
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.useProgram(program);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      context.viewport(0, 0, canvas.width, canvas.height);
+      context.useProgram(program);
+      context.clearColor(0, 0, 0, 0);
+      context.clear(context.COLOR_BUFFER_BIT);
       // Perspective-correct texture interpolation maps the original editable artwork in one draw.
-      gl.bufferData(
-        gl.ARRAY_BUFFER,
+      context.bufferData(
+        context.ARRAY_BUFFER,
         new Float32Array([b.x, b.y, 0, 0, b.x + b.w, b.y, 1, 0, b.x, b.y + b.h, 0, 1, b.x + b.w, b.y + b.h, 1, 1]),
-        gl.DYNAMIC_DRAW
+        context.DYNAMIC_DRAW
       );
       const h = M.homogeneous(m),
         sign = h[6] * (b.x + b.w / 2) + h[7] * (b.y + b.h / 2) + h[8] < 0 ? -1 : 1;
-      gl.uniformMatrix3fv(
+      context.uniformMatrix3fv(
         matrix,
         false,
         new Float32Array([h[0], h[3], h[6], h[1], h[4], h[7], h[2], h[5], h[8]].map(v => v * sign))
       );
-      gl.uniform4f(box, bounds.x, bounds.y, bounds.w, bounds.h);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, entry.texture);
-      gl.uniform1i(textureUniform, 0);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      context.uniform4f(box, bounds.x, bounds.y, bounds.w, bounds.h);
+      context.activeTexture(context.TEXTURE0);
+      // a ready entry always has its texture
+      context.bindTexture(context.TEXTURE_2D, /** @type {WebGLTexture} */ (entry.texture));
+      context.uniform1i(textureUniform, 0);
+      context.drawArrays(context.TRIANGLE_STRIP, 0, 4);
       const result = { bounds, href: canvas.toDataURL('image/png') };
       entry.outputs.set(key, result);
       while (entry.outputs.size > 2) entry.outputs.delete(entry.outputs.keys().next().value);

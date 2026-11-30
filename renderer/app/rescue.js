@@ -91,7 +91,7 @@ async function rescueChoose() {
     note.textContent = 'Livery does not know your backups folder. Point at it to see your backups.';
     button.textContent = 'Find my backups…';
     button.onclick = () => rescueFindFolder();
-  } else if (!rescueBackups.length) {
+  } else if (!rescueBackups?.length) {
     note.textContent = `No backups in ${rescueFolder}. Point at another folder, or open a backup file.`;
     button.textContent = 'Another folder…';
     button.onclick = () => rescueFindFolder();
@@ -104,16 +104,20 @@ async function rescueFindFolder() {
   const folder = await window.desktop.chooseBackupFolder().catch(/** @returns {null} */ () => null);
   if (!folder) return;
   rescueFolder = folder;
-  rescueBackups = await window.desktop.listBackups(folder).catch(/** @returns {GarageFileInfo[]} */ () => []);
-  if (!rescueBackups.length) return toast('No Livery backups in that folder.');
+  const backups = /** @type {GarageFileInfo[]} */ (
+    await window.desktop.listBackups(folder).catch(/** @returns {GarageFileInfo[]} */ () => [])
+  );
+  rescueBackups = backups;
+  if (!backups.length) return toast('No Livery backups in that folder.');
   rescueList();
 }
 function rescueList() {
-  rescuePick = rescueBackups[0]?.name || null;
+  const backups = rescueBackups || [];
+  rescuePick = backups[0]?.name || null;
   rescueOpen(
     'Choose a backup',
     `From ${rescueFolder}`,
-    `<div class="rs-list" role="radiogroup">${rescueBackups
+    `<div class="rs-list" role="radiogroup">${backups
       .map(
         (b, i) =>
           `<label class="rs-backup"><input type="radio" name="rescue-backup" value="${e(b.name)}" ${i === 0 ? 'checked' : ''}><span class="rs-grow"><b>${e(rescueWhen(b.modified))}</b><small class="mono">${e(b.name)} · ${rescueSize(b.size)}</small></span>${i === 0 ? '<span class="rs-chip">newest</span>' : ''}</label>`

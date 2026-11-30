@@ -39,11 +39,12 @@ function mmReadout(l) {
   return `<p class="note mm-readout">≈ ${formatMm(b.w * mm)} × ${formatMm(b.h * mm)} mm on the real car</p>`;
 }
 document.addEventListener('change', ev => {
-  if (eventField(ev).id !== 'real-width' || !project) return;
+  const view = activeView();
+  if (eventField(ev).id !== 'real-width' || !project || !view) return;
   const value = Number(eventField(ev).value);
   mutate(() => {
-    if (value > 0) activeView().realWidthMm = M.number(value, 0, 1, 3000);
-    else delete activeView().realWidthMm;
+    if (value > 0) view.realWidthMm = M.number(value, 0, 1, 3000);
+    else delete view.realWidthMm;
   });
   toast(value > 0 ? `Real width set: ${formatMm(value)} mm.` : 'Real size cleared.');
 });
@@ -100,15 +101,15 @@ function openPaintCatalogue(opts = {}) {
   $('#dialog').classList.add('paint-dialog');
   $('#paint-search').oninput = renderPaintList;
   $('#paint-brand').onchange = () => {
-    paintBrand = $('#paint-brand').value;
+    paintBrand = /** @type {HTMLSelectElement} */ ($('#paint-brand')).value;
     renderPaintList();
   };
   $('#my-paint-save').onclick = () => {
     const paint = {
-      brand: M.name($('#my-paint-brand').value.trim(), 'My paint').slice(0, 40),
-      code: $('#my-paint-code').value.trim().slice(0, 30),
-      name: $('#my-paint-name').value.trim().slice(0, 60),
-      hex: M.colour($('#my-paint-hex').value, '#ffffff')
+      brand: M.name(/** @type {HTMLInputElement} */ ($('#my-paint-brand')).value.trim(), 'My paint').slice(0, 40),
+      code: /** @type {HTMLInputElement} */ ($('#my-paint-code')).value.trim().slice(0, 30),
+      name: /** @type {HTMLInputElement} */ ($('#my-paint-name')).value.trim().slice(0, 60),
+      hex: M.colour(/** @type {HTMLInputElement} */ ($('#my-paint-hex')).value, '#ffffff')
     };
     if (!paint.code && !paint.name) return toast('Give the paint a code or a name.');
     setPreference('customPaints', [...customPaints(), paint].slice(0, 300));
@@ -185,7 +186,8 @@ document.addEventListener('click', ev => {
   }
   const own = eventClosest(ev, '[data-paint-own]');
   if (own) {
-    setOwned(own.dataset.paintOwn, !ownedPaints().has(own.dataset.paintOwn));
+    const ref = /** @type {string} */ (own.dataset.paintOwn);
+    setOwned(ref, !ownedPaints().has(ref));
     renderPaintList();
     return;
   }
@@ -207,7 +209,7 @@ document.addEventListener('click', ev => {
   // A real paint chosen for the selection becomes one of the livery colours.
   if (!liveryColour(paint.hex) && liveryColours().length < M.PALETTE_SIZE)
     mutate(() => setLiveryColours([...liveryColours(), { name: paint.name || label, hex: paint.hex, ref: label }]));
-  else if (liveryColour(paint.hex) && !liveryColour(paint.hex).ref) changeLiveryColour(paint.hex, { ref: label });
+  else if (liveryColour(paint.hex) && !liveryColour(paint.hex)?.ref) changeLiveryColour(paint.hex, { ref: label });
   toast('Paint chosen: ' + label + '.');
 });
 
@@ -223,7 +225,7 @@ const lightness = hex => {
  * @param {Livery.Project} [p]
  * @returns {WorkshopPaintStep[]}
  */
-function paintingSteps(p = project) {
+function paintingSteps(p = openProject()) {
   const steps = /** @type {Map<string, WorkshopPaintStep>} */ (new Map()),
     add = (/** @type {string} */ hex, /** @type {string | undefined} */ ref, /** @type {string} */ use) => {
       if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return;
@@ -242,8 +244,11 @@ function paintingSteps(p = project) {
     for (const l of list || []) {
       if (l.visible === false || ['image', 'vector'].includes(l.kind)) continue;
       add(l.fill, l.paintRef, `${l.name} (${M.LABELS[k]})`);
+      // Lines always have stripes (the model checks this on load).
       if (l.kind === 'line')
-        l.lineStripes.forEach((s, i) => s.colour && add(s.colour, '', `${l.name} stripe ${i + 1} (${M.LABELS[k]})`));
+        /** @type {Livery.LineStripe[]} */ (l.lineStripes).forEach(
+          (s, i) => s.colour && add(s.colour, '', `${l.name} stripe ${i + 1} (${M.LABELS[k]})`)
+        );
       const outline = M.outlineValues(l),
         shadow = M.shadowValues(l);
       if (outline.outlineColour) add(outline.outlineColour, '', `${l.name} outline (${M.LABELS[k]})`);
@@ -263,7 +268,8 @@ function isolateColour(p, colour, blank = '#e4e8ec', ink = null) {
   const c = M.snapshotCopy(p),
     keep = (/** @type {string | undefined} */ hex) => String(hex || '').toLowerCase() === colour;
   /** @param {string | undefined} hex */
-  const paint = hex => (keep(hex) ? ink || hex : blank);
+  // A kept colour is never empty: it equals `colour`.
+  const paint = hex => (keep(hex) ? ink || /** @type {string} */ (hex) : blank);
   c.base = paint(c.base);
   delete c.fillType;
   delete c.gradient;
@@ -312,7 +318,7 @@ function usesColourInView(p, k, colour) {
     )
   );
 }
-function paintingOrderHTML(p = project) {
+function paintingOrderHTML(p = openProject()) {
   const steps = paintingSteps(p),
     views = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => p.template.views[k]),
     decals = Object.values(p.views)
@@ -340,23 +346,25 @@ const PAINTING_ORDER_CSS =
 // Masks (one page per colour, the sprayed areas solid black) and the full
 // design, printed at the real size set for the view, with a 50 mm check bar.
 function trueSizeDialog() {
-  if (!project || !activeView()) return;
+  const p = project;
+  if (!p || !activeView()) return;
   // M.mmPerUnit, not viewMm: viewMm(undefined) would fall back to the active view.
-  const views = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => M.mmPerUnit(project.template.views[k]));
+  const views = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => M.mmPerUnit(p.template.views[k]));
   if (!views.length)
     return toast('Set the real width of a view first (Workshop & reuse → Real size), then print at true size.');
   openDialog(
     'Print at true size',
     'Masking templates and the design at the real size of your car, for cutting tape or checking decals.',
-    `<div class="rvpage"><div class="rvsettings"><details class="inspector-folder rvfold" open><summary>Pages</summary><div class="rvfields"><div class="field"><label for="true-view">View</label><select id="true-view">${views.map(k => `<option value="${k}" ${k === currentView ? 'selected' : ''}>${M.LABELS[k]} view · ${formatMm(project.template.views[k].realWidthMm)} mm wide</option>`).join('')}</select></div><label class="checkbox-line"><input id="true-masks" type="checkbox" checked>One masking template per colour</label><label class="checkbox-line"><input id="true-design" type="checkbox" checked>The full design</label></div></details><p class="note">Print at 100% (no "fit to page"). Measure the 50 mm bar to check the scale.</p></div><section class="rvpreview"><header class="rvprevhead"><div><strong>Preview</strong><span>The pages of the PDF</span></div></header><div class="ts-pages" id="true-preview"></div><p class="note rvprevnote" id="true-info" role="status"></p></section></div>`,
+    `<div class="rvpage"><div class="rvsettings"><details class="inspector-folder rvfold" open><summary>Pages</summary><div class="rvfields"><div class="field"><label for="true-view">View</label><select id="true-view">${views.map(k => `<option value="${k}" ${k === currentView ? 'selected' : ''}>${M.LABELS[k]} view · ${formatMm(Number(p.template.views[k]?.realWidthMm))} mm wide</option>`).join('')}</select></div><label class="checkbox-line"><input id="true-masks" type="checkbox" checked>One masking template per colour</label><label class="checkbox-line"><input id="true-design" type="checkbox" checked>The full design</label></div></details><p class="note">Print at 100% (no "fit to page"). Measure the 50 mm bar to check the scale.</p></div><section class="rvpreview"><header class="rvprevhead"><div><strong>Preview</strong><span>The pages of the PDF</span></div></header><div class="ts-pages" id="true-preview"></div><p class="note rvprevnote" id="true-info" role="status"></p></section></div>`,
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="true-export">Save PDF</button>`
   );
   $('#dialog').classList.add('monitor-dialog');
   // The preview draws the same pages the PDF will hold, small.
   const refresh = () => {
     const key = /** @type {Livery.ViewName} */ ($('#true-view').value),
-      pages = trueSizePages(project, key, { masks: $('#true-masks').checked, design: $('#true-design').checked }),
-      b = project.template.views[key].bounds;
+      pages = trueSizePages(p, key, { masks: $('#true-masks').checked, design: $('#true-design').checked }),
+      // The list only holds measured views, so the view has bounds.
+      b = /** @type {Livery.Box} */ (p.template.views[key]?.bounds);
     $('#true-preview').innerHTML = pages.length
       ? pages
           .map(
@@ -366,7 +374,7 @@ function trueSizeDialog() {
           .join('')
       : '<p class="note">Choose masks, the design, or both.</p>';
     $('#true-info').textContent = pages.length
-      ? `${pages.length} ${pages.length === 1 ? 'page' : 'pages'} · ${trueSizePaper(project, key)} · preview, not to scale`
+      ? `${pages.length} ${pages.length === 1 ? 'page' : 'pages'} · ${trueSizePaper(p, key)} · preview, not to scale`
       : '';
   };
   for (const id of ['true-view', 'true-masks', 'true-design']) $('#' + id).onchange = refresh;
@@ -377,10 +385,10 @@ function trueSizeDialog() {
       design = $('#true-design').checked;
     if (!masks && !design) return toast('Choose masks, the design, or both.');
     closeDialog();
-    const html = await preparePrintableReport(trueSizeHTML(project, key, { masks, design }));
+    const html = await preparePrintableReport(trueSizeHTML(p, key, { masks, design }));
     if (window.desktop) {
-      if (await window.desktop.exportPDF({ name: project.name + ' true size', html })) toast('True-size PDF saved.');
-    } else download(new Blob([html], { type: 'text/html' }), project.name + '-true-size.html');
+      if (await window.desktop.exportPDF({ name: p.name + ' true size', html })) toast('True-size PDF saved.');
+    } else download(new Blob([html], { type: 'text/html' }), p.name + '-true-size.html');
   };
 }
 // The pages of a true-size PDF: the full design and one mask per colour. The PDF and the
@@ -410,10 +418,12 @@ function trueSizePages(p, key, { masks = true, design = true } = {}) {
  * @param {Livery.ViewName} key
  */
 function trueSizePaper(p, key) {
-  const view = p.template.views[key],
-    mm = M.mmPerUnit(view),
-    width = view.bounds.w * mm,
-    height = view.bounds.h * mm;
+  // Only measured views are printed at true size, so the view, its bounds and its size are there.
+  const view = /** @type {Livery.CarView} */ (p.template.views[key]),
+    mm = /** @type {number} */ (M.mmPerUnit(view)),
+    bounds = /** @type {Livery.Box} */ (view.bounds),
+    width = bounds.w * mm,
+    height = bounds.h * mm;
   return width <= 270 && height <= 180
     ? 'A4 landscape'
     : width <= 400 && height <= 270
@@ -426,9 +436,10 @@ function trueSizePaper(p, key) {
  * @param {{ masks?: boolean, design?: boolean }} [options]
  */
 function trueSizeHTML(p, key, { masks = true, design = true } = {}) {
-  const view = p.template.views[key],
-    mm = M.mmPerUnit(view),
-    b = view.bounds,
+  // Only measured views are printed at true size, so the view, its bounds and its size are there.
+  const view = /** @type {Livery.CarView} */ (p.template.views[key]),
+    mm = /** @type {number} */ (M.mmPerUnit(view)),
+    b = /** @type {Livery.Box} */ (view.bounds),
     width = b.w * mm,
     height = b.h * mm,
     page = trueSizePaper(p, key),
@@ -451,8 +462,9 @@ function decalUnits() {
   const units = /** @type {Map<string, Livery.Layer[]>} */ (new Map());
   for (const l of chosen) {
     const key = l.groupId && chosen.filter(a => a.groupId === l.groupId).length > 1 ? 'g:' + l.groupId : l.id;
-    if (!units.has(key)) units.set(key, []);
-    units.get(key).push(l);
+    const unit = units.get(key);
+    if (unit) unit.push(l);
+    else units.set(key, [l]);
   }
   return [...units.values()];
 }
@@ -502,10 +514,12 @@ async function sendToDecals() {
 
 // ------------------------------------------------------- Photo tracing aids
 document.addEventListener('input', ev => {
-  if (eventField(ev).id !== 'photo-opacity' || !activeView()?.photo) return;
-  activeView().photoOpacity = M.number(eventField(ev).value, 65, 10, 100) / 100;
+  const view = activeView();
+  if (eventField(ev).id !== 'photo-opacity' || !view?.photo) return;
+  const opacity = M.number(eventField(ev).value, 65, 10, 100) / 100;
+  view.photoOpacity = opacity;
   const output = /** @type {Element} */ (ev.target).previousElementSibling;
-  if (output?.tagName === 'OUTPUT') output.textContent = Math.round(activeView().photoOpacity * 100) + '%';
+  if (output?.tagName === 'OUTPUT') output.textContent = Math.round(opacity * 100) + '%';
   renderCanvas();
 });
 document.addEventListener('change', ev => {
@@ -514,8 +528,9 @@ document.addEventListener('change', ev => {
 function addCentreGuide() {
   const v = activeView();
   if (!v) return;
-  const b = v.photo || v.bounds,
-    x = b.x + b.w / 2;
+  const b = v.photo || v.bounds;
+  if (!b) return;
+  const x = b.x + b.w / 2;
   mutate(() => {
     const g = viewGuides(true);
     if (!g.x.some(value => Math.abs(value - x) < 0.5)) g.x.push(x);

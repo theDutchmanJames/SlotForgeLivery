@@ -32,7 +32,7 @@
     async digest(text) {
       if (this.hashes.has(text)) {
         // Recently used bodies stay at the end, so the oldest are dropped first.
-        const known = this.hashes.get(text);
+        const known = /** @type {string} */ (this.hashes.get(text));
         this.hashes.delete(text);
         this.hashes.set(text, known);
         return known;
@@ -128,7 +128,8 @@
           force ||
           parts.at(-2) === 'views' ||
           (!Array.isArray(v) &&
-            (typeof v.id === 'string' || ['template', 'vectorSource', 'layer', 'settings'].includes(parts.at(-1))));
+            (typeof v.id === 'string' ||
+              ['template', 'vectorSource', 'layer', 'settings'].includes(/** @type {string} */ (parts.at(-1)))));
         if (separate) {
           const key = JSON.stringify([owner, ...parts]);
           nodes.set(key, JSON.stringify(body));
@@ -194,7 +195,7 @@
     function node(key, depth) {
       if (depth > 128 || visiting.has(key) || !nodes.has(key)) throw Error('Missing or circular library record.');
       visiting.add(key);
-      const result = visit(JSON.parse(nodes.get(key)), depth + 1);
+      const result = visit(JSON.parse(/** @type {string} */ (nodes.get(key))), depth + 1);
       visiting.delete(key);
       return result;
     }

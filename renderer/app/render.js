@@ -170,7 +170,7 @@ function renderCanvas() {
       markup += `<path class="pen-guide" d="${M.pathData(drawPoints, false)}"/>`;
     } else markup += `<path class="trace-preview" d="${M.pathData(drawPoints, closeSnap)}"/>`;
     if (penCursor && !closeSnap && !drag)
-      markup += `<path class="pen-guide" d="${M.pathData([drawPoints.at(-1), penCursor], false)}"/>`;
+      markup += `<path class="pen-guide" d="${M.pathData([/** @type {Livery.Point} */ (drawPoints.at(-1)), penCursor], false)}"/>`;
     markup += pathControls(drawPoints, false);
     if (closeSnap)
       markup += `<circle class="close-snap" cx="${drawPoints[0].x}" cy="${drawPoints[0].y}" r="${screenUnits(10)}"/>`;
@@ -185,13 +185,14 @@ function renderCanvas() {
     ['over', canvasParts.over],
     ['selection', markup]
   ]) {
-    const node = art.querySelector('[data-canvas-' + name + ']');
+    // The four groups are made just above.
+    const node = /** @type {Element} */ (art.querySelector('[data-canvas-' + name + ']'));
     if (node._markup !== value) {
       node.innerHTML = value;
       node._markup = value;
     }
   }
-  const stack = art.querySelector('[data-canvas-art]');
+  const stack = /** @type {Element} */ (art.querySelector('[data-canvas-art]'));
   stack.setAttribute('mask', canvasParts.artMask || 'none');
   stack.setAttribute('opacity', canvasParts.artOpacity || '1');
   const existing = new Map(
@@ -215,7 +216,8 @@ function renderCanvas() {
   // Zooming during a pan commits the camera and starts the next movement here.
   if (drag?.kind === 'pan') {
     drag.box = { ...viewBox };
-    drag.start = { ...drag.last };
+    // A pan drag always has a last position.
+    drag.start = { .../** @type {Livery.Point} */ (drag.last) };
     const rect = art.getBoundingClientRect();
     drag.scale = Math.min(rect.width / viewBox.w, rect.height / viewBox.h);
   }
@@ -235,8 +237,9 @@ function renderViews() {
     renderCompare();
     return;
   }
-  const have = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => project.template.views[k]),
-    missing = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => !project.template.views[k]),
+  const open = project,
+    have = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => open.template.views[k]),
+    missing = /** @type {Livery.ViewName[]} */ (M.VIEWS).filter(k => !open.template.views[k]),
     signature = project.id + '|' + have.join() + '|' + missing.join();
   let stale = false;
   if (strip._signature !== signature) {
@@ -282,7 +285,7 @@ function renderViews() {
  * @param {Livery.ViewName} key
  */
 function paintThumbnail(slot, key) {
-  const markup = V.standalone(project, key, 'thumb-' + key, {
+  const markup = V.standalone(openProject(), key, 'thumb-' + key, {
       preview: true,
       live: true,
       effects: store.settings?.paintPreview !== false
@@ -302,8 +305,10 @@ function refreshThumbnails() {
 }
 function resetViewSelection(keepMode = false) {
   const hadView = !!activeView();
-  if (!activeView())
-    currentView = /** @type {Livery.ViewName[]} */ (M.VIEWS).find(k => project.template.views[k]) || 'left';
+  if (!activeView()) {
+    const views = openProject().template.views;
+    currentView = /** @type {Livery.ViewName[]} */ (M.VIEWS).find(k => views[k]) || 'left';
+  }
   selected = null;
   selectedPaint = null;
   selectedRegion = null;
@@ -314,7 +319,8 @@ function resetViewSelection(keepMode = false) {
   closeSnap = false;
   drag = null;
   tool = 'select';
-  if (!keepMode || !hadView) preparing = !!activeView() && !activeView().regions.some(r => r.role === 'body');
+  const view = activeView();
+  if (!keepMode || !hadView) preparing = !!view && !view.regions.some(r => r.role === 'body');
   defaultPaintSelection();
 }
 /** @param {string} key A view name from the page. */
@@ -331,10 +337,11 @@ function removeProjectView(key) {
   );
   $('#remove-view-confirm').onclick = () => {
     closeDialog();
-    if (project?.id !== owner || !project.template.views[/** @type {Livery.ViewName} */ (key)]) return;
+    const p = project;
+    if (p?.id !== owner || !p.template.views[/** @type {Livery.ViewName} */ (key)]) return;
     mutate(() => {
-      delete project.template.views[/** @type {Livery.ViewName} */ (key)];
-      project.views[/** @type {Livery.ViewName} */ (key)] = [];
+      delete p.template.views[/** @type {Livery.ViewName} */ (key)];
+      p.views[/** @type {Livery.ViewName} */ (key)] = [];
       if (currentView === key) resetViewSelection();
     });
     toast(`${M.LABELS[/** @type {Livery.ViewName} */ (key)]} view removed. Undo restores its drawing and artwork.`);

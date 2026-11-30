@@ -12,8 +12,10 @@ const CAR_SCALES = ['1:32', '1:24', '1:43', 'HO', 'Other'],
  * @returns {Livery.Settings[K]}
  */
 const pref = (key, fallback) => store.settings?.[key] ?? fallback;
+/** @returns {number} */
 function undoLimit() {
-  return UNDO_CHOICES.includes(pref('undoSteps')) ? pref('undoSteps') : 60;
+  const steps = pref('undoSteps');
+  return steps !== undefined && UNDO_CHOICES.includes(steps) ? steps : 60;
 }
 /**
  * @template {keyof Livery.Settings} K
@@ -38,8 +40,8 @@ function studioPreferencesHTML() {
   <div class="pref-grid"><div class="field"><label for="pref-scale">Scale for new cars</label><select id="pref-scale">${CAR_SCALES.map(s => `<option ${pref('defaultScale', '1:32') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
   <div class="field"><label for="pref-undo">Undo steps</label><select id="pref-undo">${UNDO_CHOICES.map(n => `<option value="${n}" ${undoLimit() === n ? 'selected' : ''}>${n}</option>`).join('')}</select><small class="note">More steps use more memory with large images.</small></div></div>
   ${preferenceToggle('pref-preview', 'Finish preview', 'Show subtle gloss, metallic and pearl cues on the canvas.', pref('paintPreview', true) !== false)}
-  ${preferenceToggle('pref-snap', 'Snap on start', 'Start with Snap switched on.', pref('snapDefault', false))}
-  ${preferenceToggle('pref-grid', 'Grid on start', 'Start with the Grid visible.', pref('gridDefault', false))}
+  ${preferenceToggle('pref-snap', 'Snap on start', 'Start with Snap switched on.', !!pref('snapDefault', false))}
+  ${preferenceToggle('pref-grid', 'Grid on start', 'Start with the Grid visible.', !!pref('gridDefault', false))}
   ${preferenceToggle('pref-hints', 'Step-by-step tips', 'Show the next step in the corner of the canvas.', pref('showHints', true) !== false)}
   <button id="pref-reset-hints" data-row-label="Tips you closed" ${(pref('hintsDismissed', []) || []).length ? '' : 'disabled'}>Show dismissed tips again</button></section>`;
 }
@@ -70,11 +72,12 @@ document.addEventListener('change', ev => {
   toast('Preference saved.');
 });
 document.addEventListener('click', ev => {
-  if (eventClosest(ev, '#pref-reset-hints')) {
+  const reset = eventClosest(ev, '#pref-reset-hints');
+  if (reset) {
     setPreference('hintsDismissed', []);
     setPreference('showHints', true);
     $('#pref-hints').checked = true;
-    eventClosest(ev, '#pref-reset-hints').disabled = true;
+    reset.disabled = true;
     toast('Tips will show again.');
   }
 });
@@ -106,18 +109,18 @@ function settingsStatus(id) {
 function settingsRailEntries() {
   document
     .querySelectorAll('#settings-page [data-settings-section]')
-    .forEach(t => (t.hidden = !document.getElementById(t.dataset.settingsSection)));
+    .forEach(t => (t.hidden = !document.getElementById(t.dataset.settingsSection ?? '')));
 }
 function refreshSettingsRail() {
   document.querySelectorAll('#settings-page [data-settings-section]').forEach(b => {
     const status = b.querySelector('.ss-status');
-    if (status) status.textContent = settingsStatus(b.dataset.settingsSection);
+    if (status) status.textContent = settingsStatus(b.dataset.settingsSection ?? '');
   });
   // Keep each segmented choice in step with its list, also when code set the list.
   document.querySelectorAll('#settings-page .ss-seg > button').forEach(b => {
     b.setAttribute(
       'aria-pressed',
-      String(/** @type {PageElement} */ (document.getElementById(b.dataset.segFor))?.value === b.dataset.value)
+      String(/** @type {PageElement} */ (document.getElementById(b.dataset.segFor ?? ''))?.value === b.dataset.value)
     );
   });
 }
@@ -197,7 +200,7 @@ function settingsSheet() {
   if (back) {
     back.classList.add('ss-tool');
     back.innerHTML = icon('back') + '<span>Back to Paint Studio</span>';
-    rail.querySelector('.ss-tools').append(back);
+    /** @type {PageElement} */ (rail.querySelector('.ss-tools')).append(back);
   }
   content.querySelector('.settings-heading')?.remove();
   content.replaceChildren(rail, canvas);
@@ -210,7 +213,7 @@ function settingsSheet() {
   tabs.forEach(
     t =>
       (t.onclick = () => {
-        mark(t.dataset.settingsSection);
+        mark(t.dataset.settingsSection ?? '');
         $('#' + t.dataset.settingsSection)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       })
   );

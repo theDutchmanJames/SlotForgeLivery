@@ -12,6 +12,8 @@
     "types": ["node"],
     "skipLibCheck": false,
     "strict": false,
+    // A value that can be null or undefined must be checked before it is used.
+    "strictNullChecks": true,
     // Every parameter and variable here needs a known type (renderer/model.js and
     // renderer/storage-codec.js are checked here too, as they also run under Node).
     "noImplicitAny": true,

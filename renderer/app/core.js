@@ -23,6 +23,15 @@ function reportError(error) {
   console.error(error);
   toast(error.message || String(error));
 }
+/**
+ * The open project, for code that only runs while a car is open (the Paint
+ * Studio, its dialogs and tools). Throws a clear error when none is open.
+ * @returns {Livery.Project}
+ */
+function openProject() {
+  if (!project) throw new Error('Open or create a car project first.');
+  return project;
+}
 function activeView() {
   return project?.template.views[currentView];
 }
@@ -30,14 +39,14 @@ function layers() {
   return project?.views[currentView] || [];
 }
 function selection() {
-  if (multiSelected.size > 1 && multiSelected.has(selected)) return undefined;
+  if (multiSelected.size > 1 && selected !== null && multiSelected.has(selected)) return undefined;
   return layers().find(l => l.id === selected);
 }
 function region() {
   return activeView()?.regions.find(r => r.id === selectedRegion);
 }
 function snapshot() {
-  return M.snapshotCopy(project);
+  return M.snapshotCopy(openProject());
 }
 function record() {
   if (project) {
@@ -50,10 +59,11 @@ function changed() {
   if (project) {
     syncPairs();
     project.updated = new Date().toISOString();
-    const i = store.projects.findIndex(p => p.id === project.id);
-    if (i >= 0) store.projects[i] = project;
-    else store.projects.push(project);
-    store.current = project.id;
+    const open = project,
+      i = store.projects.findIndex(p => p.id === open.id);
+    if (i >= 0) store.projects[i] = open;
+    else store.projects.push(open);
+    store.current = open.id;
   }
   scheduleSave();
 }

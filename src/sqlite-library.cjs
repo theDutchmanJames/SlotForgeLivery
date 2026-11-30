@@ -39,10 +39,12 @@ class SQLiteLibrary {
   }
   /** @param {string} text */
   sql(text) {
-    let cache = statements.get(this.db);
-    if (!cache) statements.set(this.db, (cache = new Map()));
+    // Only used while the library is open.
+    const db = /** @type {DatabaseSync} */ (this.db);
+    let cache = statements.get(db);
+    if (!cache) statements.set(db, (cache = new Map()));
     let statement = cache.get(text);
-    if (!statement) cache.set(text, (statement = this.db.prepare(text)));
+    if (!statement) cache.set(text, (statement = db.prepare(text)));
     return statement;
   }
   // fresh: always read and verify from disk (backups and exports), so damage
@@ -53,7 +55,7 @@ class SQLiteLibrary {
    * @returns {string}
    */
   readBlob(hash, message, fresh = false) {
-    if (!fresh && this.media.has(hash)) return this.media.get(hash);
+    if (!fresh && this.media.has(hash)) return /** @type {string} */ (this.media.get(hash));
     const row = /** @type {Pick<Livery.BlobRow, 'data'>} */ (this.sql('SELECT data FROM blobs WHERE hash=?').get(hash));
     if (!row || digest(row.data) !== hash) throw Error(message);
     const value = JSON.parse(Buffer.from(row.data).toString('utf8'));
@@ -89,8 +91,9 @@ class SQLiteLibrary {
           PRAGMA application_id=${APP_ID};PRAGMA user_version=${VERSION};COMMIT;`);
       }
       if (
-        db.prepare('PRAGMA application_id').get().application_id !== APP_ID ||
-        db.prepare('PRAGMA user_version').get().user_version !== VERSION
+        /** @type {{ application_id: number }} */ (db.prepare('PRAGMA application_id').get()).application_id !==
+          APP_ID ||
+        /** @type {{ user_version: number }} */ (db.prepare('PRAGMA user_version').get()).user_version !== VERSION
       )
         throw Error('Unsupported Livery database. Keep this file and use a compatible app.');
       db.exec('CREATE INDEX IF NOT EXISTS blob_ref_hash ON blob_refs(hash)');
@@ -102,7 +105,10 @@ class SQLiteLibrary {
   }
   /** @returns {number} */
   revision() {
-    return Number(this.sql("SELECT value FROM state WHERE key='revision'").get().value);
+    // A missing row (a damaged file) still throws here, as before.
+    return Number(
+      /** @type {{ value: string }} */ (this.sql("SELECT value FROM state WHERE key='revision'").get()).value
+    );
   }
   /**
    * @param {unknown} hashes from the renderer; checked here
@@ -153,7 +159,7 @@ class SQLiteLibrary {
           false
         );
       } else this.db = this.open();
-      if (this.sql('PRAGMA quick_check').get().quick_check !== 'ok')
+      if (/** @type {{ quick_check: string }} */ (this.sql('PRAGMA quick_check').get()).quick_check !== 'ok')
         throw Error('Library database integrity check failed.');
       this.blocked = false;
       this.refreshSummaries();
@@ -180,7 +186,8 @@ class SQLiteLibrary {
       return !s || !Array.isArray(s.colours);
     });
     if (!stale.length) return 0;
-    this.db.exec('BEGIN IMMEDIATE');
+    const db = /** @type {DatabaseSync} */ (this.db);
+    db.exec('BEGIN IMMEDIATE');
     try {
       for (const { key } of stale) {
         let value;
@@ -197,9 +204,9 @@ class SQLiteLibrary {
           key
         );
       }
-      this.db.exec('COMMIT');
+      db.exec('COMMIT');
     } catch (e) {
-      this.db.exec('ROLLBACK');
+      db.exec('ROLLBACK');
       throw e;
     }
     return stale.length;
@@ -265,7 +272,7 @@ class SQLiteLibrary {
     if (revision !== this.revision()) return false;
     if (typeof data !== 'string' || data.length > 512 * 1024 || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data))
       throw Error('Invalid library thumbnail.');
-    this.db
+    /** @type {DatabaseSync} */ (this.db)
       .prepare('INSERT INTO thumbnails VALUES(?,?) ON CONFLICT(item) DO UPDATE SET data=excluded.data')
       .run(key, data);
     return true;
@@ -277,7 +284,7 @@ class SQLiteLibrary {
   snapshot(previous = false) {
     if (!previous) {
       const data = this.get('$meta', true).value;
-      const rows = this.db
+      const rows = /** @type {DatabaseSync} */ (this.db)
         .prepare("SELECT key,bucket FROM items WHERE bucket<>'$meta' ORDER BY position,key")
         .iterate();
       for (const row of /** @type {Iterable<Livery.ItemRow>} */ (/** @type {unknown} */ (rows)))
@@ -286,17 +293,15 @@ class SQLiteLibrary {
     }
     /** @type {Map<string, Livery.ItemRow>} */
     const items = new Map(
-      /** @type {Livery.ItemRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM items').all())).map(x => [
-        x.key,
-        x
-      ])
+      /** @type {Livery.ItemRow[]} */ (
+        /** @type {unknown} */ (/** @type {DatabaseSync} */ (this.db).prepare('SELECT * FROM items').all())
+      ).map(x => [x.key, x])
     );
     /** @type {Map<string, Livery.NodeRow>} */
     const nodes = new Map(
-      /** @type {Livery.NodeRow[]} */ (/** @type {unknown} */ (this.db.prepare('SELECT * FROM nodes').all())).map(x => [
-        x.key,
-        x
-      ])
+      /** @type {Livery.NodeRow[]} */ (
+        /** @type {unknown} */ (/** @type {DatabaseSync} */ (this.db).prepare('SELECT * FROM nodes').all())
+      ).map(x => [x.key, x])
     );
     /** @type {[string, Map<string, object>][]} */
     const previousTables = [
@@ -321,7 +326,7 @@ class SQLiteLibrary {
       for (const hash of C.refs(JSON.parse(row.data)).blobs)
         if (!blobs.has(hash)) blobs.set(hash, this.readBlob(hash, 'Previous media is damaged.', true));
     if (!items.has('$meta')) throw Error('No previous saved library is available.');
-    const data = C.unpack(items.get('$meta').root, bodies, blobs);
+    const data = C.unpack(/** @type {Livery.ItemRow} */ (items.get('$meta')).root, bodies, blobs);
     for (const row of [...items.values()]
       .filter(x => x.bucket !== '$meta')
       .sort((a, b) => a.position - b.position || a.key.localeCompare(b.key)))
@@ -369,10 +374,14 @@ class SQLiteLibrary {
       items,
       nodes,
       blobs: [...blobs],
-      deleteItems: /** @type {Pick<Livery.ItemRow, 'key'>[]} */ (this.db.prepare('SELECT key FROM items').all())
+      deleteItems: /** @type {Pick<Livery.ItemRow, 'key'>[]} */ (
+        /** @type {DatabaseSync} */ (this.db).prepare('SELECT key FROM items').all()
+      )
         .filter(x => !keys.has(x.key))
         .map(x => x.key),
-      deleteNodes: /** @type {Pick<Livery.NodeRow, 'key'>[]} */ (this.db.prepare('SELECT key FROM nodes').all())
+      deleteNodes: /** @type {Pick<Livery.NodeRow, 'key'>[]} */ (
+        /** @type {DatabaseSync} */ (this.db).prepare('SELECT key FROM nodes').all()
+      )
         .filter(x => !nodeKeys.has(x.key))
         .map(x => x.key)
     };
@@ -488,7 +497,7 @@ class SQLiteLibrary {
       for (const owner of owners) this.sql('DELETE FROM thumbnails WHERE item=?').run(owner);
       for (const owner of owners)
         if (itemGet.get(owner)) {
-          const row = itemGet.get(owner),
+          const row = /** @type {Livery.ItemRow} */ (itemGet.get(owner)),
             all = /** @type {Pick<Livery.NodeRow, 'key' | 'data'>[]} */ (
               this.sql('SELECT key,data FROM nodes WHERE owner=?').all(owner)
             ),
@@ -501,7 +510,7 @@ class SQLiteLibrary {
             seen.add(key);
             const next = new Set(trail);
             next.add(key);
-            for (const ref of C.refs(JSON.parse(map.get(key))).nodes) check(ref, next);
+            for (const ref of C.refs(JSON.parse(/** @type {string} */ (map.get(key)))).nodes) check(ref, next);
           };
           check(row.root);
           if (seen.size !== map.size) throw Error('Unreferenced library record.');

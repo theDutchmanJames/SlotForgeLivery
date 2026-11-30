@@ -73,7 +73,7 @@ function askName(title, initial, onSave) {
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="name-save">Save</button>`
   );
   $('#name-save').onclick = () => {
-    const n = $('#name-input').value.trim();
+    const n = ($('#name-input').value ?? '').trim();
     if (!n) return;
     closeDialog();
     onSave(n);
@@ -116,11 +116,11 @@ function addCarDialog(view = null, replace = false) {
     view
       ? 'Choose the drawing or photo of this view. Next you choose what gets paint.'
       : 'Name the car and choose its drawing. Next you choose what gets paint.',
-    `${setupStepper(1)}<div class="row"><div class="field" style="flex:2"><label for="car-name">Car / template name</label><input id="car-name" value="${view ? e(project.template.name) : ''}" placeholder="e.g. My Porsche 911" maxlength="180" ${view ? 'readonly' : ''}></div><div class="field" style="flex:1"><label for="car-scale">Scale</label><select id="car-scale">${CAR_SCALES.map(s => `<option ${(view ? project?.template.scale : store.settings?.defaultScale || project?.template.scale) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div><div class="field"><label for="car-view">View in this image</label><select id="car-view" ${view ? 'disabled' : ''}>${M.VIEWS.map(k => `<option value="${k}" ${k === (view || 'left') ? 'selected' : ''}>${M.LABELS[/** @type {Livery.ViewName} */ (k)]}</option>`).join('')}</select></div><div class="choice-grid"><button class="choice-card" id="choose-svg">${icon('nodes')}<strong>Import vector artwork</strong><small>SVG, EPS or PDF. Click the panels you want to paint. Create all vector regions only if you need them.</small></button><button class="choice-card" id="choose-photo">${icon('image')}<strong>Trace a photograph</strong><small>PNG, JPG or WebP. Trace the silhouette and important features with points to create a flat template.</small></button>${view ? '' : `<button class="choice-card choice-stock" data-action="showroom">${icon('car')}<strong>A stock car</strong><small>No drawing to hand? Nine ready race cars with four views, already prepared.</small></button>`}</div>${view ? '' : `<p class="note sample-note">No artwork to hand? <button class="link-button" data-action="sample-car">Try the sample car</button></p>`}<p class="note">SVG, EPS and PDF drawings are converted on this computer. A scan or photo is traced by hand.</p>`
+    `${setupStepper(1)}<div class="row"><div class="field" style="flex:2"><label for="car-name">Car / template name</label><input id="car-name" value="${view ? e(openProject().template.name) : ''}" placeholder="e.g. My Porsche 911" maxlength="180" ${view ? 'readonly' : ''}></div><div class="field" style="flex:1"><label for="car-scale">Scale</label><select id="car-scale">${CAR_SCALES.map(s => `<option ${(view ? project?.template.scale : store.settings?.defaultScale || project?.template.scale) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div><div class="field"><label for="car-view">View in this image</label><select id="car-view" ${view ? 'disabled' : ''}>${M.VIEWS.map(k => `<option value="${k}" ${k === (view || 'left') ? 'selected' : ''}>${M.LABELS[/** @type {Livery.ViewName} */ (k)]}</option>`).join('')}</select></div><div class="choice-grid"><button class="choice-card" id="choose-svg">${icon('nodes')}<strong>Import vector artwork</strong><small>SVG, EPS or PDF. Click the panels you want to paint. Create all vector regions only if you need them.</small></button><button class="choice-card" id="choose-photo">${icon('image')}<strong>Trace a photograph</strong><small>PNG, JPG or WebP. Trace the silhouette and important features with points to create a flat template.</small></button>${view ? '' : `<button class="choice-card choice-stock" data-action="showroom">${icon('car')}<strong>A stock car</strong><small>No drawing to hand? Nine ready race cars with four views, already prepared.</small></button>`}</div>${view ? '' : `<p class="note sample-note">No artwork to hand? <button class="link-button" data-action="sample-car">Try the sample car</button></p>`}<p class="note">SVG, EPS and PDF drawings are converted on this computer. A scan or photo is traced by hand.</p>`
   );
   $('#dialog').classList.add('setup-dialog');
   const choose = (/** @type {'svg' | 'photo'} */ kind) => {
-    const n = $('#car-name').value.trim();
+    const n = ($('#car-name').value ?? '').trim();
     if (!n) {
       $('#car-name').focus();
       return toast('Give your car a name first.');
@@ -182,7 +182,7 @@ async function importCar(file) {
   /** @type {Livery.CarView} */
   let view;
   if (p.kind === 'svg') {
-    const ext = file.name.split('.').pop().toLowerCase();
+    const ext = (file.name.split('.').pop() ?? '').toLowerCase();
     if (['eps', 'pdf'].includes(ext)) {
       await importVectorDocument(file, p);
       return;
@@ -227,7 +227,7 @@ async function importVectorDocument(file, p, page = null) {
       `<button data-action="close-dialog">Cancel import</button>`
     );
     const result = await window.desktop.convertVector({
-      format: file.name.split('.').pop().toLowerCase(),
+      format: (file.name.split('.').pop() ?? '').toLowerCase(),
       bytes: new Uint8Array(await file.arrayBuffer()),
       page
     });
@@ -265,16 +265,19 @@ async function importVectorDocument(file, p, page = null) {
 function finishCarImport(p, view) {
   if (!importIsCurrent(p)) return;
   if (p.kind === 'svg') view = { ...view, regions: [], vectorSource: M.clone(view) };
+  // The car dialog always sets the key, name and scale before an import starts.
+  const key = /** @type {Livery.ViewName} */ (p.key);
   if (p.view) {
+    const open = openProject();
     record();
-    project.template.views[p.key] = view;
-    if (p.replace) project.views[p.key] = [];
+    open.template.views[key] = view;
+    if (p.replace) open.views[key] = [];
   } else {
     const template = {
       id: M.uid(),
-      name: p.name,
-      scale: p.scale,
-      views: { [p.key]: view },
+      name: /** @type {string} */ (p.name),
+      scale: /** @type {string} */ (p.scale),
+      views: { [key]: view },
       creator: '',
       description: '',
       updated: new Date().toISOString()
@@ -290,7 +293,7 @@ function finishCarImport(p, view) {
       )
     );
   }
-  currentView = p.key;
+  currentView = key;
   preparing = true;
   selected = null;
   selectedRegion = view.regions.find(r => r.role === 'body')?.id || null;

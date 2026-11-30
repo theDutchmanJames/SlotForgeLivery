@@ -404,7 +404,7 @@ class UpdateCheck {
       automatic: this.automatic && !!this.repo,
       current: this.current,
       kind,
-      kindLabel: KIND_LABEL[kind] || null,
+      kindLabel: (kind && KIND_LABEL[kind]) || null,
       latest: newer ? { version: latest.version, publishedAt: latest.publishedAt, notes: latest.notes, file } : null,
       upToDate: !!latest && !newer,
       // The pop-up: only once the file for this copy is attached to the release (the macOS and
@@ -531,8 +531,10 @@ class UpdateCheck {
 
   /** The release page: built from the repository and the validated version tag only. */
   releaseUrl() {
-    if (!this.status().latest) throw fault('There is no newer version to download.');
-    return pageUrl(this.repo, this.state.latest.tag);
+    const latest = this.state.latest;
+    if (!latest || !this.status().latest) throw fault('There is no newer version to download.');
+    if (!this.repo) throw fault(this.unavailable, 'NO_REPOSITORY');
+    return pageUrl(this.repo, latest.tag);
   }
 
   /** @param {Download} next */
@@ -549,22 +551,28 @@ class UpdateCheck {
     if (this.download.state === 'downloading') return this.status();
     if (this.stopped) throw fault(`${this.app} is closing.`);
     const s = this.status();
-    const file = s.latest?.file;
-    if (!file) throw fault(`There is no download for this copy of ${this.app} in the newest release.`, 'NO_FILE');
+    const latest = s.latest;
+    const file = latest?.file;
+    if (!latest || !file)
+      throw fault(`There is no download for this copy of ${this.app} in the newest release.`, 'NO_FILE');
     if (!this.downloads) throw fault(`${this.app} does not know where to save downloads.`, 'NO_FOLDER');
+    const repo = this.repo;
+    if (!repo) throw fault(this.unavailable, 'NO_REPOSITORY');
+    // Set whenever s.latest is.
+    const { tag } = /** @type {Release} */ (this.state.latest);
     const target = path.join(this.downloads, file.name);
     const part = target + '.part';
     const controller = new AbortController();
     this.downloadController = controller;
-    /** @type {NodeJS.Timeout | null} */
-    let stall = null;
+    /** @type {NodeJS.Timeout | undefined} */
+    let stall;
     const watch = () => {
       clearTimeout(stall);
       stall = setTimeout(() => controller.abort(), STALL_MS);
     };
     this.setDownload({
       state: 'downloading',
-      version: s.latest.version,
+      version: latest.version,
       name: file.name,
       received: 0,
       total: file.size
@@ -574,7 +582,7 @@ class UpdateCheck {
       watch();
       let response;
       try {
-        response = await this.fetch(fileUrl(this.repo, this.state.latest.tag, file.name), {
+        response = await this.fetch(fileUrl(repo, tag, file.name), {
           headers: { 'User-Agent': this.agent },
           signal: controller.signal
         });
@@ -615,7 +623,7 @@ class UpdateCheck {
       if (file.sha256 && hash.digest('hex') !== file.sha256)
         throw fault('The downloaded file does not match the release. It was removed; try again.', 'BAD_FILE');
       fs.renameSync(part, target);
-      this.setDownload({ state: 'done', version: s.latest.version, name: file.name, file: target, total: file.size });
+      this.setDownload({ state: 'done', version: latest.version, name: file.name, file: target, total: file.size });
       return this.status();
     } catch (e) {
       const cancelled = controller.signal.aborted && this.download.cancelled;

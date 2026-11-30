@@ -43,20 +43,21 @@ class SQLiteService {
         if (!p) return;
         this.pending.delete(m.id);
         m.error ? p.reject(Error(m.error)) : p.resolve(m.value);
-        if (!this.pending.size) this.worker.unref();
+        if (!this.pending.size) /** @type {Worker} */ (this.worker).unref();
       });
       this.worker.unref();
     }
+    const worker = this.worker;
     const id = ++this.sequence;
-    this.worker.ref();
+    worker.ref();
     const promise = new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
       try {
-        this.worker.postMessage({ id, op, data });
+        worker.postMessage({ id, op, data });
       } catch (e) {
         this.pending.delete(id);
         reject(e);
-        if (!this.pending.size) this.worker.unref();
+        if (!this.pending.size) worker.unref();
       }
     });
     this.queue = promise;

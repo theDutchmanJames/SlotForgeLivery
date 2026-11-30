@@ -29,7 +29,7 @@ function snapTargets() {
     x.push(b.x, b.x + b.w / 2, b.x + b.w);
     y.push(b.y, b.y + b.h / 2, b.y + b.h);
   };
-  add(v.bounds);
+  if (v.bounds) add(v.bounds);
   v.regions.filter(r => r.role === 'body' && r.bounds).forEach(r => add(r.bounds));
   if (rulersOn()) {
     const g = viewGuides();
@@ -45,14 +45,16 @@ function snapTargets() {
  * @param {Livery.Layer[]} originals The selection as it was when the drag began.
  */
 function snapMoveDelta(ev, originals) {
-  const p = canvasPoint(ev);
-  let dx = p.x - drag.start.x,
-    dy = p.y - drag.start.y;
+  // Only called while a move drag, which always has a start, is going on.
+  const p = canvasPoint(ev),
+    start = /** @type {Livery.Point} */ (/** @type {Drag} */ (drag).start);
+  let dx = p.x - start.x,
+    dy = p.y - start.y;
   snapLines = null;
   if (!$('#snap').checked || !originals.length) return { dx, dy };
   const raw = canvasPoint(ev, false),
-    rx = raw.x - drag.start.x,
-    ry = raw.y - drag.start.y,
+    rx = raw.x - start.x,
+    ry = raw.y - start.y,
     b = M.artworkBounds(originals),
     s = M.smartSnap({ x: b.x + rx, y: b.y + ry, w: b.w, h: b.h }, snapTargets(), screenUnits(7));
   if (s.x !== null) dx = rx + s.dx;
@@ -98,15 +100,17 @@ function renderRulers() {
     m = art.getScreenCTM();
   if (!m || !wrap.width) return;
   // With a real size set, rulers read millimetres from the car's own edge.
+  // A size in mm needs bounds (M.mmPerUnit), so bounds is there whenever mm is.
   const mm = M.mmPerUnit(activeView()),
-    bounds = activeView().bounds;
+    bounds = activeView()?.bounds;
   $('#ruler-corner').textContent = mm ? 'mm' : '';
   const draw = (/** @type {Element} */ svg, /** @type {boolean} */ horizontal) => {
     const length = horizontal ? wrap.width : wrap.height,
       pxPerUnit = horizontal ? m.a : m.d,
       scale = mm ? pxPerUnit / mm : pxPerUnit,
       offset =
-        (horizontal ? m.e - wrap.left : m.f - wrap.top) + (mm ? (horizontal ? bounds.x : bounds.y) * pxPerUnit : 0),
+        (horizontal ? m.e - wrap.left : m.f - wrap.top) +
+        (mm && bounds ? (horizontal ? bounds.x : bounds.y) * pxPerUnit : 0),
       step = rulerStep(scale),
       minor = step / (String(step).startsWith('25') ? 5 : step % 5 === 0 ? 5 : 2),
       from = Math.floor((RULER_SIZE - offset) / scale / minor) * minor,
@@ -154,7 +158,7 @@ function startGuideDrag(ev, axis, index) {
     g[axis].push(axis === 'x' ? p.x : p.y);
     index = g[axis].length - 1;
   }
-  guideDrag = { axis, index, pointerId: ev.pointerId, target: ev.target };
+  guideDrag = { axis, index, pointerId: ev.pointerId, target: /** @type {EventTarget} */ (ev.target) };
   /** @type {Element} */ (ev.target).setPointerCapture?.(ev.pointerId);
   renderCanvas();
 }
@@ -177,7 +181,7 @@ art.addEventListener(
   ev => {
     const guide = eventClosest(ev, '[data-guide]');
     if (!guide || !rulersOn() || ev.button !== 0) return;
-    const [axis, index] = guide.dataset.guide.split(':');
+    const [axis, index] = /** @type {string} */ (guide.dataset.guide).split(':');
     startGuideDrag(ev, /** @type {'x' | 'y'} */ (axis), Number(index));
   },
   true

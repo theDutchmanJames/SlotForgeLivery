@@ -26,7 +26,7 @@ let /** @type {Set<string>} Chosen items as 'bucket:id'. */
   /** @type {Livery.Bucket} */
   packageTab = 'templates';
 function packageItems() {
-  const query = $('#package-search').value.toLowerCase().trim();
+  const query = /** @type {string} */ ($('#package-search').value).toLowerCase().trim();
   return /** @type {LibraryListEntry[]} */ (store[packageTab])
     .filter(a => !a.trashedAt && a.name.toLowerCase().includes(query))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -137,8 +137,10 @@ function renderPackageItems() {
   document.querySelectorAll('[data-package-item]').forEach(
     c =>
       (c.onchange = () => {
-        c.checked ? packageChoices.add(c.dataset.packageItem) : packageChoices.delete(c.dataset.packageItem);
-        c.closest('.package-card').classList.toggle('selected', c.checked);
+        // The selector guarantees the key; every checkbox sits in its card.
+        const key = /** @type {string} */ (c.dataset.packageItem);
+        c.checked ? packageChoices.add(key) : packageChoices.delete(key);
+        /** @type {PageElement} */ (c.closest('.package-card')).classList.toggle('selected', c.checked);
         updatePackageCount();
       })
   );
@@ -372,7 +374,8 @@ async function importConfirmed() {
   const a = /** @type {SharingAdditions} */ (pendingPackage);
   if (!a) return;
   const recovering = loadBlocked,
-    next = recovering ? M.clone(store) : null,
+    // Only used while recovering, when it is set.
+    next = /** @type {Livery.Store} */ (recovering ? M.clone(store) : null),
     button = document.querySelector('[data-action="confirm-import"]');
   if (recovering)
     for (const k of /** @type {Livery.Bucket[]} */ (Object.keys(a))) {
@@ -401,7 +404,8 @@ async function importConfirmed() {
     pendingPackage = null;
     closeDialog();
     if (recovering) render();
-    else if (a.projects.length) setProject(store.projects.find(p => p.id === a.projects[0].id));
+    else if (a.projects.length)
+      setProject(/** @type {Livery.Project} */ (store.projects.find(p => p.id === a.projects[0].id)));
     else
       openLibrary(
         a.templates.length ? 'templates' : a.liveries.length ? 'liveries' : a.fonts?.length ? 'fonts' : 'assets'

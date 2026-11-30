@@ -132,7 +132,7 @@ const LibraryClientExports = (function (root) {
           }
         }
       const current = new Set(entries.map(x => x.key)),
-        /** @type {Livery.LibraryPatch} */
+        /** @type {Livery.LibraryPatch & { replaceOwners: Livery.ItemKey[] }} */
         patch = {
           revision: this.revision,
           items: [],
