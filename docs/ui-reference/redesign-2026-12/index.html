@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Livery redesign</title>
+<style>
+/* Preview of docs/REDESIGN-2026-12.md: two options, three screens, dark and light.
+   Livery's own bundled fonts; Segoe UI is the body text as in the app. */
+@font-face{font-family:'SF Cond';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Cond';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-Bold.ttf') format('truetype');font-weight:700}
+@font-face{font-family:'SF Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+
+/* ---------- the token set from the redesign plan ---------- */
+:root{
+  --bg:#171b21;--panel:#222831;--panel2:#1c2129;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;
+  --accent:#e5484d;--on-accent:#fff;--accent-text:#f06b6f;--stage:#e9edf1;
+  --ok:#3ecf8e;--warn:#e8b65b;--focus:#4c9aff;
+  --selected:color-mix(in srgb,var(--ink) 10%,var(--panel));
+  --line-strong:color-mix(in srgb,var(--ink) 22%,var(--line));
+  --surface-2:color-mix(in srgb,var(--ink) 4%,var(--panel));
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-12:48px;
+  --gutter:24px;--rail-l:248px;--rail-r:320px;
+  --fs-eyebrow:11px;--fs-xs:12px;--fs-sm:13px;--fs-md:14px;--fs-lg:16px;
+  --ft-card:18px;--ft-window:24px;--ft-page:30px;--ft-hero:60px;
+  --r-xs:4px;--r-control:7px;--r-card:12px;--r-window:16px;
+  --shadow-pop:0 1px 2px rgb(0 0 0/.24),0 6px 16px rgb(0 0 0/.28);
+  --dur-1:120ms;--dur-2:180ms;
+  --ui:'Segoe UI',system-ui,sans-serif;--cond:'SF Cond','Bahnschrift',sans-serif;--mono:'SF Mono',Consolas,monospace}
+[data-theme=light]{
+  --bg:#f1efea;--panel:#fbfaf7;--panel2:#f6f4ef;--ink:#1d2229;--ink2:#3a414c;--muted:#5d6570;--faint:#878e98;--line:#d9d6cf;--line2:#e4e1da;
+  --accent:#c92424;--accent-text:#b31f1f;--ok:#187a50;--warn:#956000;
+  --line-strong:color-mix(in srgb,var(--ink) 28%,var(--line));
+  --shadow-pop:0 1px 2px rgb(29 34 41/.08),0 6px 16px rgb(29 34 41/.12)}
+@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-sm)/1.45 var(--ui);display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.mono{font-family:var(--mono)}.grow{flex:1}
+.eyebrow{font:700 var(--fs-eyebrow)/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.t-card{font:italic 700 var(--ft-card)/1.1 var(--cond);letter-spacing:.02em;text-transform:uppercase;margin:0}
+.t-page{font:italic 700 var(--ft-page)/1 var(--cond);letter-spacing:.01em;text-transform:uppercase;margin:0}
+.t-hero{font:italic 700 var(--ft-hero)/.95 var(--cond);letter-spacing:0;text-transform:uppercase;margin:0}
+
+/* ---------- preview switcher (not part of the design) ---------- */
+.switch{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 16px;background:#0d1014;color:#e8e6e1;border-bottom:1px solid #2b313b;font-size:12px}
+.switch b{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#98a0ab}
+.switch p{margin:0 0 0 auto;color:#8a929d;max-width:560px}
+.pseg{display:inline-flex;gap:2px;padding:3px;border:1px solid #343b47;border-radius:8px;background:#171b21}
+.pseg button{height:26px;padding:0 12px;border:0;border-radius:5px;background:none;color:#c4c8ce;font-size:12px}
+.pseg button[aria-pressed=true]{background:#e8e6e1;color:#171b21;font-weight:600}
+.stage{flex:1;min-height:820px;display:flex;min-width:0}
+.screen{flex:1;display:none;flex-direction:column;min-width:0}
+.screen.on{display:flex}
+.note{display:none}
+[data-opt=a] .only-b,[data-opt=b] .only-a{display:none!important}
+
+/* ---------- controls: the shared Pit Buttons, Gear Selector, Toggle Chips ---------- */
+.btn{height:32px;display:inline-flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);border:1px solid var(--line);border-radius:var(--r-control);background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:var(--fs-sm);white-space:nowrap;transition:background var(--dur-1)}
+.btn:hover{background:var(--selected)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.ghost{background:none;border-color:transparent}
+.btn.sm{height:28px;padding:0 var(--sp-2);font-size:var(--fs-xs)}
+.btn:disabled{background:var(--surface-2);border-color:var(--line);color:var(--faint);cursor:default}
+.ib{width:32px;height:32px;display:inline-grid;place-items:center;border:1px solid transparent;border-radius:var(--r-control);background:none;color:var(--ink2)}
+.ib:hover{background:var(--selected)}
+.ib.on{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent-text)}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel2)}
+.seg button{height:24px;padding:0 var(--sp-2);border:0;border-radius:var(--r-xs);background:none;color:var(--muted);font-size:var(--fs-xs)}
+.seg button.on{background:var(--selected);color:var(--ink);font-weight:600}
+[data-theme=dark] .seg.tone button:first-child,[data-theme=light] .seg.tone button:last-child{background:var(--selected);color:var(--ink);font-weight:600}
+.chip{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 var(--sp-2);border:1px solid var(--line);border-radius:999px;background:none;color:var(--muted);font-size:var(--fs-xs)}
+.chip.on{border-color:var(--line-strong);background:var(--selected);color:var(--ink)}
+.field{height:32px;display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);border:1px solid var(--line);border-radius:var(--r-control);background:var(--panel2);color:var(--faint);font-size:var(--fs-sm)}
+.sw{width:16px;height:16px;border-radius:var(--r-xs);box-shadow:inset 0 0 0 1px rgb(0 0 0/.25),0 0 0 1px color-mix(in srgb,var(--ink) 18%,transparent);flex:none}
+kbd{font:11px var(--mono);color:var(--faint);border:1px solid var(--line);border-radius:var(--r-xs);padding:0 4px}
+.tip{position:absolute;z-index:5;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow-pop);border-radius:var(--r-control);padding:6px var(--sp-2);font-size:var(--fs-xs);white-space:nowrap;display:flex;gap:var(--sp-2);align-items:center}
+.callout{position:absolute;z-index:6;font:700 10px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#4c9aff;border-radius:999px;padding:3px var(--sp-2);white-space:nowrap;box-shadow:0 2px 8px rgb(0 0 0/.25)}
+.pic{background:var(--stage);display:grid;place-items:center;overflow:hidden;position:relative}
+
+/* ---------- top bar ---------- */
+.topbar{height:52px;flex:none;display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);border-bottom:1px solid var(--line2);background:var(--panel2)}
+.logo{width:28px;height:28px;border-radius:var(--r-control);background:var(--accent);display:grid;place-items:center;color:var(--on-accent);font:italic 700 15px var(--cond)}
+.crumbs{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm);color:var(--muted)}
+.crumbs strong{font:italic 700 20px/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
+.saved{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);color:var(--muted)}
+.saved i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.back{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 var(--sp-2) 0 6px;border-radius:var(--r-control);color:var(--muted);font-size:var(--fs-sm)}
+.back:hover{background:var(--selected);color:var(--ink)}
+
+/* ---------- Paint Studio ---------- */
+.views{height:40px;flex:none;display:flex;align-items:center;gap:var(--sp-1);padding:0 var(--sp-3);border-bottom:1px solid var(--line2);background:var(--bg)}
+.vtab{height:28px;display:flex;align-items:center;gap:6px;padding:0 var(--sp-3);border-radius:var(--r-control);color:var(--muted);font-size:var(--fs-sm)}
+.vtab.on{background:var(--selected);color:var(--ink);font-weight:600}
+.studio{flex:1;display:grid;grid-template-columns:52px var(--rail-l) 1fr var(--rail-r);min-height:0}
+.rail{border-right:1px solid var(--line2);background:var(--panel2);display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--sp-2) 0;position:relative}
+.rail hr{width:24px;border:0;border-top:1px solid var(--line);margin:6px 0}
+.cols{display:grid;grid-template-columns:20px 20px;gap:2px;margin-top:6px}
+.side{background:var(--panel);border-right:1px solid var(--line2);display:flex;flex-direction:column;min-height:0}
+.side.r{border-right:0;border-left:1px solid var(--line2)}
+.shead{height:44px;flex:none;display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-4);border-bottom:1px solid var(--line2)}
+.rows{padding:var(--sp-2);display:flex;flex-direction:column;gap:2px}
+.row{height:34px;display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-2);border-radius:var(--r-control);font-size:var(--fs-sm)}
+.row:hover{background:var(--surface-2)}
+.row.on{background:var(--selected);box-shadow:inset 2px 0 0 var(--line-strong)}
+.row .k{margin-left:auto;font-size:var(--fs-xs);color:var(--faint)}
+.lgroup{padding:var(--sp-3) var(--sp-4) var(--sp-1)}
+.canvas{position:relative;background:var(--bg);display:grid;place-items:center;min-width:0;overflow:hidden}
+.board{width:78%;aspect-ratio:2.2;background:var(--stage);border-radius:var(--r-xs);display:grid;place-items:center;position:relative}
+.selbox{position:absolute;border:1.5px solid var(--focus);box-shadow:0 0 0 1px #fff8}
+.selbox i{position:absolute;width:8px;height:8px;background:#fff;border:1.5px solid var(--focus);border-radius:2px}
+.floatbar{position:absolute;display:flex;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-control);box-shadow:var(--shadow-pop)}
+.tabs{display:flex;gap:var(--sp-4);height:44px;align-items:stretch;padding:0 var(--sp-4);border-bottom:1px solid var(--line2)}
+.tabs span{display:flex;align-items:center;font-size:var(--fs-sm);color:var(--muted);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--ink);font-weight:600;border-color:var(--accent)}
+.folder{border-bottom:1px solid var(--line2)}
+.folder>h4{height:44px;margin:0;display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-4);font:italic 700 var(--ft-card)/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--ink2)}
+.folder>h4 .chev{margin-left:auto;color:var(--faint);transition:transform var(--dur-2)}
+.folder.open>h4 .chev{transform:rotate(90deg)}
+.folder .body{display:none;padding:0 var(--sp-4) var(--sp-4);gap:var(--sp-3);flex-direction:column}
+.folder.open .body{display:flex}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2)}
+.kv label{display:flex;flex-direction:column;gap:var(--sp-1);font-size:var(--fs-xs);color:var(--muted)}
+.kv .field{height:28px;padding:0 var(--sp-2);font:var(--fs-xs) var(--mono);color:var(--ink)}
+.swatches{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.swatches .sw{width:24px;height:24px;border-radius:var(--r-control)}
+.paint{display:flex;align-items:center;gap:var(--sp-2);padding:6px var(--sp-2);border:1px solid var(--line);border-radius:var(--r-control);font-size:var(--fs-sm)}
+.paint.on{border-color:var(--line-strong);background:var(--selected)}
+.paint .sw{width:20px;height:20px}
+.paint small{margin-left:auto;font:var(--fs-xs) var(--mono);color:var(--faint)}
+.status{height:36px;flex:none;display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-3);border-top:1px solid var(--line2);background:var(--panel2);font-size:var(--fs-xs);color:var(--muted)}
+.status .chip{height:24px}
+.hint{display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-2) 0 var(--sp-3);height:26px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink2)}
+.hint b{font-weight:600;color:var(--ink)}
+.empty-note{margin:var(--sp-4);padding:var(--sp-4);border:1px dashed var(--line-strong);border-radius:var(--r-card);color:var(--muted);font-size:var(--fs-sm);display:flex;flex-direction:column;gap:var(--sp-2)}
+
+/* ---------- Garage ---------- */
+.garage{flex:1;display:grid;grid-template-columns:var(--rail-l) 1fr var(--rail-r);min-height:0}
+[data-opt=b] .garage{grid-template-columns:var(--rail-l) 1fr}
+[data-opt=b] .garage.picked{grid-template-columns:var(--rail-l) 1fr var(--rail-r)}
+.gmain{padding:var(--sp-6) var(--gutter);display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;overflow:hidden}
+.strip{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--sp-4)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;display:flex;flex-direction:column;transition:border-color var(--dur-1)}
+.card:hover{border-color:var(--line-strong)}
+.card.on{border-color:var(--line-strong);box-shadow:0 0 0 1px var(--line-strong)}
+.card .pic{aspect-ratio:16/9;border-radius:calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0}
+.card .meta{padding:var(--sp-3) var(--sp-3) var(--sp-2);display:flex;flex-direction:column;gap:var(--sp-1)}
+.card .meta small{font-size:var(--fs-xs);color:var(--muted)}
+.card .foot{display:flex;gap:var(--sp-1);padding:0 var(--sp-2) var(--sp-2);margin-top:auto}
+.stat{display:flex;justify-content:space-between;padding:var(--sp-2) 0;border-bottom:1px solid var(--line2);font-size:var(--fs-sm)}
+.stat b{font:600 var(--fs-sm) var(--mono)}
+.pill{font:600 11px var(--ui);padding:2px var(--sp-2);border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.good{color:var(--ok)}
+
+/* ---------- Start ---------- */
+.start{flex:1;overflow:auto;padding:var(--sp-12);display:flex;flex-direction:column;gap:var(--sp-8);max-width:1360px;width:100%;margin:0 auto}
+.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:var(--sp-8);align-items:center}
+.hero p.lead{font-size:var(--fs-lg);color:var(--ink2);max-width:520px;margin:var(--sp-4) 0 var(--sp-6)}
+.drop{border:2px dashed var(--line-strong);background:var(--surface-2);border-radius:var(--r-window);min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3);color:var(--muted);text-align:center;padding:var(--sp-6);transition:border-color var(--dur-1)}
+.drop:hover{border-color:var(--accent)}
+.drop svg.i{width:32px;height:32px;color:var(--muted)}
+.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-4)}
+.way{display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}
+.ico{width:36px;height:36px;border-radius:var(--r-control);background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink2);flex:none}
+.way p{margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-sm)}
+.recent{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-4)}
+.newrow{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-4)}
+.newcard{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-card);background:var(--panel)}
+.newcard.drop2{border-style:dashed;border-color:var(--line-strong);background:var(--surface-2)}
+</style>
+</head>
+<body data-opt="a">
+
+<div class="switch">
+  <b>Option</b>
+  <span class="pseg" id="opt"><button data-v="a" aria-pressed="true">A · Tune-up</button><button data-v="b">B · Clear cockpit</button></span>
+  <b>Screen</b>
+  <span class="pseg" id="scr"><button data-v="studio" aria-pressed="true">Paint Studio</button><button data-v="garage">Garage</button><button data-v="start">Start</button></span>
+  <b>Look</b>
+  <span class="pseg" id="tone"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light">Light</button></span>
+  <p id="say"></p>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="car" viewBox="0 0 440 150"><path d="M18 108c0-14 8-22 26-26l70-10 52-34c10-6 22-10 36-10h86c16 0 30 6 42 16l34 28 44 8c20 4 34 14 34 30v8c0 6-4 10-10 10h-26a40 40 0 0 0-78 0H150a40 40 0 0 0-78 0H30c-8 0-12-4-12-12z" fill="#fff" stroke="#1d2229" stroke-width="3"/><path d="M182 44h58v34h-92zM254 44h44c8 0 16 4 22 10l22 24h-88z" fill="#c9d2dc" stroke="#1d2229" stroke-width="2.5"/><circle cx="111" cy="122" r="26" fill="#2a2f36"/><circle cx="111" cy="122" r="11" fill="#9aa3ad"/><circle cx="328" cy="122" r="26" fill="#2a2f36"/><circle cx="328" cy="122" r="11" fill="#9aa3ad"/></symbol>
+  <symbol id="carp" viewBox="0 0 440 150"><use href="#car"/><path d="M60 92h330v12H60z" fill="#e5484d"/><circle cx="235" cy="96" r="20" fill="#fff" stroke="#1d2229" stroke-width="2"/><text x="235" y="104" font-family="Arial" font-weight="700" font-size="22" text-anchor="middle" fill="#1d2229">27</text></symbol>
+  <symbol id="carb" viewBox="0 0 440 150"><use href="#car"/><path d="M40 100c90-30 200-34 370-6v14H40z" fill="#4c9aff"/><text x="250" y="98" font-family="Arial" font-weight="700" font-size="20" fill="#f3d36a">GULF</text></symbol>
+</svg>
+
+<div class="stage">
+
+<!-- =================================== PAINT STUDIO =================================== -->
+<section class="screen on" data-screen="studio">
+  <header class="topbar">
+    <button class="ib" title="Menu"><svg class="i" viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10"/></svg></button>
+    <span class="logo">L</span>
+    <span class="crumbs only-a"><span>Garage</span><span>/</span><strong>GT3 · Livery 1</strong></span>
+    <a class="back only-b"><svg class="i" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>Garage</a>
+    <strong class="only-b" style="font:italic 700 20px/1 var(--cond);text-transform:uppercase;letter-spacing:.02em">GT3 · Livery 1</strong>
+    <span class="saved" style="margin-left:var(--sp-2)"><i></i>Saved on this computer</span>
+    <span class="grow"></span>
+    <button class="ib" title="Undo  Ctrl+Z"><svg class="i" viewBox="0 0 16 16"><path d="M5 6H10a3 3 0 0 1 0 6H7M5 6l3-3M5 6l3 3"/></svg></button>
+    <button class="ib" title="Redo  Ctrl+Y"><svg class="i" viewBox="0 0 16 16"><path d="M11 6H6a3 3 0 0 0 0 6h3M11 6 8 3M11 6 8 9"/></svg></button>
+    <button class="btn only-a">Save as design</button>
+    <button class="btn primary">Print &amp; export<svg class="i" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+    <button class="btn ghost">Help <kbd>F1</kbd></button>
+    <span class="seg tone"><button>Dark</button><button>Light</button></span>
+  </header>
+  <nav class="views">
+    <span class="vtab on">Left</span><span class="vtab">Right</span><span class="vtab">Top</span><span class="vtab">Angled</span>
+    <button class="ib" title="Add a view" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+    <span class="grow"></span>
+    <span class="seg"><button class="on">One side</button><button>Side by side</button></span>
+  </nav>
+  <div class="studio">
+    <aside class="rail">
+      <button class="ib on" title="Select  V"><svg class="i" viewBox="0 0 16 16"><path d="m4 3 8 5-4 1-2 4z"/></svg></button>
+      <button class="ib" title="Points  A"><svg class="i" viewBox="0 0 16 16"><path d="M3 12 8 4l5 8"/><circle cx="8" cy="4" r="1.4"/></svg></button>
+      <button class="ib" title="Paint bucket  B"><svg class="i" viewBox="0 0 16 16"><path d="m3 8 5-5 5 5-5 5z"/></svg></button>
+      <hr>
+      <button class="ib" title="Rectangle  R"><svg class="i" viewBox="0 0 16 16"><rect x="3" y="4" width="10" height="8"/></svg></button>
+      <button class="ib" title="Ellipse  E"><svg class="i" viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="5" ry="4"/></svg></button>
+      <button class="ib" title="Polygon  P"><svg class="i" viewBox="0 0 16 16"><path d="m8 3 5 4-2 6H5L3 7z"/></svg></button>
+      <button class="ib" title="Line  L"><svg class="i" viewBox="0 0 16 16"><path d="M3 13 13 3"/></svg></button>
+      <button class="ib" title="Text  T"><svg class="i" viewBox="0 0 16 16"><path d="M4 4h8M8 4v9"/></svg></button>
+      <button class="ib" title="Image  I"><svg class="i" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10"/><path d="m3 11 3-3 4 4"/></svg></button>
+      <hr>
+      <div class="cols" title="Fill and outline colour"><span class="sw" style="background:#e5484d;width:20px;height:20px"></span><span class="sw" style="background:#fff;width:20px;height:20px"></span></div>
+      <div class="tip" style="left:46px;top:150px">Rectangle <kbd>R</kbd></div>
+    </aside>
+    <aside class="side">
+      <div class="shead"><span class="eyebrow">Layers</span><span class="grow"></span><button class="btn sm" title="Shift-click to select several · drag to reorder">Group</button></div>
+      <div class="lgroup eyebrow">Artwork</div>
+      <div class="rows">
+        <div class="row on"><svg class="i" viewBox="0 0 16 16"><path d="M4 4h8M8 4v9"/></svg>Race number 27<span class="k">Text</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><rect x="3" y="6" width="10" height="4"/></svg>Stripe<span class="k">Shape</span></div>
+      </div>
+      <div class="lgroup eyebrow">Panels</div>
+      <div class="rows">
+        <div class="row"><span class="sw" style="background:#e5484d"></span>Bodywork<span class="k">TS-8</span></div>
+        <div class="row"><span class="sw" style="background:#f4f6f8"></span>Roof<span class="k">TS-26</span></div>
+        <div class="row"><span class="sw" style="background:#3b4247"></span>Windows<span class="k">TS-14</span></div>
+        <div class="row"><span class="sw" style="background:#3b4247"></span>Wheels<span class="k">TS-14</span></div>
+      </div>
+    </aside>
+    <main class="canvas">
+      <div class="board">
+        <svg viewBox="0 0 440 150" style="width:86%"><use href="#carp"/></svg>
+        <div class="selbox" style="left:48.5%;top:47%;width:10%;height:28%"><i style="left:-5px;top:-5px"></i><i style="right:-5px;top:-5px"></i><i style="left:-5px;bottom:-5px"></i><i style="right:-5px;bottom:-5px"></i></div>
+        <div class="floatbar" style="left:44%;top:26%"><button class="ib" title="Duplicate  Ctrl+D" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="8"/><path d="M3 11V3h8"/></svg></button><button class="ib" title="Mirror" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M6 5 3 8l3 3M10 5l3 3-3 3"/></svg></button><button class="ib" title="Bring to front" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M8 13V4M4 7l4-4 4 4"/></svg></button><button class="ib" title="More" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M4 8h.01M8 8h.01M12 8h.01"/></svg></button></div>
+      </div>
+      <div class="callout" style="left:52%;top:62%">Blue selection box: visible on red artwork</div>
+    </main>
+    <aside class="side r">
+      <div class="tabs"><span class="on">Selection</span><span>Workshop</span></div>
+      <div style="overflow:auto">
+        <!-- A: the usual order with chevrons; B: the layer's own folder first -->
+        <div class="folder open only-b"><h4>Text &amp; numbers<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4>
+          <div class="body"><div class="field" style="color:var(--ink)">27</div>
+            <div class="kv" style="grid-template-columns:2fr 1fr"><label>Font<span class="field">Arial · Bold</span></label><label>Bend<span class="field">0 %</span></label></div></div></div>
+        <div class="folder open"><h4>Colour<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4>
+          <div class="body">
+            <span class="eyebrow">Livery colours</span>
+            <div class="only-a" style="display:flex;flex-direction:column;gap:var(--sp-2)">
+              <div class="swatches"><span class="sw" style="background:#e5484d"></span><span class="sw" style="background:#f4f6f8"></span><span class="sw" style="background:#3b4247"></span><button class="btn sm">New colour</button></div>
+              <div class="field"><span class="sw" style="background:#e5484d"></span><span class="mono" style="color:var(--ink)">#E5484D</span><span class="grow"></span><span>TS-8 Italian Red</span></div>
+            </div>
+            <div class="only-b" style="display:flex;flex-direction:column;gap:var(--sp-2)">
+              <div class="paint on"><span class="sw" style="background:#e5484d"></span>TS-8 Italian Red<small>#E5484D</small></div>
+              <div class="paint"><span class="sw" style="background:#f4f6f8"></span>TS-26 Pure White<small>#F4F6F8</small></div>
+              <div class="paint"><span class="sw" style="background:#3b4247"></span>TS-14 Black<small>#3B4247</small></div>
+              <button class="btn sm" style="align-self:flex-start">Add a paint…</button>
+            </div>
+          </div></div>
+        <div class="folder only-a"><h4>Text &amp; numbers<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4></div>
+        <div class="folder"><h4>Position<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4></div>
+        <div class="folder"><h4>Finish<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4></div>
+        <div class="folder"><h4>Outline<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4></div>
+        <div class="folder"><h4>Angled view<svg class="i chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></h4></div>
+      </div>
+    </aside>
+  </div>
+  <footer class="status">
+    <span class="hint only-b"><span class="eyebrow" style="color:var(--faint)">Step 3 of 4</span><b>Pick a colour for each panel</b><button class="ib" title="Hide" style="width:22px;height:22px"><svg class="i" viewBox="0 0 16 16" style="width:12px;height:12px"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></span>
+    <span class="grow"></span>
+    <button class="chip on" title="Snap to edges and guides"><svg class="i" viewBox="0 0 16 16"><path d="M4 3v5a4 4 0 0 0 8 0V3"/></svg>Snap</button>
+    <button class="chip" title="Show the grid"><svg class="i" viewBox="0 0 16 16"><path d="M3 6h10M3 10h10M6 3v10M10 3v10"/></svg>Grid</button>
+    <button class="chip" title="Show rulers"><svg class="i" viewBox="0 0 16 16"><path d="M3 11 11 3l2 2-8 8z"/></svg>Rulers</button>
+    <button class="chip" title="Preview gloss and metallic finishes"><svg class="i" viewBox="0 0 16 16"><path d="M8 2v3M8 11v3M2 8h3M11 8h3"/></svg>Finish</button>
+    <span class="mono" style="margin-left:var(--sp-2)">100 %</span>
+  </footer>
+</section>
+
+<!-- =================================== GARAGE =================================== -->
+<section class="screen" data-screen="garage">
+  <header class="topbar">
+    <button class="ib" title="Menu"><svg class="i" viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10"/></svg></button>
+    <span class="logo">L</span>
+    <a class="back"><svg class="i" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>GT3 · Livery 1</a>
+    <span class="grow"></span>
+    <button class="btn ghost">Help <kbd>F1</kbd></button>
+    <span class="seg tone"><button>Dark</button><button>Light</button></span>
+  </header>
+  <div class="garage" id="garage">
+    <aside class="side" style="padding-top:var(--sp-4)">
+      <div class="lgroup eyebrow">Your work</div>
+      <div class="rows">
+        <div class="row on"><svg class="i" viewBox="0 0 16 16"><path d="M3 11h10l-1-4H4z"/></svg>Liveries<span class="k mono">4</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><path d="M3 11h10l-1-4H4zM5 11v2M11 11v2"/></svg>Cars<span class="k mono">2</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2"/></svg>Saved designs<span class="k mono">3</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><path d="m8 3 5 4-2 6H5L3 7z"/></svg>Artwork<span class="k mono">26</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><path d="M4 4h8M8 4v9"/></svg>Fonts<span class="k mono">1</span></div>
+      </div>
+      <div class="lgroup eyebrow">Keep safe</div>
+      <div class="rows">
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><path d="M4 5h8l-1 8H5zM3 5h10M7 3h2"/></svg>Trash<span class="k mono">0</span></div>
+        <div class="row"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v7M5 7l3 3 3-3M3 13h10"/></svg>Backups</div>
+      </div>
+    </aside>
+    <main class="gmain">
+      <div class="strip"><h1 class="t-page">Liveries</h1><span class="pill">4 liveries on 2 cars</span></div>
+      <div class="strip">
+        <button class="btn primary">New livery</button>
+        <span class="grow"></span>
+        <span class="field" style="min-width:240px"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4"/><path d="m13 13-3-3"/></svg>Search liveries</span>
+        <span class="seg"><button class="on">Cards</button><button>List</button></span>
+      </div>
+      <div class="grid">
+        <div class="card on" id="pickcard"><div class="pic"><svg viewBox="0 0 440 150" style="width:84%"><use href="#carp"/></svg></div>
+          <div class="meta"><h3 class="t-card">GT3 · Livery 1</h3><small>GT3 · 1:32 · edited today</small></div>
+          <div class="foot"><button class="btn sm primary">Open</button><button class="btn sm ghost">Duplicate</button><span class="grow"></span><button class="ib" title="Move to Trash" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M4 5h8l-1 8H5zM3 5h10"/></svg></button></div></div>
+        <div class="card"><div class="pic"><svg viewBox="0 0 440 150" style="width:84%"><use href="#carb"/></svg></div>
+          <div class="meta"><h3 class="t-card">Gulf GT3</h3><small>GT3 · 1:24 · last week</small></div>
+          <div class="foot"><button class="btn sm">Open</button><button class="btn sm ghost">Duplicate</button><span class="grow"></span><button class="ib" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M4 5h8l-1 8H5zM3 5h10"/></svg></button></div></div>
+        <div class="card"><div class="pic"><svg viewBox="0 0 440 150" style="width:84%"><use href="#car"/></svg></div>
+          <div class="meta"><h3 class="t-card">Club coupe</h3><small>Club coupe · 1:32 · not painted yet</small></div>
+          <div class="foot"><button class="btn sm">Open</button><button class="btn sm ghost">Duplicate</button><span class="grow"></span><button class="ib" style="width:28px;height:28px"><svg class="i" viewBox="0 0 16 16"><path d="M4 5h8l-1 8H5zM3 5h10"/></svg></button></div></div>
+      </div>
+    </main>
+    <aside class="side r" id="gdetail">
+      <div class="only-a" style="padding:var(--sp-6) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-3)">
+        <span class="eyebrow">At a glance</span>
+        <div class="stat"><span>Liveries</span><b>4</b></div>
+        <div class="stat"><span>Cars</span><b>2</b></div>
+        <div class="stat"><span>Last backup</span><b>today</b></div>
+        <div class="stat"><span>Library size</span><b>14 MB</b></div>
+        <p class="muted" style="margin:0">Pick a livery to see its colours, entries and print pack.</p>
+      </div>
+      <div class="only-b" style="display:flex;flex-direction:column">
+        <div class="pic" style="aspect-ratio:16/9"><svg viewBox="0 0 440 150" style="width:84%"><use href="#carp"/></svg></div>
+        <div style="padding:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-3)">
+          <h2 class="t-card" style="font-size:var(--ft-window)">GT3 · Livery 1</h2>
+          <span class="muted">GT3 · 1:32 · 4 views · edited today</span>
+          <button class="btn primary" style="justify-content:center">Open livery</button>
+          <span class="eyebrow" style="margin-top:var(--sp-2)">Paints</span>
+          <div class="paint"><span class="sw" style="background:#e5484d"></span>TS-8 Italian Red</div>
+          <div class="paint"><span class="sw" style="background:#f4f6f8"></span>TS-26 Pure White</div>
+          <div class="strip"><button class="btn sm">Duplicate</button><button class="btn sm">Export</button><span class="grow"></span><button class="btn sm ghost">Move to Trash</button></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- =================================== START =================================== -->
+<section class="screen" data-screen="start">
+  <header class="topbar">
+    <button class="ib" title="Menu"><svg class="i" viewBox="0 0 16 16"><path d="M3 5h10M3 8h10M3 11h10"/></svg></button>
+    <span class="logo">L</span>
+    <span class="crumbs"><strong>SlotForge Livery</strong></span>
+    <span class="grow"></span>
+    <button class="btn ghost">Help <kbd>F1</kbd></button>
+    <span class="seg tone"><button>Dark</button><button>Light</button></span>
+  </header>
+  <div class="start only-a">
+    <div class="hero">
+      <div>
+        <span class="eyebrow">Paint your slot car</span>
+        <h1 class="t-hero" style="margin-top:var(--sp-3)">Design the livery,<br>print the masks</h1>
+        <p class="lead">Bring a drawing of your car, paint its panels with real paints, then print a workshop plan and masks at true size.</p>
+        <div class="strip"><button class="btn primary">Add your car</button><button class="btn">Pick a stock car</button></div>
+      </div>
+      <div class="drop"><svg class="i" viewBox="0 0 16 16"><path d="M8 11V3M5 6l3-3 3 3M3 11v2h10v-2"/></svg><strong style="color:var(--ink)">Drop an SVG, PDF or EPS of your car here</strong><span>or a .sfpaint package someone shared with you</span></div>
+    </div>
+    <div>
+      <span class="eyebrow">Other ways to start</span>
+      <div class="ways" style="margin-top:var(--sp-3)">
+        <div class="way"><span class="ico"><svg class="i" viewBox="0 0 16 16"><path d="M3 11h10l-1-4H4z"/></svg></span><div><strong>Stock cars</strong><p>Nine cars with four views each, ready to paint.</p></div></div>
+        <div class="way"><span class="ico"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v7M5 7l3 3 3-3M3 13h10"/></svg></span><div><strong>Open a package</strong><p>Liveries, cars or artwork someone shared.</p></div></div>
+        <div class="way"><span class="ico"><svg class="i" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2"/></svg></span><div><strong>The Garage</strong><p>Everything you have made so far.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="start only-b">
+    <div class="strip"><div><span class="eyebrow">Welcome back</span><h1 class="t-page" style="margin-top:var(--sp-2)">Carry on painting</h1></div><span class="grow"></span><button class="btn">All liveries in the Garage</button></div>
+    <div class="recent">
+      <div class="card"><div class="pic"><svg viewBox="0 0 440 150" style="width:84%"><use href="#carp"/></svg></div><div class="meta"><h3 class="t-card">GT3 · Livery 1</h3><small>edited today</small></div><div class="foot"><button class="btn sm primary">Continue</button></div></div>
+      <div class="card"><div class="pic"><svg viewBox="0 0 440 150" style="width:84%"><use href="#carb"/></svg></div><div class="meta"><h3 class="t-card">Gulf GT3</h3><small>last week</small></div><div class="foot"><button class="btn sm">Open</button></div></div>
+      <div class="card"><div class="pic"><svg viewBox="0 0 440 150" style="width:84%"><use href="#car"/></svg></div><div class="meta"><h3 class="t-card">Club coupe</h3><small>not painted yet</small></div><div class="foot"><button class="btn sm">Open</button></div></div>
+      <div class="card" style="border-style:dashed;justify-content:center;align-items:center;gap:var(--sp-2);color:var(--muted);min-height:200px"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New livery on a car you have</div>
+    </div>
+    <div>
+      <span class="eyebrow">Start something new</span>
+      <div class="newrow" style="margin-top:var(--sp-3)">
+        <div class="newcard"><span class="ico"><svg class="i" viewBox="0 0 16 16"><path d="M3 11h10l-1-4H4z"/></svg></span><div><strong>Add your car</strong><div class="muted">From an SVG, PDF or EPS drawing</div></div></div>
+        <div class="newcard"><span class="ico"><svg class="i" viewBox="0 0 16 16"><path d="M3 11h10l-1-4H4zM5 11v2M11 11v2"/></svg></span><div><strong>Pick a stock car</strong><div class="muted">Nine cars, ready to paint</div></div></div>
+        <div class="newcard drop2"><svg class="i" viewBox="0 0 16 16" style="width:24px;height:24px;color:var(--muted)"><path d="M8 11V3M5 6l3-3 3 3M3 11v2h10v-2"/></svg><div><strong>Drop a file here</strong><div class="muted">A drawing or a shared package</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+const say = {
+  a: {
+    studio: 'A · Tune-up: same layout. One accent (Print & export, the active tool, the open tab); grey selected rows; tooltips with shortcuts; status switches with words; blue selection box; no permanent hints.',
+    garage: 'A · Tune-up: Open on every card; the right column shows a summary until something is picked; one Control Strip; Barlow card titles; counts read "1 livery", "4 liveries".',
+    start: 'A · Tune-up: one main button, a neutral drop zone, the other ways as quiet cards, one eyebrow style.'
+  },
+  b: {
+    studio: 'B · Clear cockpit: ‹ Garage top left; Save as design moves into Print & export; the step tip lives in the status bar; the layer\'s own folder first; colours named by their paint.',
+    garage: 'B · Clear cockpit: the grid uses the full width; the right column opens only for the picked livery, with Open livery as its main button and its paints.',
+    start: 'B · Clear cockpit: a returning painter sees their recent liveries first, with Continue; starting something new comes second.'
+  }
+};
+const state = { opt: 'a', scr: 'studio' };
+function pick(group, value) {
+  document.querySelectorAll(`#${group} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === value));
+  if (group === 'tone') document.documentElement.dataset.theme = value;
+  else state[group] = value;
+  document.body.dataset.opt = state.opt;
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.dataset.screen === state.scr));
+  document.getElementById('say').textContent = say[state.opt][state.scr];
+}
+for (const g of ['opt', 'scr', 'tone'])
+  document.querySelectorAll(`#${g} button`).forEach(b => b.addEventListener('click', () => pick(g, b.dataset.v)));
+// In B the Garage's right column shows only while a livery is picked.
+document.getElementById('pickcard').addEventListener('click', () => document.getElementById('garage').classList.toggle('picked'));
+document.getElementById('garage').classList.add('picked');
+const q = new URLSearchParams(location.search);
+for (const g of ['opt', 'scr', 'tone']) if (q.get(g)) pick(g, q.get(g));
+pick('opt', state.opt);
+</script>
+</body>
+</html>
