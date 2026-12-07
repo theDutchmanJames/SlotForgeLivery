@@ -66,7 +66,7 @@ function startFirstHTML() {
       `<span class="st-pic-icon">${icon('carplus')}</span>`,
       'Your own car',
       'A drawing or a photo. Guided steps: the car, its drawing, the panels that get paint, their names and the real size.',
-      `<button class="primary" data-action="add-car">Add your car</button>`
+      `<button data-action="add-car">Add your car</button>`
     ],
     [
       '<img class="st-sample" alt="" src="../assets/showroom-gt3.svg">',

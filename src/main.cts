@@ -86,6 +86,9 @@ ipcMain.handle('vector:convert', async (_, payload) => {
   }
 });
 app.setName('SlotForge Livery');
+// Off-screen test windows: Windows would otherwise count them as covered and stop drawing them.
+const OFFSCREEN = process.env.LIVERY_TEST_OFFSCREEN === '1';
+if (OFFSCREEN) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 // Keep the established storage path so the rename preserves libraries and settings.
 app.setPath('userData', process.env.PAINTSHOP_TEST_DATA || path.join(app.getPath('appData'), 'SlotForge Paintshop'));
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -100,9 +103,19 @@ const dataPath = () => path.join(app.getPath('userData'), 'paintshop-library.jso
  * A window that cannot open other windows or navigate away from its page.
  */
 function safeWindow(options: import('electron').BrowserWindowConstructorOptions = {}): LiveryWindow {
+  // Test runs (LIVERY_TEST_OFFSCREEN=1) open their windows far off the screen and out of the
+  // taskbar, so a run never covers the user's work. Pages still draw and can be screenshotted.
+  const offscreen = OFFSCREEN ? { x: -32000, y: -32000, skipTaskbar: true } : {};
   const win = new BrowserWindow({
     ...options,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, ...(options.webPreferences || {}) }
+    ...offscreen,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      ...(OFFSCREEN ? { backgroundThrottling: false } : {}),
+      ...(options.webPreferences || {})
+    }
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());

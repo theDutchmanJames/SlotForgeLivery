@@ -20,10 +20,10 @@ body.pack-open .crumbs .crumb {
 .pk-main {
   overflow: auto;
   min-height: 0;
-  padding: 18px 24px 30px;
+  padding: 16px 24px 32px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .pk-main.is-large {
   padding: 0;
@@ -43,7 +43,7 @@ body.pack-open .crumbs .crumb {
   text-transform: uppercase;
 }
 .pk-head p {
-  margin: 7px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
 }
 .pk-bar {
@@ -63,21 +63,22 @@ body.pack-open .crumbs .crumb {
 }
 .pk-set small {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   margin-right: 2px;
 }
 .pk-chip {
   height: 28px;
   min-height: 0;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
   font-size: 12px;
 }
 .pk-chip.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  border-color: var(--line-strong);
+  background: var(--selected);
+  color: var(--ink);
 }
 .pk-toggle {
   display: inline-flex;
@@ -115,7 +116,7 @@ body.pack-open .crumbs .crumb {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 18px;
+  gap: 8px 16px;
   font-weight: 400;
 }
 .pk-pages {
@@ -163,7 +164,7 @@ body.pack-open .crumbs .crumb {
   border-radius: 50%;
   border: 2px solid var(--bg);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .pk-tick .icon {
   width: 13px;
@@ -263,13 +264,13 @@ body.pack-open .crumbs .crumb {
   border-bottom: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 .pk-sec h4 {
   margin: 0;
   display: flex;
   justify-content: space-between;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -299,7 +300,7 @@ body.pack-open .crumbs .crumb {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 2px;
+  padding: 8px 2px;
   border-bottom: 1px solid var(--line);
   font-size: 12.5px;
   cursor: grab;
@@ -361,7 +362,7 @@ body.pack-open .crumbs .crumb {
 .pk-card .pk-tick,
 .pk-card .pk-tick[aria-pressed='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--bg);
 }
 .pk-card.off .pk-tick,

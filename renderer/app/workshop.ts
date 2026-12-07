@@ -132,13 +132,15 @@ function renderPaintList() {
   let list = allPaints()
     .map((p, index) => ({ ...p, index, distance: colourDistance(target, p.hex) }))
     .filter(p =>
-      ['All', 'Closest'].includes(paintBrand)
+      paintBrand === 'All'
         ? true
-        : paintBrand === 'My paints'
-          ? p.custom
-          : paintBrand === 'Paints I have'
-            ? owned.has(PaintCatalogue.label(p))
-            : p.brand === paintBrand
+        : paintBrand === 'Closest'
+          ? !colourless(p)
+          : paintBrand === 'My paints'
+            ? p.custom
+            : paintBrand === 'Paints I have'
+              ? owned.has(PaintCatalogue.label(p))
+              : p.brand === paintBrand
     )
     .filter(p => PaintCatalogue.label(p).toLowerCase().includes(query));
   if (paintBrand === 'Closest') list = list.sort((a, b) => a.distance - b.distance).slice(0, query ? 200 : 48);
@@ -174,7 +176,9 @@ function renderPaintSide() {
               `<div class="pc-row"><span><b>${e(s.ref)}</b><small>${s.colourName ? 'For ' + e(s.colourName) : 'Used in this livery'}</small></span><button class="pc-own" data-paint-own="${e(s.ref)}">${icon('check')}Have it</button></div>`
           )
           .join('')
-      : '<p class="note">Nothing to buy: you have every paint this livery uses.</p>'
+      : liveryColours().some(c => c.ref)
+        ? '<p class="note">Nothing to buy: you have every paint this livery uses.</p>'
+        : '<p class="note">No paints chosen yet. Pick a real paint for each livery colour to make the list.</p>'
   }</div><p class="note">The shopping list is part of the workshop plan.</p>`;
 }
 document.addEventListener('click', ev => {
@@ -342,7 +346,7 @@ function trueSizeDialog() {
   // M.mmPerUnit, not viewMm: viewMm(undefined) would fall back to the active view.
   const views = (M.VIEWS as Livery.ViewName[]).filter(k => M.mmPerUnit(p.template.views[k]));
   if (!views.length)
-    return toast('Set the real width of a view first (Workshop & reuse → Real size), then print at true size.');
+    return toast('Set the real width of a view first (Workshop tab → Real size), then print at true size.');
   openDialog(
     'Print at true size',
     'Masking templates and the design at the real size of your car, for cutting tape or checking decals.',

@@ -98,7 +98,7 @@ function confirmAction(
   openDialog(
     title,
     description,
-    '<p class="note">The current project is saved locally. Export a package if you want an additional backup.</p>',
+    '<p class="note">The current livery is saved on this computer. Export a package if you want an extra backup.</p>',
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="confirm-button">${e(label)}</button>`,
     kind
   );

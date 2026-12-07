@@ -187,7 +187,7 @@ function settingsSheet() {
     '<div class="ss-tools"></div>';
   if (back) {
     back.classList.add('ss-tool');
-    back.innerHTML = icon('back') + '<span>Back to Paint Studio</span>';
+    back.innerHTML = icon('back') + `<span>${project ? 'Back to ' + e(project.name) : 'Back'}</span>`;
     (rail.querySelector('.ss-tools') as PageElement).append(back);
   }
   content.querySelector('.settings-heading')?.remove();

@@ -11,7 +11,7 @@ dialog.panel-studio {
   min-height: 0;
 }
 .panel-studio .dialog-head {
-  padding: 18px 22px 14px;
+  padding: 16px 24px 14px;
   flex: none;
 }
 .panel-studio .dialog-head h2 {
@@ -108,7 +108,7 @@ dialog.panel-studio {
   flex: 1;
   min-height: 0;
   position: relative;
-  background: #e9edf1;
+  background: var(--stage);
   border: 1px solid #becbd5;
   border-radius: 9px;
   overflow: hidden;
@@ -133,7 +133,7 @@ dialog.panel-studio {
   font-size: 10px;
   color: #526273;
   background: #e9edf1e8;
-  padding: 5px 9px;
+  padding: 4px 8px;
   border-radius: 5px;
   pointer-events: none;
 }
@@ -155,22 +155,22 @@ dialog.panel-studio {
   overflow: hidden;
 }
 .panel-batch {
-  padding: 18px 16px 10px;
+  padding: 16px 16px 10px;
   border-bottom: 1px solid var(--line);
   flex: none;
 }
 .panel-batch .eyebrow {
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 1.5px;
   color: var(--muted);
 }
 .panel-batch h3 {
   font-size: 19px;
-  margin: 5px 0 14px;
+  margin: 4px 0 14px;
 }
 .panel-batch button {
   font-size: 11px;
-  padding: 8px 9px;
+  padding: 8px 8px;
 }
 .panel-batch .row > * {
   flex: 1;
@@ -199,7 +199,7 @@ dialog.panel-studio {
 .panel-label-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 4px;
 }
 .panel-label-options button {
   justify-content: flex-start;
@@ -220,20 +220,20 @@ dialog.panel-studio {
 .panel-area-controls label {
   display: block;
   font-size: 11px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   color: var(--muted);
 }
 .panel-area-controls input,
 .panel-area-controls select {
   font-size: 12px;
-  padding: 7px;
+  padding: 8px;
 }
 .panel-area-controls input {
-  margin: 7px 0;
+  margin: 8px 0;
 }
 .panel-area-controls .row button {
   font-size: 11px;
-  padding: 6px 9px;
+  padding: 6px 8px;
   flex: 1;
 }
 .panel-studio #repair-choices {
@@ -243,7 +243,7 @@ dialog.panel-studio {
   overflow: auto;
   max-height: none;
   margin: 0;
-  padding: 5px 9px;
+  padding: 4px 8px;
 }
 .panel-area-row {
   display: flex;
@@ -282,7 +282,7 @@ dialog.panel-studio {
 }
 .panel-area-state {
   margin-left: auto;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
 }
 .panel-area-state.paintable {
@@ -301,7 +301,7 @@ dialog.panel-studio {
 }
 .panel-number circle {
   fill: #24323e;
-  stroke: #e9edf1;
+  stroke: var(--stage);
   stroke-width: 1;
 }
 .panel-number text {
@@ -328,7 +328,7 @@ dialog.panel-studio {
     padding: 10px 12px;
   }
   .panel-studio .dialog-head {
-    padding: 12px 18px;
+    padding: 12px 16px;
   }
   .panel-studio .dialog-head h2 {
     font-size: 20px;

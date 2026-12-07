@@ -17,15 +17,15 @@ function openSharing() {
   openDialog(
     'Import & Export',
     'Share complete, editable items with another Livery user.',
-    `<div class="choice-grid"><button class="choice-card" data-action="import">${icon('import')}<strong>Import a package</strong><small>Add a shared car, livery, project or asset. Imports create independent copies.</small></button><button class="choice-card" data-action="export-selection">${icon('share')}<strong>Export a package</strong><small>Choose cars, liveries and artwork from your library, then share them in one editable file.</small></button></div><div class="row sharing-secondary"><button data-action="upload-image">Import decal artwork or Decals sheet</button><button data-action="export-all">${icon('save')}Back up my whole library</button>${project ? `<button data-action="export-project">${icon('share')}Export current project</button>` : ''}</div><div class="separator"></div><p class="note">The recipient opens Import a package in Livery. Images, custom fonts and editable shapes travel inside the file.</p>`
+    `<div class="choice-grid"><button class="choice-card" data-action="import">${icon('import')}<strong>Import a package</strong><small>Add a shared car, livery, design or piece of artwork. Imports create independent copies.</small></button><button class="choice-card" data-action="export-selection">${icon('share')}<strong>Export a package</strong><small>Choose cars, liveries and artwork from your library, then share them in one editable file.</small></button></div><div class="row sharing-secondary"><button data-action="upload-image">Import decal artwork or Decals sheet</button><button data-action="export-all">${icon('save')}Back up my whole library</button>${project ? `<button data-action="export-project">${icon('share')}Export this livery</button>` : ''}</div><div class="separator"></div><p class="note">The recipient opens Import a package in Livery. Images, custom fonts and editable shapes travel inside the file.</p>`
   );
 }
 const packageTabs: [Livery.Bucket, string][] = [
   ['templates', 'My Cars'],
-  ['liveries', 'Liveries'],
-  ['assets', 'Shapes & Images'],
+  ['liveries', 'Saved designs'],
+  ['assets', 'Artwork'],
   ['fonts', 'Fonts'],
-  ['projects', 'Projects']
+  ['projects', 'Liveries']
 ];
 let packageChoices: Set<string> = new Set(),
   packageTab: Livery.Bucket = 'templates';
@@ -42,7 +42,7 @@ function openPackageExport() {
   openDialog(
     'Export a package',
     'Choose the items to share. Their editable elements, images and custom fonts are included.',
-    `<div class="library-toolbar"><div class="tabs">${packageTabs.map(([key, name]) => `<button data-package-tab="${key}">${name} <small>${store[key].length}</small></button>`).join('')}</div><div class="row library-controls"><input id="package-search" placeholder="Find items to share…" aria-label="Find items to share"><button id="package-select-shown">Select shown</button><button id="package-clear">Clear all</button></div><p class="note">Selections stay selected when you change tabs or search. A project includes its own car template.</p></div><div id="package-items"></div>`,
+    `<div class="library-toolbar"><div class="tabs">${packageTabs.map(([key, name]) => `<button data-package-tab="${key}">${name} <small>${store[key].length}</small></button>`).join('')}</div><div class="row library-controls"><input id="package-search" placeholder="Find items to share…" aria-label="Find items to share"><button id="package-select-shown">Select shown</button><button id="package-clear">Clear all</button></div><p class="note">Selections stay selected when you change tabs or search. A livery includes its own car.</p></div><div id="package-items"></div>`,
     `<div class="package-summary"><label for="package-name">Package name</label><input id="package-name" value="My Livery collection" maxlength="100"><small id="package-count" role="status"></small></div><button data-action="sharing">Back</button><button id="package-export" class="primary" disabled>${icon('share')}Export package</button>`
   );
   $('#dialog').classList.add('package-dialog');

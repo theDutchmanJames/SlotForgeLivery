@@ -27,9 +27,28 @@ const openPropertyFolders = async (page: Page) =>
     renderInspector();
   });
 
+// Actions that live in the canvas's right-click menu (layer order, copy and paste appearance).
+const MENU_ACTIONS = ['copy-appearance', 'paste-appearance', 'layer-front', 'layer-back', 'layer-up', 'layer-down'];
+// Opens the right-click menu over the middle of the canvas and returns its button for the action.
+const menuItem = async (page: Page, action: string) => {
+  await page.evaluate(() => {
+    const r = document.querySelector('#canvas-wrap')!.getBoundingClientRect();
+    openContextMenu(r.left + r.width / 2, r.top + r.height / 2);
+  });
+  return page.locator(`#context-menu [data-action="${action}"]`);
+};
+// Whether the right-click menu offers the action switched off; the menu is closed again.
+const menuDisabled = async (page: Page, action: string) => {
+  const disabled = await (await menuItem(page, action)).isDisabled();
+  await page.evaluate(() => closeMenus());
+  return disabled;
+};
 // Clicks a [data-action] button. A button in a closed menu or in the Workshop tab
-// is revealed first through the opener its container names (data-opener).
+// is revealed first through the opener its container names (data-opener); the
+// right-click menu's actions through that menu.
 const clickAction = async (page: Page, action: string) => {
+  if (MENU_ACTIONS.includes(action) && !(await page.locator(`[data-action="${action}"]:visible`).count()))
+    return (await menuItem(page, action)).click();
   // The User Library is part of the Garage page (≡ → Garage → a library section), and the
   // Garage is left for the studio rather than closed like a dialog.
   if (action === 'library') return page.evaluate(() => actions.library());
@@ -39,7 +58,7 @@ const clickAction = async (page: Page, action: string) => {
     (await page.locator('#garage-page').isVisible())
   )
     return page.evaluate(() => actions.studio());
-  // After a drawing is imported the guided setup page opens; Cancel keeps the car in preparation.
+  // After a drawing is imported the guided setup page opens; Finish later keeps the car in preparation.
   if (
     action === 'close-dialog' &&
     !(await page.locator('#dialog[open]').count()) &&
@@ -103,6 +122,6 @@ const arrived = async (page: Page, { open = true }: { open?: boolean } = {}) => 
   await page.locator('[data-arrival-open]').click();
   await page.waitForFunction(() => !!project && document.querySelector<HTMLElement>('#garage-page')!.hidden);
 };
-const toolExports = { openPropertyFolders, clickAction, chooseTone, detailedEditor, arrived };
+const toolExports = { openPropertyFolders, clickAction, menuItem, menuDisabled, chooseTone, detailedEditor, arrived };
 module.exports = toolExports;
 export type Exports = typeof toolExports;

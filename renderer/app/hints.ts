@@ -1,4 +1,4 @@
-// Livery renderer · Step-by-step tips in the corner of the canvas.
+// Livery renderer · Step-by-step tips in the status bar of the Paint Studio.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 'use strict';
@@ -45,7 +45,8 @@ function renderStepHint() {
   if (!hint) return;
   if (box.dataset.step === hint.id) return;
   box.dataset.step = hint.id;
-  box.innerHTML = `<span class="step-count">Step ${hint.number} of ${HINT_STEPS.length}</span><strong>${hint.title}</strong><p>${hint.text}</p><div class="step-actions"><button data-hint-dismiss="${hint.id}">Got it</button><button data-hint-off="true" class="quiet">Hide tips</button></div>`;
+  box.title = hint.text.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
+  box.innerHTML = `<span class="step-count">Step ${hint.number} of ${HINT_STEPS.length}</span><strong>${hint.title}</strong><span class="step-actions"><button data-hint-dismiss="${hint.id}" class="quiet">Got it</button><button data-hint-off="true" class="quiet icon-button" title="Hide tips" aria-label="Hide tips">${icon('close')}</button></span>`;
 }
 document.addEventListener('click', ev => {
   const b = eventClosest(ev, 'button');

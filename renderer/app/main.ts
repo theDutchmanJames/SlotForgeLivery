@@ -13,7 +13,7 @@ document.addEventListener('keydown', ev => {
   if (mod && k === 's') {
     ev.preventDefault();
     flushSave()
-      .then(() => toast('Project saved.'))
+      .then(() => toast('Livery saved.'))
       .catch(() => {});
     return;
   }

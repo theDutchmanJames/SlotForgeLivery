@@ -1,7 +1,7 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
-const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const { clickAction, menuDisabled }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
@@ -68,7 +68,7 @@ async function run() {
     chooseArtwork('source');
     render();
   });
-  assert(await page.locator('[data-action="paste-appearance"]').isDisabled());
+  assert(await menuDisabled(page, 'paste-appearance'));
   const undoBefore = await page.evaluate(() => undo.length);
   await click('copy-appearance');
   assert.equal(await page.evaluate(() => undo.length), undoBefore);
@@ -95,7 +95,7 @@ async function run() {
     chooseArtwork('text', true);
     render();
   });
-  assert(await page.locator('[data-action="copy-appearance"]').isDisabled());
+  assert(await menuDisabled(page, 'copy-appearance'));
   await click('paste-appearance');
   assert(
     await page.evaluate(() =>
@@ -197,7 +197,7 @@ async function run() {
   await app.close();
   await launch();
   assert.deepEqual(await page.evaluate(() => project), saved);
-  assert(await page.locator('[data-action="paste-appearance"]').isDisabled());
+  assert(await menuDisabled(page, 'paste-appearance'));
   assert.deepEqual(errors, []);
   await app.close();
   app = null!;

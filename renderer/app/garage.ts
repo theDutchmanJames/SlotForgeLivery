@@ -148,7 +148,7 @@ function railHTML(cars: ReturnType<typeof garageCars>) {
     .join(
       ''
     )}${railItem('data-library-tab="templates"', 'car', 'All cars', store.templates.length, s === 'templates')}<button class="gr-item gr-add" data-action="add-car">${icon('plus')}<span class="gr-text">Add a car</span></button>
-<span class="gr-label">Reuse</span>${railItem('data-library-tab="liveries"', 'brush', 'Saved designs', store.liveries.length, s === 'liveries')}${railItem('data-library-tab="assets"', 'image', 'Artwork &amp; shapes', store.assets.length, s === 'assets')}${railItem('data-library-tab="fonts"', 'text', 'Fonts', store.fonts.length, s === 'fonts')}
+<span class="gr-label">Reuse</span>${railItem('data-library-tab="liveries"', 'brush', 'Saved designs', store.liveries.length, s === 'liveries')}${railItem('data-library-tab="assets"', 'image', 'Artwork', store.assets.length, s === 'assets')}${railItem('data-library-tab="fonts"', 'text', 'Fonts', store.fonts.length, s === 'fonts')}
 <span class="gr-label">Safe keeping</span>${railItem('data-garage-section="backups"', 'save', 'Backups', null, s === 'backups')}${railItem('data-garage-section="trash"', 'trash', 'Trash', trashedProjects().length, s === 'trash')}
 <span class="gr-grow"></span><p class="gr-foot">${b.folder ? `Last backup <b class="${store.settings?.lastBackupError ? 'bad' : 'good'}">${last ? ago(last) : 'never'}</b>${b.every !== 'off' ? ' · ' + (b.every === 'daily' ? 'daily' : 'weekly') : ''}` : 'No backups set up yet'}</p>`;
 }
@@ -158,7 +158,7 @@ function headHTML(eyebrow: string, title: string, meta: string, buttons = '') {
 const garageImportButtons = () =>
   `<button data-action="import" title="Open a shared .sfpaint package or a backup">${icon('import')}Import…</button><button data-action="sharing" title="Share several items, or back up the whole library">${icon('share')}Share…</button>`;
 function cardHTML(p: Livery.Project, withCar = false) {
-  return `<button class="gr-card ${p.id === garageSelected ? 'on' : ''}" data-garage-select="${e(p.id)}" aria-pressed="${p.id === garageSelected}" title="Double-click to open">${cardPreview(p, 'projects')}<span class="gr-card-body"><strong>${e(p.name)}</strong>${withCar ? `<small class="gr-card-car">${e(projectCarName(p))}</small>` : ''}<span class="gr-card-row">${colourDots(p)}<span>${e(ago(p.updated))}</span><span class="gr-grow"></span>${statusPill(p)}</span></span></button>`;
+  return `<div class="gr-card-wrap"><button class="gr-card-open ${p.id === garageSelected ? 'primary' : ''}" data-project-open="${e(p.id)}" title="Open ${e(p.name)} in the Paint Studio">${icon('brush')}Open</button><button class="gr-card ${p.id === garageSelected ? 'on' : ''}" data-garage-select="${e(p.id)}" aria-pressed="${p.id === garageSelected}" title="Click to see its details, double-click to open">${cardPreview(p, 'projects')}<span class="gr-card-body"><strong>${e(p.name)}</strong>${withCar ? `<small class="gr-card-car">${e(projectCarName(p))}</small>` : ''}<span class="gr-card-row">${colourDots(p)}<span>${e(ago(p.updated))}</span><span class="gr-grow"></span>${statusPill(p)}</span></span></button></div>`;
 }
 function filteredProjects(list: Livery.Project[]) {
   const q = garageQuery.trim().toLowerCase();
@@ -209,7 +209,7 @@ function mainHTML(cars: ReturnType<typeof garageCars>) {
       headHTML(
         'Your liveries',
         'Recent',
-        `${liveProjects().length} liveries on ${cars.length} ${cars.length === 1 ? 'car' : 'cars'}`,
+        `${liveProjects().length} ${liveProjects().length === 1 ? 'livery' : 'liveries'} on ${cars.length} ${cars.length === 1 ? 'car' : 'cars'}`,
         `${garageImportButtons()}<button class="primary" data-action="add-car">${icon('carplus')}Add a car</button>`
       ) +
       toolsHTML(liveProjects()) +
@@ -239,13 +239,7 @@ function mainHTML(cars: ReturnType<typeof garageCars>) {
     return (
       headHTML(
         'Your library',
-        s === 'templates'
-          ? 'All cars'
-          : s === 'liveries'
-            ? 'Saved designs'
-            : s === 'assets'
-              ? 'Artwork &amp; shapes'
-              : 'Fonts',
+        s === 'templates' ? 'All cars' : s === 'liveries' ? 'Saved designs' : s === 'assets' ? 'Artwork' : 'Fonts',
         e(kind[4]),
         garageImportButtons()
       ) + libraryPageHTML(s)
@@ -320,7 +314,8 @@ function detailHTML(cars: ReturnType<typeof garageCars>) {
   if (s === 'trash')
     return `<div class="gr-dsec"><span class="gr-eyebrow">Trash</span><p>Move to Trash keeps a livery for ${TRASH_DAYS} days. Put it back any time before then.</p><p class="note">Cars, saved designs, artwork and fonts are removed from the library straight away; liveries keep their own copy of what they use.</p></div>`;
   if (s === 'backups') return restoreHTML();
-  return `<div class="gr-dsec"><span class="gr-eyebrow">Garage</span><p>Your cars, their liveries and everything you reuse, on this computer.</p></div><p class="gr-hint">${icon('projects')}Choose a livery to see its details. Double-click to open it.</p>`;
+  // Nothing picked: no side column (renderGarage leaves it out).
+  return '';
 }
 function restoreHTML() {
   const r = garageBackup;
@@ -353,7 +348,9 @@ function renderGarage() {
     scroll = page.querySelector('.gr-main')?.scrollTop || 0,
     railScroll = page.querySelector('.gr-rail')?.scrollTop || 0,
     focusId = document.activeElement?.id;
-  page.innerHTML = `<aside class="gr-rail" aria-label="Garage sections">${railHTML(cars)}</aside><section class="gr-main ${LIBRARY_SECTIONS.includes(garageSection) ? 'library-dialog' : ''}" aria-label="${e(garageSection)}">${mainHTML(cars)}</section><aside class="gr-detail" aria-label="Details">${detailHTML(cars)}</aside>`;
+  const detail = detailHTML(cars);
+  page.innerHTML = `<aside class="gr-rail" aria-label="Garage sections">${railHTML(cars)}</aside><section class="gr-main ${LIBRARY_SECTIONS.includes(garageSection) ? 'library-dialog' : ''}" aria-label="${e(garageSection)}">${mainHTML(cars)}</section>${detail ? `<aside class="gr-detail" aria-label="Details">${detail}</aside>` : ''}`;
+  page.classList.toggle('gr-no-detail', !detail);
   (page.querySelector('.gr-main') as PageElement).scrollTop = scroll;
   (page.querySelector('.gr-rail') as PageElement).scrollTop = railScroll;
   if (LIBRARY_SECTIONS.includes(garageSection)) wireLibraryPage();

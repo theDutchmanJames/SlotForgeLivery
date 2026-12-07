@@ -86,7 +86,8 @@ function inspectorTabsUsable() {
 }
 /** @param tab 'selection' or 'workshop'. */
 function showInspectorTab(tab: string) {
-  inspectorTab = tab;
+  // Always one tab: an unknown name shows Selection rather than an empty column.
+  inspectorTab = tab === 'workshop' ? 'workshop' : 'selection';
   syncInspectorTabs();
   if (tab === 'workshop') renderWorkshop();
 }
@@ -148,7 +149,7 @@ function placeLayers(dock: HTMLElement) {
     team = liveryColours();
   const h3 = dock.querySelector('h3');
   if (h3)
-    h3.outerHTML = `<div class="lp-head"><h3>Layers</h3><span class="lp-view">${M.LABELS[currentView]} view</span></div>`;
+    h3.outerHTML = `<div class="lp-head" title="Shift-click to select several · Ctrl-click to add one · Top = front · Drag rows to reorder"><h3>Layers</h3><span class="lp-view">${M.LABELS[currentView]} view</span></div>`;
   dock
     .querySelector('.layer-list')
     ?.insertAdjacentHTML(
@@ -156,7 +157,7 @@ function placeLayers(dock: HTMLElement) {
       `<div class="lp-team"><div class="lp-group"><span>Livery colours</span><span>${team.length}</span></div>${
         team.length
           ? `<div class="lp-team-list">${team.map(c => `<button class="lp-colour" data-pick-colour="${c.hex}" data-layer-team="${c.hex}" title="Paint the selection ${e(c.name)}. Right-click to remove it from the livery colours."><span class="lp-swatch" style="background:${c.hex}"></span><span class="lp-colour-name">${e(c.name)}</span><small>${c.ref ? e(c.ref.split(' ').slice(1, 2).join(' ')) : ''}</small></button>`).join('')}</div>`
-          : '<p class="note">Add colours with New colour under Colour.</p>'
+          : ''
       }</div>`
     );
   panel.replaceChildren(dock);
@@ -192,7 +193,7 @@ function renderWorkshop() {
 ${liveryColoursSection()}<section class="ws-section"><h4>Painting order <span class="ws-count">${steps.length}</span></h4>${steps
     .map(
       (s, i) =>
-        `<div class="ws-paint"><span class="ws-swatch" style="background:${s.colour}"></span><span class="ws-text"><b>${s.ref ? e(s.ref) : s.colour.toUpperCase()}</b><small>${ORDINAL(i + 1)}${i === 0 && steps.length > 1 ? ', lightest' : ''} · ${e(s.uses.slice(0, 2).join(', '))}${s.uses.length > 2 ? ` and ${s.uses.length - 2} more` : ''}${s.ref ? '' : ' · no paint chosen'}</small></span></div>`
+        `<div class="ws-paint"><span class="ws-swatch" style="background:${s.colour}"></span><span class="ws-text"><b>${s.ref ? e(s.ref) : e(liveryColours().find(c => same(c.hex, s.colour))?.name || s.colour.toUpperCase())}</b><small>${ORDINAL(i + 1)}${i === 0 && steps.length > 1 ? ', lightest' : ''} · ${e(s.uses.slice(0, 2).join(', '))}${s.uses.length > 2 ? ` and ${s.uses.length - 2} more` : ''}${s.ref ? '' : ' · no paint chosen'}</small></span></div>`
     )
     .join('')}<p class="note">The order the workshop plan prints: lightest first.</p></section>
 <section class="ws-section"><h4>Workshop</h4>${workshopRow(
@@ -290,6 +291,12 @@ function openContextMenu(x: number, y: number) {
     add(act('layer-front'), 'up', 'Bring to front', {
       disabled: reordered('front').every((l, i) => l.id === layers()[i]?.id)
     });
+    add(act('layer-up'), 'up', 'Bring forward', {
+      disabled: reordered('forward').every((l, i) => l.id === layers()[i]?.id)
+    });
+    add(act('layer-down'), 'down', 'Send backward', {
+      disabled: reordered('backward').every((l, i) => l.id === layers()[i]?.id)
+    });
     add(act('layer-back'), 'down', 'Send to back', {
       disabled: reordered('back').every((l, i) => l.id === layers()[i]?.id)
     });
@@ -301,7 +308,7 @@ function openContextMenu(x: number, y: number) {
   } else {
     add(act('paint-catalogue'), 'paint', 'Choose paint…');
     add(act('shapes'), 'plus', 'Add a shape…');
-    if (activeView()?.vectorSource) add(act('repair-template'), 'nodes', 'Edit areas & labels…');
+    if (activeView()?.vectorSource) add(act('repair-template'), 'nodes', 'Set up car…');
   }
   const menu = document.createElement('div');
   menu.id = 'context-menu';

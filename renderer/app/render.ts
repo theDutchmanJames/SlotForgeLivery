@@ -14,7 +14,7 @@ function renderTools() {
     ['text', 'Text / number (T)', 'text'],
     ['image', 'Import decal artwork (I)', 'image'],
     ['hand', 'Pan (H)', 'hand'],
-    ['prepare', 'Prepare template', 'car'],
+    ['prepare', 'Set up car', 'car'],
     ['nodes', 'Edit points (A)', 'nodes']
   ];
   $('#tools').innerHTML = ts
@@ -26,7 +26,7 @@ function renderTools() {
   $('#tool-label').textContent = preparing
     ? tool === 'polygon'
       ? 'Trace region'
-      : 'Prepare template'
+      : 'Set up car'
     : {
         select: 'Select',
         nodes: 'Edit points',
@@ -98,7 +98,7 @@ function renderCanvas() {
   $('#mode-banner').textContent =
     tool === 'polygon'
       ? 'Click around a region · Enter to finish · Esc to cancel'
-      : 'Prepare template · Select a region and assign its role';
+      : 'Set up car · Select a panel and say what it is';
   if (!project) {
     art.innerHTML = '';
     renderRulers();
@@ -246,7 +246,7 @@ function renderViews() {
       have
         .map(
           k =>
-            `<div class="view-slot" data-slot="${k}"><button class="view-tile view-tab" data-view="${k}" title="Edit the ${M.LABELS[k]} view"><span class="thumb"></span><span class="view-name">${M.LABELS[k]}</span></button><button class="remove-view" data-remove-view="${k}" title="Remove the ${M.LABELS[k]} view from this project" aria-label="Remove ${M.LABELS[k]} view">${icon('close')}</button></div>`
+            `<div class="view-slot" data-slot="${k}"><button class="view-tile view-tab" data-view="${k}" title="Edit the ${M.LABELS[k]} view"><span class="thumb"></span><span class="view-name">${M.LABELS[k]}</span></button><button class="remove-view" data-remove-view="${k}" title="Remove the ${M.LABELS[k]} view from this livery" aria-label="Remove ${M.LABELS[k]} view">${icon('close')}</button></div>`
         )
         .join('') +
       (missing.length
@@ -275,7 +275,7 @@ function renderViews() {
           ? 'Define bodywork and protected areas. Finish preparation to paint.'
           : tool === 'polygon'
             ? 'Click for corners · Drag for curves · Click near the first point to close · Enter to finish'
-            : 'Middle-drag or Ctrl + drag to pan · Shift-click to select several · Right-click for more';
+            : '';
   renderCompare();
 }
 function paintThumbnail(slot: Element, key: Livery.ViewName) {
@@ -324,8 +324,8 @@ function removeProjectView(key: string) {
     count = (project.views[key as Livery.ViewName] || []).length;
   openDialog(
     `Remove ${M.LABELS[key as Livery.ViewName]} view?`,
-    `${M.LABELS[key as Livery.ViewName]} will be removed from this project.`,
-    `<p>This removes the imported drawing, its prepared areas and ${count} artwork ${count === 1 ? 'layer' : 'layers'} in this view.</p><p>Other views, saved library items and other projects stay unchanged. Use Undo to restore the removed view.</p>`,
+    `${M.LABELS[key as Livery.ViewName]} will be removed from this livery.`,
+    `<p>This removes the imported drawing, its prepared areas and ${count} artwork ${count === 1 ? 'layer' : 'layers'} in this view.</p><p>Other views, saved library items and your other liveries stay unchanged. Use Undo to restore the removed view.</p>`,
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="remove-view-confirm">Remove view</button>`,
     'danger'
   );

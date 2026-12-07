@@ -12,7 +12,7 @@
   height: 34px;
   min-height: 0;
   padding: 0 12px;
-  gap: 7px;
+  gap: 8px;
 }
 /* Light and dark, in the top right corner on every page. */
 .tb-theme {
@@ -22,7 +22,7 @@
 }
 .tb-theme > button {
   min-height: 26px;
-  gap: 5px;
+  gap: 4px;
 }
 .tb-help[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 14%, var(--panel));
@@ -83,12 +83,12 @@ body.help-open > main {
 }
 .hp-title b {
   display: block;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .hp-title small {
   display: block;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,7 +105,7 @@ body.help-open > main {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 6px 16px 18px;
+  padding: 6px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -125,7 +125,7 @@ body.help-open > main {
   justify-content: flex-start;
   text-align: left;
   min-height: 38px;
-  padding: 7px 11px;
+  padding: 8px 12px;
   gap: 10px;
   background: var(--subpanel, var(--panel));
   font-size: 12.5px;
@@ -139,10 +139,10 @@ body.help-open > main {
 }
 .hp-know {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   color: var(--ink2, var(--ink));
   font-size: 12.5px;
 }
@@ -163,7 +163,7 @@ body.help-open > main {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 5px 0;
+  padding: 4px 0;
   border-bottom: 1px solid var(--line);
   font-size: 12.5px;
 }
@@ -186,7 +186,7 @@ body.help-open > main {
   padding: 10px 16px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* ---------------------------------------------------------------- Tour */
@@ -223,7 +223,7 @@ body.help-open > main {
 }
 .ht-coach b {
   display: block;
-  margin: 7px 0 4px;
+  margin: 8px 0 4px;
   font-size: 14px;
 }
 .ht-coach p {
@@ -250,7 +250,7 @@ body.help-open > main {
   flex: 1;
 }
 .ht-esc {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #8a929d;
 }
 
@@ -271,7 +271,7 @@ body.help-open > main {
   width: min(1040px, 100%);
   max-height: 100%;
   overflow: auto;
-  padding: 20px 24px 18px;
+  padding: 20px 24px 16px;
   border-radius: 16px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -296,7 +296,7 @@ body.help-open > main {
 .hk-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px 26px;
+  gap: 8px 24px;
 }
 .hk-cols h4 {
   margin: 8px 0 6px;
@@ -322,7 +322,7 @@ body.help-open > main {
     display: none;
   }
   .tb-theme > button {
-    padding: 0 9px;
+    padding: 0 8px;
     font-size: 13px;
   }
 }

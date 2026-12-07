@@ -35,9 +35,9 @@ const actions = {
   'export-selection': () => openPackageExport(),
   'export-all': () => exportPackage('library', store, 'SlotForge Livery Library'),
   'export-project': () => project && exportPackage('project', project, project.name),
-  rename: () => project && askName('Name this project', project.name, n => mutate(() => (openProject().name = n))),
+  rename: () => project && askName('Name this livery', project.name, n => mutate(() => (openProject().name = n))),
   'save-livery': () => {
-    if (!project) return toast('Create a project first.');
+    if (!project) return toast('Start a livery first.');
     askName('Save a reusable livery', project.name, n => {
       store.liveries.push(M.liveryFromProject(openProject(), n));
       scheduleSave();

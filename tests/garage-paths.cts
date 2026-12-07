@@ -44,7 +44,7 @@ const fontFile = process.env.TEST_FONT || 'C:/Windows/Fonts/AGENCYR.TTF';
       store.liveries.push({ id: 'saved', name: 'Saved stripes', views: { left: [] } } as unknown as Livery.SavedLivery);
     });
     await use('liveries', 'saved');
-    await toast('Open or create a car project first.');
+    await toast('Open a livery or start one first.');
 
     // A car with two layers is saved as a livery; the car then gets other artwork.
     await page.evaluate(() => {

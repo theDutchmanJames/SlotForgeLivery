@@ -179,7 +179,7 @@ function arrivalCard(x: ArrivalShown) {
             {
               templates: 'A car',
               liveries: 'Saved designs',
-              assets: 'Artwork & shapes',
+              assets: 'Artwork',
               fonts: 'Fonts'
             } as Partial<Record<Livery.Bucket, string>>
           )[x.bucket];

@@ -22,12 +22,13 @@
   <link rel="stylesheet" href="start.css">
   <link rel="stylesheet" href="rescue.css">
   <link rel="stylesheet" href="showroom.css">
+  <link rel="stylesheet" href="redesign.css">
 </head>
 <body class="start-open">
   <header class="topbar">
     <div class="tb-start">
       <div class="tb-menu">
-        <button id="app-menu-button" class="tb-icon" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu" title="Menu: projects, library, settings and help" aria-label="Menu"><span data-icon="menu"></span></button>
+        <button id="app-menu-button" class="tb-icon" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu" title="Menu: liveries, library, settings and help" aria-label="Menu"><span data-icon="menu"></span></button>
         <div id="app-menu" class="pop-menu app-menu" role="menu" data-opener="#app-menu-button" hidden>
           <button role="menuitem" data-action="start-page"><span data-icon="car"></span>Start page</button>
           <button role="menuitem" data-action="projects"><span data-icon="projects"></span>Garage</button>
@@ -45,9 +46,9 @@
       </div>
       <a class="brand" href="#" id="home-link" title="Your Garage"><img class="brand-app-icon" src="../assets/icon.svg" alt="SlotForge Livery" width="30" height="30"></a>
       <nav class="crumbs" aria-label="Where you are">
-        <button class="crumb project-only" data-action="projects" title="Your cars and liveries">Garage</button><span class="crumb-sep project-only" aria-hidden="true">/</span>
+        <button class="crumb crumb-back project-only" data-action="projects" title="Your cars and liveries"><span data-icon="back"></span>Garage</button><span class="crumb-sep project-only" aria-hidden="true">/</span>
         <span id="project-meta" class="crumb-meta"></span><span class="crumb-sep project-only" aria-hidden="true">/</span>
-        <button id="project-name" class="name-button crumb-name" data-action="rename" title="Rename this project">Your next livery starts here</button>
+        <button id="project-name" class="name-button crumb-name" data-action="rename" title="Rename this livery">Your next livery starts here</button>
         <span id="settings-crumb" class="crumb-name" hidden>Settings</span>
         <span id="garage-crumb" class="crumb-name" hidden>Garage</span>
         <span id="setup-crumb" class="crumb-name" hidden>Add a car</span>
@@ -58,7 +59,6 @@
     <div class="tb-end project-actions">
       <span id="save-status" class="save-status pb-state" data-state="local" role="status">Local library</span>
       <button data-action="undo" class="icon-button ghost project-only" title="Undo (Ctrl+Z)" aria-label="Undo"><span data-icon="undo"></span></button><button data-action="redo" class="icon-button ghost project-only" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><span data-icon="redo"></span></button>
-      <button data-action="save-livery" class="project-only" title="Save this design to your library, to use it on another car"><span data-icon="save"></span>Save as livery</button>
       <div class="tb-menu project-only">
         <button id="export-button" class="primary" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu"><span data-icon="pdf"></span>Print &amp; export<span data-icon="down"></span></button>
         <div id="export-menu" class="pop-menu export-menu" role="menu" data-opener="#export-button" hidden>
@@ -69,7 +69,8 @@
           <button role="menuitem" data-action="png"><span data-icon="image"></span><span><b>Picture</b><small>PNG of one view, transparent background</small></span></button>
           <button role="menuitem" data-action="send-decals"><span data-icon="decal"></span><span><b>Decals</b><small>Numbers and logos to SlotForge Decals</small></span></button>
           <hr>
-          <button role="menuitem" data-action="export-project"><span data-icon="share"></span><span><b>Share this project</b><small>An editable .sfpaint package</small></span></button>
+          <button role="menuitem" data-action="export-project"><span data-icon="share"></span><span><b>Share this livery</b><small>An editable .sfpaint package</small></span></button>
+          <button role="menuitem" data-action="save-livery"><span data-icon="save"></span><span><b>Save as design</b><small>Keep this design in the Garage, to use it on another car</small></span></button>
         </div>
       </div>
     </div>
@@ -87,17 +88,18 @@
     <aside id="layers-panel" class="layers-panel" aria-label="Layers" hidden></aside>
     <section class="drawing-area">
       <div class="view-row"><div id="view-strip" class="view-tabs" aria-label="Views of this car"></div><div id="pair-switch" class="pair-switch" role="group" aria-label="Sides next to each other" hidden></div><div id="entry-switch" class="entry-switch" role="group" aria-label="Which entry the canvas shows" hidden></div></div>
-      <div class="canvas-row"><div id="canvas-wrap" class="canvas-wrap"><div id="pair-label" class="pair-label" hidden></div><svg id="artboard" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" aria-label="Car design canvas"></svg><div id="mode-banner" class="mode-banner" hidden></div><div id="step-hint" class="step-hint" role="note" aria-live="polite" hidden></div><svg id="ruler-top" class="ruler ruler-top" aria-hidden="true" hidden></svg><svg id="ruler-left" class="ruler ruler-left" aria-hidden="true" hidden></svg><div id="ruler-corner" class="ruler-corner" hidden></div><div id="empty-view" class="welcome" hidden><h1>Add a view to this project</h1><p>Choose an angle below to import a car illustration or photograph.<br>You can also undo the removal to restore your previous view.</p><button class="primary" data-action="add-view">Add a view</button></div><div id="quick-bar" class="quick-bar" role="toolbar" aria-label="Selection" hidden></div></div><div id="pair-spine" class="pair-spine" aria-label="Layers on both sides" hidden></div><aside id="compare-pane" class="compare-pane" aria-label="The other side of the pair" hidden></aside><div id="pair-marks" class="pair-marks" aria-hidden="true"></div></div>
+      <div class="canvas-row"><div id="canvas-wrap" class="canvas-wrap"><div id="pair-label" class="pair-label" hidden></div><svg id="artboard" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" aria-label="Car design canvas"></svg><div id="mode-banner" class="mode-banner" hidden></div><svg id="ruler-top" class="ruler ruler-top" aria-hidden="true" hidden></svg><svg id="ruler-left" class="ruler ruler-left" aria-hidden="true" hidden></svg><div id="ruler-corner" class="ruler-corner" hidden></div><div id="empty-view" class="welcome" hidden><h1>Add a view to this livery</h1><p>Choose an angle below to import a car illustration or photograph.<br>You can also undo the removal to restore your previous view.</p><button class="primary" data-action="add-view">Add a view</button></div><div id="quick-bar" class="quick-bar" role="toolbar" aria-label="Selection" hidden></div></div><div id="pair-spine" class="pair-spine" aria-label="Layers on both sides" hidden></div><aside id="compare-pane" class="compare-pane" aria-label="The other side of the pair" hidden></aside><div id="pair-marks" class="pair-marks" aria-hidden="true"></div></div>
       <div class="status-bar">
+        <div id="step-hint" class="step-hint" role="note" aria-live="polite" hidden></div>
         <div class="sb-toggles" role="group" aria-label="Canvas aids">
-          <label class="sb-toggle" title="Snap to guides, the car's centre line and panel edges"><input id="snap" type="checkbox" aria-label="Snap"><span data-icon="magnet"></span></label>
-          <label class="sb-toggle" title="Grid"><input id="grid" type="checkbox" aria-label="Grid"><span data-icon="grid"></span></label>
-          <label class="sb-toggle" title="Rulers. Drag from a ruler to add a guide; drag a guide back onto a ruler to remove it."><input id="rulers" type="checkbox" aria-label="Rulers"><span data-icon="ruler"></span></label>
-          <label class="sb-toggle" title="Finish preview: subtle gloss, metallic and pearl cues on screen. The workshop PDF keeps the paint colours."><input id="paint-preview" type="checkbox" checked aria-label="Finish preview"><span data-icon="sparkle"></span></label>
+          <label class="sb-toggle" title="Snap to guides, the car's centre line and panel edges"><input id="snap" type="checkbox" aria-label="Snap"><span data-icon="magnet"></span><span class="sb-word">Snap</span></label>
+          <label class="sb-toggle" title="Grid"><input id="grid" type="checkbox" aria-label="Grid"><span data-icon="grid"></span><span class="sb-word">Grid</span></label>
+          <label class="sb-toggle" title="Rulers. Drag from a ruler to add a guide; drag a guide back onto a ruler to remove it."><input id="rulers" type="checkbox" aria-label="Rulers"><span data-icon="ruler"></span><span class="sb-word">Rulers</span></label>
+          <label class="sb-toggle" title="Finish preview: subtle gloss, metallic and pearl cues on screen. The workshop PDF keeps the paint colours."><input id="paint-preview" type="checkbox" checked aria-label="Finish preview"><span data-icon="sparkle"></span><span class="sb-word">Finish</span></label>
         </div>
         <span id="tool-label" class="sb-tool">Select</span>
         <p id="canvas-hint" class="canvas-hint">A simple 2D workspace, made for your slotcars.</p>
-        <button id="prepare-button" data-action="prepare" class="sb-prepare project-only" title="Prepare the template: choose and label the paintable panels"><span data-icon="car"></span>Prepare template</button>
+        <button id="prepare-button" data-action="prepare" class="sb-prepare project-only" title="Set up the car: choose and name the panels that get paint"><span data-icon="car"></span>Set up car</button>
         <div id="zoom-controls" class="zoom-controls" hidden><button data-action="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">100%</span><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="fit" title="Fit the car in the window">Fit</button></div>
       </div>
     </section>

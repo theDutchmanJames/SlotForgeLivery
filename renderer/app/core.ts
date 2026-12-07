@@ -27,7 +27,7 @@ function reportError(error: any) {
  * Studio, its dialogs and tools). Throws a clear error when none is open.
  */
 function openProject(): Livery.Project {
-  if (!project) throw new Error('Open or create a car project first.');
+  if (!project) throw new Error('Open a livery or start one first.');
   return project;
 }
 function activeView() {

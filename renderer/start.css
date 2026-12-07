@@ -36,10 +36,10 @@ body.start-open #project-name {
 .st-home {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 34px 48px 40px;
+  padding: 32px 48px 40px;
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 24px;
 }
 .st-home h1 {
   margin: 0;
@@ -65,7 +65,7 @@ body.start-open #project-name {
 }
 .st-big {
   height: 42px;
-  padding: 0 18px;
+  padding: 0 16px;
   font-size: 14px;
 }
 .st-n {
@@ -83,12 +83,12 @@ body.start-open #project-name {
 .st-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 34px;
+  gap: 32px;
   align-items: center;
 }
 .st-hero-text p {
   max-width: 470px;
-  margin: 18px 0 22px;
+  margin: 16px 0 24px;
   font-size: 15px;
   color: var(--ink2, var(--ink));
 }
@@ -96,7 +96,7 @@ body.start-open #project-name {
   min-height: 280px;
   border: 2px dashed color-mix(in srgb, var(--accent) 55%, var(--line));
   border-radius: 18px;
-  padding: 26px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -131,7 +131,7 @@ body.start-open #project-name {
 }
 .st-formats span {
   font: 11px var(--font-mono);
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid var(--line);
   color: var(--muted);
@@ -154,7 +154,7 @@ body.start-open #project-name {
   display: grid;
   place-items: center;
   padding: 14px;
-  background: #e9edf1;
+  background: var(--stage);
 }
 .st-pic .icon {
   width: 54px;
@@ -214,7 +214,7 @@ body.start-open #project-name {
 .st-back {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   align-items: start;
 }
 .st-cont {
@@ -231,7 +231,7 @@ body.start-open #project-name {
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #e9edf1;
+  background: var(--stage);
 }
 .st-cont-pic .library-preview,
 .st-card .library-preview,
@@ -245,7 +245,7 @@ body.start-open #project-name {
   top: 14px;
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--panel);
   border: 1px solid color-mix(in srgb, var(--warn, #f2b705) 50%, var(--line));
   color: var(--warn, #f2b705);
@@ -258,7 +258,7 @@ body.start-open #project-name {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px 18px;
+  padding: 16px 16px;
 }
 .st-cont-body b {
   display: block;
@@ -278,11 +278,11 @@ body.start-open #project-name {
 .st-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--subpanel, var(--panel));
 }
 .st-chip.warn {
@@ -337,7 +337,7 @@ body.start-open #project-name {
   height: 46px;
   border-radius: 8px;
   overflow: hidden;
-  background: #e9edf1;
+  background: var(--stage);
 }
 .st-recent {
   display: grid;
@@ -358,7 +358,7 @@ body.start-open #project-name {
 .st-card > svg,
 .st-card > img {
   height: 96px;
-  background: #e9edf1;
+  background: var(--stage);
 }
 .st-card-body {
   padding: 8px 10px;
@@ -369,7 +369,7 @@ body.start-open #project-name {
 }
 .st-card-body small {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .st-all {
   justify-content: center;

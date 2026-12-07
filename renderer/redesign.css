@@ -1,0 +1,320 @@
+/* Livery redesign, December 2026 (docs/REDESIGN-2026-12.md, option B "Clear cockpit").
+   Loaded last. The shared SlotForge look stays: Graphite neutrals, one accent, Barlow titles,
+   Roboto Mono numbers, flat 32 px buttons. The user's artwork, fonts and car previews are
+   never restyled. */
+
+/* ---------------------------------------------------------------- Tokens */
+:root {
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+  --gutter: 24px;
+  --fs-eyebrow: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --ft-card: 18px;
+  --ft-window: 24px;
+  --ft-page: 30px;
+  --r-xs: 4px;
+  --r-card: 12px;
+  --r-window: 16px;
+  /* The bed behind car previews: the same light grey in every theme. */
+  --stage: #e9edf1;
+  /* Quiet selection: a grey step up from the panel, never the accent. */
+  --selected: color-mix(in srgb, var(--ink) 10%, var(--panel));
+  --line-strong: color-mix(in srgb, var(--ink) 22%, var(--line));
+  --surface-2: color-mix(in srgb, var(--ink) 4%, var(--panel));
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.24), 0 6px 16px rgb(0 0 0 / 0.28);
+  --shadow-window: 0 2px 8px rgb(0 0 0 / 0.3), 0 24px 64px rgb(0 0 0 / 0.5);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-tone='light'] {
+  --line-strong: color-mix(in srgb, var(--ink) 28%, var(--line));
+  --shadow-pop: 0 1px 2px rgb(29 34 41 / 0.08), 0 6px 16px rgb(29 34 41 / 0.12);
+  --shadow-window: 0 2px 8px rgb(29 34 41 / 0.1), 0 24px 64px rgb(29 34 41 / 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------- One eyebrow */
+.eyebrow,
+.st-eyebrow,
+.sr-eyebrow,
+.gr-eyebrow,
+.gr-label,
+.setup-eyebrow,
+.pk-label,
+.pk-eyebrow,
+.lib-label {
+  font:
+    700 var(--fs-eyebrow) / 1.2 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- Titles on four sizes */
+.gr-head h1,
+.pk-head h1,
+.sr-head h1,
+.setup-q h2 {
+  font-size: var(--ft-page);
+  line-height: 1;
+}
+.inspector-folder > summary {
+  font-size: var(--ft-card);
+}
+/* Card names are titles everywhere (Rule 4 of the shared look). */
+.gr-card-body > strong,
+.sr-card-body > b,
+.st-card-body > b,
+.st-body > b {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-size: var(--ft-card);
+  line-height: 1.1;
+}
+
+/* ---------------------------------------------------------------- Windows and pop-ups */
+dialog {
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-window);
+}
+dialog[open] {
+  animation: lv-rise var(--dur-2) var(--ease-out);
+}
+@keyframes lv-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+#toast,
+.context-menu,
+.selection-toolbar,
+.step-hint {
+  box-shadow: var(--shadow-pop);
+}
+/* A switched-off main button reads as switched off, not as a pale red. */
+button.primary:disabled {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- Start page: calm */
+.st-drop {
+  border-color: var(--line-strong);
+  border-radius: var(--r-window);
+  background: var(--surface-2);
+}
+.st-drop:hover,
+.st-drop.over {
+  border-color: var(--accent);
+}
+.st-drop-icon .icon,
+.st-n {
+  color: var(--muted);
+}
+.st-how div {
+  border-left: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+
+/* ---------------------------------------------------------------- Small text fixes */
+.gradient-range > span {
+  margin-right: var(--sp-2);
+}
+.gradient-range > output {
+  justify-self: end;
+}
+
+/* ---------------------------------------------------------------- One Back pattern */
+/* "‹ Back to <livery>" sits top left, above the page title, on every page that has one. */
+.sr-head,
+.pk-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+}
+.sr-head > .lv-back,
+.pk-head > .lv-back {
+  order: -1;
+  justify-self: start;
+  margin-left: calc(-1 * var(--sp-3));
+  color: var(--muted);
+}
+.lv-back:hover {
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- Paint Studio cockpit */
+/* ‹ Garage, then the livery's name: the car and view are shown by the view tabs. */
+.crumbs .crumb-sep,
+.crumbs #project-meta {
+  display: none;
+}
+.crumb.crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-right: var(--sp-2);
+  color: var(--muted);
+}
+.crumb.crumb-back .icon {
+  width: 16px;
+  height: 16px;
+}
+/* Canvas aids with their names. */
+.sb-toggle {
+  width: auto;
+  grid-auto-flow: column;
+  gap: 6px;
+  padding: 0 var(--sp-2);
+}
+.sb-word {
+  font-size: var(--fs-xs);
+  pointer-events: none;
+}
+/* The step tip: one line at the left end of the status bar. */
+.status-bar .step-hint {
+  position: static;
+  width: auto;
+  max-width: 46%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 28px;
+  padding: 0 var(--sp-1) 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: none;
+  font-size: var(--fs-xs);
+  cursor: help;
+}
+.status-bar .step-hint[hidden] {
+  display: none;
+}
+.status-bar .step-hint .step-count {
+  display: inline;
+  font:
+    700 var(--fs-eyebrow) / 1 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.status-bar .step-hint strong {
+  display: inline;
+  margin: 0;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-bar .step-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+.status-bar .step-actions button {
+  height: 22px;
+  min-height: 0;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-xs);
+}
+.status-bar .step-actions .icon-button {
+  width: 22px;
+  padding: 0;
+}
+.status-bar .step-actions .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------------------------------------------------------------- Garage */
+/* Nothing picked: the grid takes the side column's place. */
+.garage-page.gr-no-detail {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+@media (max-width: 1250px) {
+  .garage-page.gr-no-detail {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+/* Open on every livery card, over the top right of its picture. */
+.gr-card-wrap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.gr-card-wrap > .gr-card {
+  width: 100%;
+}
+.gr-card-open {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  z-index: 1;
+  height: 28px;
+  min-height: 0;
+  padding: 0 var(--sp-3);
+  gap: 6px;
+  font-size: var(--fs-xs);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+.gr-card-open.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.gr-card-open .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------------------------------------------------------- Start page tiles */
+/* Tiles that show only an icon sit on the panel, not on the light picture bed. */
+.st-pic:has(> .st-pic-icon) {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- View row */
+/* "Add view" and the pair's "With …" keep their words; the view tabs scroll instead. */
+.view-add,
+.view-add-label {
+  flex: none;
+  white-space: nowrap;
+}
+.pair-with select {
+  min-width: 104px;
+}

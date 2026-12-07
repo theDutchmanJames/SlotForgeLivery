@@ -106,3 +106,31 @@ Option A, plus the structural changes:
 - **Start:** someone coming back sees **Continue** with their recent liveries first; adding a car comes second.
 
 Test with users before building B's paint-first colours and folder order.
+
+## Built: option B (2026-12-07, `redesign-preview` branch)
+
+- **Fixes:** clear coats and varnishes left out of colour matching; "No paints chosen yet"; the
+  inspector always shows a tab; "Workshop tab → Real size"; "1 livery", "3 items", "Bend 0 %"; the Garage
+  search icon no longer covers the text; car setup's **Finish later** and why Next is off.
+- **Look:** `renderer/redesign.css` (loaded last) holds the tokens, one eyebrow, card titles in Barlow, four
+  title sizes, windows with one radius and shadow, a quiet disabled main button, the calm Start drop zone.
+  Livery's own style sheets were moved onto the 4 px spacing scale and five text sizes (the shared
+  `restyle.css`, `themes.css` and `update-window.css` were left alone). Selected rows, chips, kinds and the
+  pair switch are grey; the selection box and handles are focus blue with a light halo; text on the accent
+  uses `--on-accent`; the picture bed is `--stage`.
+- **Words:** livery (not project), Save as design, Set up car, Artwork, Back to ‹livery› at the top left of
+  the Showroom and Print pack (and in Settings and the Garage rail).
+- **Paint Studio:** ‹ Garage and the livery's name; Save as design in Print & export; Snap, Grid, Rulers and
+  Finish with their names; the step tip is one line at the left of the status bar (its explanation is the
+  tooltip); the everyday canvas hint and the Layers hint became tooltips; layer order and Copy/Paste
+  appearance live in the right-click menu (now with Bring forward and Send backward too).
+- **Inspector:** the folder the selection is about comes first (Text for a number, Line for a stripe,
+  Colour otherwise); livery colours lead with their real paint; the painting order names a coat by its
+  livery colour when it has no paint yet.
+- **Garage:** Open on every livery card; with nothing picked there is no side column.
+- **Start:** one main button on the first-time page; icon tiles on the panel colour. Coming back already
+  showed the last livery first with Continue.
+
+Kept from the shared look on purpose: the Folder style (folder icon and accent mark when open) and the
+Toggle Chips' accent when on. Test windows now open off the screen (`LIVERY_TEST_OFFSCREEN=1`, set by
+`npm run test:integration`; `LIVERY_SHOW_TESTS=1` shows them).

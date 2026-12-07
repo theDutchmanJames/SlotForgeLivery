@@ -108,7 +108,8 @@ async function run() {
     'one view: the pair is offered once there are two'
   );
   assert((await page.locator('#workshop-panel .ws-paint:not(.ws-colour)').count()) >= 1);
-  assert.match(await page.locator('#workshop-panel .ws-paint:not(.ws-colour)').first().innerText(), /#F28A35|lightest/);
+  // Without a paint, a coat is named by its livery colour.
+  assert.match(await page.locator('#workshop-panel .ws-paint:not(.ws-colour)').first().innerText(), /^Colour 1\n1st/);
   await page.locator('#real-width').fill('142');
   await page.locator('#real-width').dispatchEvent('change');
   assert(await page.evaluate(() => M.mmPerUnit(activeView())! > 0));
@@ -170,7 +171,8 @@ async function run() {
     'Print at true size',
     'Picture',
     'Decals',
-    'Share this project'
+    'Share this livery',
+    'Save as design'
   ]);
   await page.locator('#export-menu [data-action="png"]').click();
   assert(await page.locator('#png-save').isVisible());

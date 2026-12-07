@@ -149,7 +149,7 @@ function helpContext(): {
       2: ['SVG, EPS and PDF drawings keep their panels. A photo is traced point by point.'],
       3: [
         'Click every panel that gets paint. Windows, lights and wheels stay as drawn.',
-        'Not sure? Edit areas & labels, under Layers, changes them later.'
+        'Not sure? Set up car, under Layers, changes them later.'
       ],
       4: ['Panels with the same name are painted together, like both doors.', 'Free names work too: “Fin”.'],
       5: [
@@ -512,7 +512,11 @@ const HELP_TOURS: Record<string, { about: string; steps: HelpTourStep[] }> = {
         text: 'Recent liveries, your cars, the library you reuse, the Trash and backups.'
       },
       { at: '.gr-tools', title: 'Find and add', text: 'Search and filter what is shown, or add something new.' },
-      { at: '.gr-main', title: 'Your liveries', text: 'Click one to see its details. Double-click to open it.' },
+      {
+        at: '.gr-main',
+        title: 'Your liveries',
+        text: 'Open starts painting. Click a card to see its details beside the grid.'
+      },
       {
         at: '.gr-detail',
         title: 'Details',

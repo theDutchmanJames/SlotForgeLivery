@@ -31,7 +31,7 @@ body.garage-open .crumbs .crumb {
   min-height: 0;
 }
 .gr-label {
-  padding: 14px 9px 6px;
+  padding: 14px 8px 6px;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -41,10 +41,10 @@ body.garage-open .crumbs .crumb {
 .gr-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
   min-height: 34px;
-  padding: 4px 9px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -58,8 +58,8 @@ body.garage-open .crumbs .crumb {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .gr-item.on {
-  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--selected);
+  box-shadow: inset 2px 0 0 var(--line-strong);
 }
 .gr-item > .icon {
   width: 16px;
@@ -87,7 +87,7 @@ body.garage-open .crumbs .crumb {
   flex: none;
   border-radius: 5px;
   overflow: hidden;
-  background: #e9edf1;
+  background: var(--stage);
   display: grid;
   place-items: center;
   color: #5f6875;
@@ -117,8 +117,8 @@ body.garage-open .crumbs .crumb {
   flex: 1;
 }
 .gr-foot {
-  margin: 10px 9px 0;
-  font-size: 11.5px;
+  margin: 10px 8px 0;
+  font-size: 12px;
   color: var(--muted);
 }
 .gr-foot .good {
@@ -199,8 +199,9 @@ body.garage-open .crumbs .crumb {
   margin-left: 4px;
 }
 .gr-chip.on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  border-color: var(--line-strong);
+  background: var(--selected);
+  color: var(--ink);
 }
 .gr-tools select {
   height: 32px;
@@ -246,26 +247,26 @@ body.garage-open .crumbs .crumb {
 .gr-card-body {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   padding: 10px 12px 12px;
   min-width: 0;
 }
 .gr-card-body strong {
-  font-size: 13.5px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .gr-card-car {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .gr-card-row {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   flex-wrap: wrap;
 }
 .gr-trashed .gr-card-row button {
@@ -284,7 +285,7 @@ body.garage-open .crumbs .crumb {
   border: 1px solid rgba(0, 0, 0, 0.25);
 }
 .gr-pill {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -397,7 +398,7 @@ body.garage-open .crumbs .crumb {
   border-radius: 8px;
 }
 .gr-th-row {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -458,7 +459,7 @@ body.garage-open .crumbs .crumb {
   border: 1px solid transparent;
   border-radius: 7px;
   padding: 4px 6px;
-  margin-left: -7px;
+  margin-left: -8px;
   color: var(--ink);
   width: calc(100% + 7px);
 }
@@ -470,7 +471,7 @@ body.garage-open .crumbs .crumb {
 .gr-kv {
   display: grid;
   grid-template-columns: 70px 1fr;
-  gap: 5px 10px;
+  gap: 4px 10px;
   margin: 0;
   font-size: 12.5px;
 }
@@ -514,7 +515,7 @@ body.garage-open .crumbs .crumb {
   color: var(--accent-text, var(--accent));
 }
 .gr-hint {
-  margin: auto 16px 18px;
+  margin: auto 16px 16px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -562,7 +563,7 @@ body.garage-open .crumbs .crumb {
 .gr-tools .catalogue-field {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--line);
@@ -571,6 +572,7 @@ body.garage-open .crumbs .crumb {
   color: var(--muted);
 }
 .gr-tools .catalogue-field .icon {
+  position: static;
   width: 15px;
   height: 15px;
   flex: none;
@@ -647,7 +649,7 @@ body.garage-open .crumbs .crumb {
   display: grid;
   place-items: center;
   height: 130px;
-  background: #e9edf1;
+  background: var(--stage);
   color: #1c2129;
   font-size: 38px;
 }
@@ -671,7 +673,7 @@ body.garage-open .crumbs .crumb {
 }
 .ar-cmp small {
   display: block;
-  padding: 5px 8px;
+  padding: 4px 8px;
   font-size: 11px;
   color: var(--muted);
 }

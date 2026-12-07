@@ -190,8 +190,12 @@ function colourDistance(a: string, b: string) {
   return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
 }
 const closeness = (d: number) => (d < 6 ? 'very close' : d < 14 ? 'close' : d < 26 ? 'similar' : 'far');
+// Clear coats and varnishes have no colour of their own: never offer them as a colour match.
+const colourless = (p: { name: string }) =>
+  /varnish/i.test(p.name) || /^(?:(?:semi[- ]?gloss|flat|gloss|matt?e?|satin)\s+)?clear$/i.test(p.name.trim());
 function closestPaints(hex: string, count = 3) {
   return allPaints()
+    .filter(p => !colourless(p))
     .map((p, index) => ({ ...p, index, distance: colourDistance(hex, p.hex) }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, count);
@@ -223,7 +227,7 @@ function liveryColourCards(current: string) {
   return `<div class="lc-rack" role="group" aria-label="Livery colours">${list
     .map(c => {
       const dark = labOf(c.hex)[0] < 55;
-      return `<div class="lc-card ${same(c.hex, current) ? 'on' : ''}"><button class="lc-paint" data-pick-colour="${c.hex}" data-team-colour="${c.hex}" title="Paint the selection ${e(c.name)}. Right-click to remove it from the livery colours." aria-label="Paint with ${e(c.name)}"><span class="lc-top ${dark ? 'dark' : ''}" style="background:${c.hex}"><small>${counts.get(c.hex) || 0}×</small></span><span class="lc-body"><b>${e(c.name)}</b><small>${c.ref ? e(c.ref.replace(/^(Tamiya|Humbrol|Revell|Zero Paints)\s+/, '')) : 'no paint yet'}</small></span></button><button class="lc-edit" data-colour-edit="${c.hex}" title="Edit ${e(c.name)}" aria-label="Edit ${e(c.name)}">${icon('pen')}</button></div>`;
+      return `<div class="lc-card ${same(c.hex, current) ? 'on' : ''}"><button class="lc-paint" data-pick-colour="${c.hex}" data-team-colour="${c.hex}" title="Paint the selection ${e(c.name)}. Right-click to remove it from the livery colours." aria-label="Paint with ${e(c.name)}"><span class="lc-top ${dark ? 'dark' : ''}" style="background:${c.hex}"><small>${counts.get(c.hex) || 0}×</small></span><span class="lc-body"><b>${c.ref ? e(c.ref.replace(/^(Tamiya|Humbrol|Revell|Zero Paints)\s+/, '')) : e(c.name)}</b><small>${c.ref ? e(c.name) : 'no paint yet · ' + c.hex.toUpperCase()}</small></span></button><button class="lc-edit" data-colour-edit="${c.hex}" title="Edit ${e(c.name)}" aria-label="Edit ${e(c.name)}">${icon('pen')}</button></div>`;
     })
     .join('')}${
     list.length < M.PALETTE_SIZE

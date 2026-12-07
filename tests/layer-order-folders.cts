@@ -1,7 +1,11 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
-const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const {
+  clickAction,
+  menuItem,
+  menuDisabled
+}: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
@@ -87,7 +91,7 @@ async function run() {
   await click('layer-front');
   assert.equal(await ids(), 'bca');
   assert.deepEqual(await pixel(), [255, 0, 0, 255]);
-  assert(await page.locator('[data-action="layer-front"]').isDisabled());
+  assert(await menuDisabled(page, 'layer-front'));
   await click('layer-back');
   assert.equal(await ids(), 'abc');
   await click('layer-up');
@@ -159,7 +163,12 @@ async function run() {
       .find(w => w.isVisible())!
       .setSize(1050, 720)
   );
-  assert(await page.locator('[data-action="layer-front"]').isVisible());
+  // A small window: the right-click menu still offers the order, and Layers fits. A resize
+  // closes the right-click menu, so the menu opens once the window has its new size.
+  await page.waitForFunction(() => innerWidth < 1100);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert(await (await menuItem(page, 'layer-front')).isVisible());
+  await page.evaluate(() => closeMenus());
   assert(
     await page.evaluate(() => document.querySelector('.layers-dock')!.getBoundingClientRect().bottom <= innerHeight)
   );

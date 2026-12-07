@@ -17,7 +17,8 @@ const errors: string[] = [];
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const click = (action: string) => clickAction(page, action);
 const shot = async (name: string) => shots && page.screenshot({ path: path.join(shots, `garage-${name}.png`) });
-const names = () => page.locator('#garage-page [data-garage-select] strong').allInnerTexts();
+// The names as stored (the cards show them in capitals).
+const names = () => page.locator('#garage-page [data-garage-select] strong').allTextContents();
 async function launch() {
   const env = { ...process.env, PAINTSHOP_TEST_DATA: data, PAINTSHOP_TEST_BACKUP_DIR: backups } as Record<
     string,
@@ -84,6 +85,14 @@ async function run() {
 
   // Status and filter.
   await page.locator('[data-garage-status="finished"]').click();
+  // The livery is loaded first, so the status lands a moment after the click.
+  await page.waitForFunction(
+    () => store.projects.find(p => p.name === 'Martini tribute')!.status === 'finished',
+    null,
+    {
+      timeout: 10000
+    }
+  );
   assert.equal(await page.evaluate(() => store.projects.find(p => p.name === 'Martini tribute')!.status), 'finished');
   await page.locator('[data-garage-filter="finished"]').click();
   assert.deepEqual(await names(), ['Martini tribute']);

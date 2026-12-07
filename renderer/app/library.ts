@@ -19,8 +19,8 @@ const LIBRARY_KINDS: string[][] = [
     'car',
     'cars',
     'A car is a prepared template: the drawing of each view with its paintable panels.',
-    'Every project keeps its own copy, so editing a car here never changes a livery you already made.',
-    'New project starts a livery on this car.'
+    'Every livery keeps its own copy, so editing a car here never changes a livery you already made.',
+    'New livery starts painting this car.'
   ],
   [
     'liveries',
@@ -28,12 +28,12 @@ const LIBRARY_KINDS: string[][] = [
     'brush',
     'liveries',
     'A livery is a saved design: the colours, artwork and finish of one project.',
-    'Apply it to another project on the same car to start from it.',
-    'Save current stores the open project as a livery.'
+    'Apply it to another livery on the same car to start from it.',
+    'Save current stores the open livery as a design.'
   ],
   [
     'assets',
-    'Shapes & Images',
+    'Artwork',
     'image',
     'shapes & images',
     'Reusable artwork: shapes, groups, images and imported decals.',
@@ -54,7 +54,7 @@ const LIBRARY_KINDS: string[][] = [
 function pageNote(iconName: string, lead: string, more: string, use: string) {
   return `<div class="sn"><span class="sn-tile">${icon(iconName)}</span><p class="sn-lead">${e(lead)}</p><p class="sn-more">${e(more)}</p><p class="sn-use">${icon('back')}<span>${e(use)}</span></p></div>`;
 }
-// The library sections (All cars, Saved designs, Artwork & shapes, Fonts) are part of the
+// The library sections (All cars, Saved designs, Artwork, Fonts) are part of the
 // Garage page (garage.js); this opens one of them.
 function openLibrary(tab = libraryTab) {
   libraryPage = 0;
@@ -246,7 +246,9 @@ function renderLibraryItems() {
   if (sort === 'recent') items.reverse();
   else items.sort((a, b) => a.name.localeCompare(b.name) * (sort === 'za' ? -1 : 1));
   libraryPage = Math.min(libraryPage, Math.max(0, Math.ceil(items.length / LIBRARY_PAGE_SIZE) - 1));
-  $('#library-count').textContent = items.length + ' of ' + (store[libraryTab] as LibraryListEntry[]).length + ' items';
+  const total = (store[libraryTab] as LibraryListEntry[]).length;
+  $('#library-count').textContent =
+    items.length === total ? `${total} ${total === 1 ? 'item' : 'items'}` : `${items.length} of ${total}`;
   $('#library-items').innerHTML = items.length
     ? `<div class="library-grid ${store.settings?.libraryView === 'list' ? 'list' : ''}">` +
       pageSlice(items, libraryPage)
@@ -272,7 +274,7 @@ function renderLibraryItems() {
                       : 'Editable artwork';
           const use =
             libraryTab === 'templates'
-              ? 'New project'
+              ? 'New livery'
               : libraryTab === 'liveries'
                 ? 'Apply'
                 : libraryTab === 'fonts'
@@ -327,7 +329,7 @@ function editLibraryDetails(id: string) {
         ? area('library-detail-paints', 'Paint references', (item as Livery.SavedLivery).paints, 12000) +
           area('library-detail-notes', 'Workshop notes', (item as Livery.SavedLivery).notes, 12000)
         : '') +
-      '<p class="note">These details belong to the library copy. Existing projects keep their own copy.</p>',
+      '<p class="note">These details belong to the library copy. Liveries you already made keep their own copy.</p>',
     '<button id="library-details-cancel">Cancel</button><button id="library-details-save" class="primary">Save details</button>'
   );
   libraryDetailsReturn = back;
@@ -383,7 +385,7 @@ function useLibrary(id: string) {
     }
     return;
   }
-  if (!project) return toast('Open or create a car project first.');
+  if (!project) return toast('Open a livery or start one first.');
   if (libraryTab === 'fonts') {
     closeDialog();
     hideGarage();
@@ -393,7 +395,7 @@ function useLibrary(id: string) {
   if (libraryTab === 'liveries') {
     confirmAction(
       'Apply this livery?',
-      `“${item.name}” will replace this project’s current artwork. You can undo this change.`,
+      `“${item.name}” will replace this livery’s current artwork. You can undo this change.`,
       () => {
         hideGarage();
         record();

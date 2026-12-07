@@ -37,7 +37,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   min-height: 32px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -182,7 +182,7 @@ p {
 }
 .app-header {
   min-height: 84px;
-  padding: 16px 22px;
+  padding: 16px 24px;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -192,7 +192,7 @@ p {
 .brand {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 12px;
   text-decoration: none;
   color: var(--ink);
   min-width: 270px;
@@ -205,7 +205,7 @@ p {
 .brand small {
   display: block;
   letter-spacing: 2px;
-  font-size: 9px;
+  font-size: 10px;
   margin-top: 3px;
 }
 .brand-icon {
@@ -215,7 +215,7 @@ p {
   background: var(--accent);
   display: grid;
   place-items: center;
-  color: white;
+  color: var(--on-accent);
 }
 .brand-icon .icon {
   width: 26px;
@@ -246,14 +246,14 @@ nav button.active {
   font-size: 11px;
   color: var(--muted);
   background: var(--raised);
-  padding: 5px 9px;
+  padding: 4px 8px;
   border-radius: 5px;
 }
 .project-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 23px;
+  padding: 12px 24px;
   border-bottom: 1px solid var(--line);
   min-height: 72px;
   gap: 10px;
@@ -261,7 +261,7 @@ nav button.active {
 .project-identity {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 12px;
   min-width: 0;
 }
 .project-identity > div {
@@ -310,25 +310,25 @@ nav button.active {
 }
 .toolbox {
   border-right: 1px solid var(--line);
-  padding: 15px 9px 9px;
+  padding: 16px 8px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
 }
 .toolbox-label {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
   letter-spacing: 1.6px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 #tools {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 4px;
 }
 #tools button {
-  padding: 9px 7px;
+  padding: 8px 8px;
   border-radius: 6px;
 }
 #tools button .icon {
@@ -349,11 +349,11 @@ nav button.active {
   height: 1px;
   width: 100%;
   background: var(--line);
-  margin: 5px 0;
+  margin: 4px 0;
 }
 .tool-colours {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
 }
 .tool-colours input {
@@ -386,7 +386,7 @@ nav button.active {
   height: 49px;
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 16px;
   flex: none;
   font-size: 11px;
 }
@@ -417,7 +417,7 @@ nav button.active {
 }
 .canvas-wrap {
   position: relative;
-  background: #e9edf1;
+  background: var(--stage);
   border: 1px solid #cdd7df;
   border-radius: 9px;
   flex: 1;
@@ -442,8 +442,8 @@ nav button.active {
   left: 13px;
   background: #d5dfe7;
   color: #4b5e70;
-  padding: 4px 9px;
-  font-size: 9px;
+  padding: 4px 8px;
+  font-size: 10px;
   letter-spacing: 0.7px;
   border-radius: 4px;
   font-weight: 700;
@@ -459,7 +459,7 @@ nav button.active {
   color: color-mix(in srgb, var(--amber) 70%, var(--ink));
   border-radius: 5px;
   font-size: 11px;
-  padding: 6px 11px;
+  padding: 6px 12px;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -479,7 +479,7 @@ nav button.active {
   border: 0;
   background: transparent;
   border-radius: 0;
-  padding: 6px 11px;
+  padding: 6px 12px;
 }
 .zoom-controls span {
   font-size: 11px;
@@ -489,8 +489,8 @@ nav button.active {
 .view-strip {
   display: flex;
   justify-content: center;
-  gap: 9px;
-  padding: 11px 0 0;
+  gap: 8px;
+  padding: 12px 0 0;
   flex: none;
   overflow-x: auto;
 }
@@ -500,7 +500,7 @@ nav button.active {
   align-items: center;
   width: 106px;
   flex: none;
-  gap: 5px;
+  gap: 4px;
   background: transparent;
   border: 0;
   padding: 0;
@@ -540,20 +540,20 @@ nav button.active {
 .canvas-hint {
   text-align: center;
   font-size: 10px;
-  margin: 7px 0 8px;
+  margin: 8px 0 8px;
   height: 16px;
   flex: none;
   color: var(--muted);
 }
 .inspector {
   border-left: 1px solid var(--line);
-  padding: 19px 18px 15px;
+  padding: 20px 16px 16px;
   overflow-y: auto;
   background: var(--subpanel);
 }
 .inspector .heading {
   display: flex;
-  gap: 11px;
+  gap: 12px;
   align-items: center;
   margin-bottom: 20px;
 }
@@ -595,8 +595,8 @@ nav button.active {
 }
 .palette {
   display: flex;
-  gap: 7px;
-  margin: 9px 0 17px;
+  gap: 8px;
+  margin: 8px 0 16px;
   flex-wrap: wrap;
 }
 .swatch {
@@ -608,11 +608,11 @@ nav button.active {
 }
 .segmented {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 .segmented button {
   flex: 1;
-  padding: 7px 5px;
+  padding: 8px 4px;
   font-size: 11px;
 }
 .separator {
@@ -622,7 +622,7 @@ nav button.active {
 .layer-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   margin-bottom: 10px;
   max-height: 230px;
   overflow: auto;
@@ -643,7 +643,7 @@ nav button.active {
 .layer-row button {
   border: 0;
   background: transparent;
-  padding: 5px;
+  padding: 4px;
   min-width: 0;
 }
 .layer-row .layer-name {
@@ -668,11 +668,11 @@ nav button.active {
 }
 .layer-actions {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
 .layer-actions button {
   flex: 1;
-  padding: 7px;
+  padding: 8px;
   font-size: 11px;
 }
 .muted {
@@ -690,13 +690,13 @@ nav button.active {
   color: var(--amber);
   width: 28px;
   height: 28px;
-  margin-bottom: 15px;
+  margin-bottom: 16px;
 }
 .inspector-empty h3 {
   font-size: 16px;
 }
 .inspector-empty ol {
-  padding-left: 19px;
+  padding-left: 20px;
   color: var(--muted);
   font-size: 12px;
   line-height: 2.1;
@@ -710,8 +710,8 @@ nav button.active {
   align-items: center;
   color: #202c38;
   text-align: center;
-  padding: 30px;
-  background: radial-gradient(ellipse at 50% 0, #f8fafc, #e9edf1 70%);
+  padding: 32px;
+  background: radial-gradient(ellipse at 50% 0, #f8fafc, var(--stage) 70%);
 }
 .welcome-mark {
   width: 70px;
@@ -721,7 +721,7 @@ nav button.active {
   background: #fff;
   border: 1px solid #d2dae2;
   border-radius: 19px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
   box-shadow: 0 8px 25px #24324408;
   color: #c83e45;
 }
@@ -730,7 +730,7 @@ nav button.active {
   height: 38px;
 }
 .eyebrow {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 2px;
   color: #697887;
@@ -757,7 +757,7 @@ nav button.active {
 }
 .welcome-steps {
   display: flex;
-  gap: 25px;
+  gap: 24px;
   margin: 42px 0 20px;
   color: #5c6e7c;
   font-size: 11px;
@@ -773,7 +773,7 @@ nav button.active {
 footer {
   display: flex;
   justify-content: space-between;
-  padding: 7px 18px;
+  padding: 8px 16px;
   border-top: 1px solid var(--line);
   font-size: 10px;
   color: var(--muted);
@@ -798,24 +798,24 @@ dialog::backdrop {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 25px 27px 18px;
+  padding: 24px 28px 16px;
   border-bottom: 1px solid var(--line);
-  gap: 15px;
+  gap: 16px;
 }
 .dialog-head h2 {
-  margin: 0 0 5px;
+  margin: 0 0 4px;
 }
 .dialog-head p {
   margin: 0;
   font-size: 12px;
 }
 .dialog-body {
-  padding: 22px 27px;
+  padding: 24px 28px;
   overflow: auto;
   max-height: 65vh;
 }
 .dialog-foot {
-  padding: 14px 27px;
+  padding: 14px 28px;
   border-top: 1px solid var(--line);
   display: flex;
   justify-content: flex-end;
@@ -832,7 +832,7 @@ dialog::backdrop {
   margin: 20px 0;
 }
 .choice-card {
-  padding: 22px;
+  padding: 24px;
   display: flex;
   align-items: flex-start;
   flex-direction: column;
@@ -855,8 +855,8 @@ dialog::backdrop {
 }
 .tabs {
   display: flex;
-  gap: 7px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 .tabs button {
@@ -867,7 +867,7 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  margin-top: 15px;
+  margin-top: 16px;
 }
 .library-card {
   border: 1px solid var(--line);
@@ -879,7 +879,7 @@ dialog::backdrop {
 }
 .library-preview {
   height: 100px;
-  background: #e9edf1;
+  background: var(--stage);
   border-radius: 5px;
   display: grid;
   place-items: center;
@@ -900,11 +900,11 @@ dialog::backdrop {
 }
 .library-card small {
   display: block;
-  margin: 3px 0 11px;
+  margin: 3px 0 12px;
 }
 .library-card .row {
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 }
 .library-card button {
   padding: 6px 8px;
@@ -915,7 +915,7 @@ dialog::backdrop {
   padding: 35px 20px;
 }
 .empty-library .icon {
-  margin: 0 auto 17px;
+  margin: 0 auto 16px;
   width: 34px;
   height: 34px;
   color: var(--amber);
@@ -923,7 +923,7 @@ dialog::backdrop {
 .import-info {
   border: 1px solid var(--line);
   background: var(--panel);
-  padding: 18px;
+  padding: 16px;
   border-radius: 8px;
 }
 .import-info strong {
@@ -933,7 +933,7 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 5px 0;
+  margin: 4px 0;
 }
 .role-row button {
   font-size: 10px;
@@ -953,7 +953,7 @@ dialog::backdrop {
   padding: 6px 8px;
 }
 .inline-note {
-  padding: 11px 13px;
+  padding: 12px 12px;
   border-left: 3px solid var(--amber);
   background: var(--panel);
   font-size: 12px;
@@ -985,14 +985,15 @@ dialog::backdrop {
 }
 .selection-box {
   fill: none;
-  stroke: #e5484d;
+  stroke: var(--ui-focus, #4c9aff);
+  filter: drop-shadow(0 0 1px #fffc);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
 .handle {
   fill: white;
-  stroke: #e5484d;
+  stroke: var(--ui-focus, #4c9aff);
   stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
 }
@@ -1009,7 +1010,7 @@ dialog::backdrop {
 }
 .shortcut {
   font: 11px monospace;
-  padding: 2px 5px;
+  padding: 2px 4px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -1048,8 +1049,8 @@ dialog::backdrop {
   }
   nav button {
     font-size: 11px;
-    padding: 15px 9px;
-    gap: 5px;
+    padding: 16px 8px;
+    gap: 4px;
   }
   .version {
     display: none;
@@ -1058,7 +1059,7 @@ dialog::backdrop {
     grid-template-columns: 80px minmax(0, 1fr) 260px;
   }
   .project-actions {
-    gap: 7px;
+    gap: 8px;
   }
   .save-status {
     display: none;
@@ -1077,10 +1078,10 @@ dialog::backdrop {
     font-size: 10px;
   }
   .inspector {
-    padding: 15px;
+    padding: 16px;
   }
   .context-bar {
-    gap: 9px;
+    gap: 8px;
   }
   .context-bar #prepare-button {
     font-size: 10px;
@@ -1107,7 +1108,7 @@ dialog::backdrop {
     display: none;
   }
   .welcome-steps {
-    margin: 25px 0 12px;
+    margin: 24px 0 12px;
   }
   .welcome h1 {
     font-size: 32px;
@@ -1126,23 +1127,23 @@ dialog::backdrop {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 18px;
+  padding: 16px;
 }
 .layers-dock {
   border-top: 1px solid var(--line);
-  padding: 14px 18px;
+  padding: 14px 16px;
   max-height: 43%;
   overflow: auto;
   background: var(--subpanel);
 }
 .layers-dock h3 {
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 .layers-dock .layer-list {
   max-height: 145px;
 }
 .property-scroll .field {
-  margin-bottom: 11px;
+  margin-bottom: 12px;
 }
 .property-scroll .palette {
   gap: 6px;
@@ -1159,7 +1160,7 @@ dialog::backdrop {
   display: block;
   width: 100%;
   max-height: 49vh;
-  background: #e9edf1;
+  background: var(--stage);
   border-radius: 8px;
   border: 1px solid #bdc9d3;
   margin: 12px 0;
@@ -1167,7 +1168,7 @@ dialog::backdrop {
 .repair-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 15px;
+  gap: 6px 16px;
   max-height: 85px;
   overflow: auto;
   margin: 12px 0;
@@ -1187,22 +1188,22 @@ dialog::backdrop {
   flex: none;
 }
 .paint-group > button:first-child {
-  padding: 5px 3px;
+  padding: 4px 3px;
   font-size: 15px;
 }
 .paint-group .layer-name {
-  gap: 7px;
+  gap: 8px;
   font-weight: 600;
 }
 .paint-group .layer-name small {
   margin-left: auto;
 }
 .paint-child {
-  margin-left: 21px;
+  margin-left: 20px;
   font-size: 11px;
 }
 .paint-child .layer-name {
-  gap: 7px;
+  gap: 8px;
 }
 .paint-child .layer-name span:last-child {
   overflow: hidden;
@@ -1240,7 +1241,7 @@ dialog::backdrop {
 }
 
 .artwork-child {
-  margin-left: 18px;
+  margin-left: 16px;
   border-left: 2px solid var(--line);
 }
 
@@ -1269,8 +1270,8 @@ dialog::backdrop {
 .align-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  margin-bottom: 5px;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 .align-grid button {
   padding: 6px 4px;
@@ -1323,7 +1324,7 @@ dialog::backdrop {
   top: 2px;
   width: 36px;
   height: 3px;
-  margin-left: -18px;
+  margin-left: -16px;
   border-radius: 2px;
   background: var(--line);
   transition: background 0.15s;
@@ -1344,7 +1345,7 @@ dialog::backdrop {
   right: 12px;
   z-index: 3;
   width: min(290px, 45%);
-  padding: 11px 13px 10px;
+  padding: 12px 12px 10px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
   border-radius: 8px;
@@ -1382,14 +1383,14 @@ dialog::backdrop {
 .pref-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 6px 18px;
+  gap: 6px 16px;
   margin: 12px 0 6px;
 }
 .pref-row {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 9px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
   cursor: pointer;
 }
@@ -1409,7 +1410,7 @@ dialog::backdrop {
 
 /* Recent projects on the welcome screen. */
 .welcome-recent {
-  margin-top: 22px;
+  margin-top: 24px;
   width: min(560px, 100%);
 }
 .welcome-recent-list {
@@ -1567,7 +1568,7 @@ dialog::backdrop {
   min-width: 0;
   border: 1px solid #cdd7df;
   border-radius: 9px;
-  background: #e9edf1;
+  background: var(--stage);
   overflow: hidden;
 }
 .compare-head {
@@ -1618,7 +1619,7 @@ dialog::backdrop {
 .paint-ref-line span {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1631,7 +1632,7 @@ dialog::backdrop {
 }
 .paint-ref-line button {
   flex: none;
-  padding: 4px 9px;
+  padding: 4px 8px;
   font-size: 11px;
 }
 /* Paint catalogue dialog. Picks use .paint-pick: .paint-chip is the Layers chip. */

@@ -19,7 +19,8 @@ function runSuite(file: string) {
   return new Promise<SuiteResult>(resolve => {
     const child = spawn(process.execPath, [path.join(root, 'tests', file)], {
       cwd: root,
-      env: process.env,
+      // Test windows open off the screen and out of the taskbar (LIVERY_SHOW_TESTS=1 shows them).
+      env: process.env.LIVERY_SHOW_TESTS ? process.env : { ...process.env, LIVERY_TEST_OFFSCREEN: '1' },
       windowsHide: true
     });
     let output = '';

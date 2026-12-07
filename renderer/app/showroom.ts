@@ -112,7 +112,7 @@ function renderShowroom() {
         car.template.name,
         store.projects.map(p => p.name)
       );
-  page.innerHTML = `<main class="sr-main"><header class="sr-head"><div><span class="sr-eyebrow">No drawing of your own? Start from one of ours</span><h1>Showroom</h1><p>Nine race cars, each with a left and right side, the top and a front three-quarter view, ready to paint.</p></div><button data-show-back>${icon('back')}${project ? 'Back to painting' : 'Back'}</button></header>
+  page.innerHTML = `<main class="sr-main"><header class="sr-head"><div><span class="sr-eyebrow">No drawing of your own? Start from one of ours</span><h1>Showroom</h1><p>Nine race cars, each with a left and right side, the top and a front three-quarter view, ready to paint.</p></div><button class="ghost lv-back" data-show-back>${icon('back')}${project ? 'Back to ' + e(project.name) : 'Back'}</button></header>
 <div class="sr-kinds" role="group" aria-label="Kind of car">${SHOW_KINDS.map(
     ([k, label]) =>
       `<button data-show-kind="${k}" aria-pressed="${showKind === k}">${label}${k === 'all' ? ' ' + cars.length : ''}</button>`

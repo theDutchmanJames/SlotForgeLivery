@@ -72,7 +72,7 @@
   font-weight: 600;
   font-size: 12px;
   gap: 6px;
-  padding: 7px 9px;
+  padding: 8px 8px;
   min-height: 32px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -145,7 +145,7 @@ dialog.package-dialog {
 }
 .library-toolbar {
   flex: none;
-  padding: 18px 0 0;
+  padding: 16px 0 0;
 }
 .library-toolbar .tabs {
   margin-bottom: 12px;
@@ -167,12 +167,12 @@ dialog.package-dialog {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 5px 20px 0;
+  padding: 0 4px 20px 0;
 }
 .library-dialog .library-grid,
 .package-dialog .library-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
-  gap: 18px;
+  gap: 16px;
   margin-top: 8px;
 }
 .library-dialog .library-preview,
@@ -181,7 +181,7 @@ dialog.package-dialog {
 }
 .library-dialog .library-card,
 .package-dialog .library-card {
-  padding: 15px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
 }
@@ -258,7 +258,7 @@ dialog.package-dialog {
   flex-wrap: wrap;
 }
 .fit-controls {
-  margin: 14px 0 18px;
+  margin: 14px 0 16px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--bg);
@@ -277,14 +277,14 @@ dialog.package-dialog {
 .fit-presets {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 8px;
   margin: 12px 0;
 }
 .fit-presets button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 5px;
+  padding: 4px;
   font-size: 10px;
   white-space: normal;
   min-width: 0;
@@ -336,7 +336,7 @@ dialog.package-dialog {
 }
 .fit-field input[type='number'] {
   flex: 0 0 61px;
-  padding: 5px;
+  padding: 4px;
   font-size: 11px;
 }
 .fit-field .row > span {
@@ -346,7 +346,7 @@ dialog.package-dialog {
 }
 .fit-controls > .wide {
   font-size: 11px;
-  padding: 7px 5px;
+  padding: 8px 4px;
 }
 .inspector:has(.fit-controls[open]) .layers-dock {
   flex-basis: 32%;
@@ -435,7 +435,7 @@ dialog.package-dialog {
 .curve-tools .row button {
   flex: 1;
   font-size: 11px;
-  padding: 7px;
+  padding: 8px;
 }
 @media (max-width: 1450px) {
   .app-header {
@@ -451,7 +451,7 @@ dialog.package-dialog {
     display: none;
   }
   nav button {
-    padding: 14px 9px;
+    padding: 14px 8px;
     font-size: 12px;
   }
 }
@@ -459,7 +459,7 @@ dialog.package-dialog {
   .app-header {
     flex-wrap: wrap;
     gap: 4px 16px;
-    padding: 9px 16px;
+    padding: 8px 16px;
   }
   .app-header nav {
     order: 3;
@@ -473,7 +473,7 @@ dialog.package-dialog {
     margin-left: auto;
   }
   .library-controls {
-    gap: 7px;
+    gap: 8px;
   }
   .dialog-foot-note {
     max-width: 45%;
@@ -502,7 +502,7 @@ dialog.package-dialog {
 .gradient-range {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 5px;
+  gap: 4px;
   margin: 10px 0;
   font-size: 11px;
 }
@@ -539,7 +539,7 @@ dialog.package-dialog {
 }
 
 .line-controls {
-  margin: 12px 0 18px;
+  margin: 12px 0 16px;
 }
 .line-presets {
   display: grid;
@@ -550,7 +550,7 @@ dialog.package-dialog {
 .line-presets button {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   padding: 10px;
   font-size: 10px;
 }
@@ -562,7 +562,7 @@ dialog.package-dialog {
 }
 .line-stripes {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   margin-bottom: 10px;
 }
 .line-stripe {
@@ -598,14 +598,14 @@ dialog.package-dialog {
 .pinch-presets {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
   margin: 10px 0;
 }
 .pinch-presets button {
   display: flex;
   flex-direction: column;
   font-size: 10px;
-  padding: 5px;
+  padding: 4px;
   gap: 4px;
 }
 .pinch-presets svg {
@@ -622,7 +622,7 @@ dialog.package-dialog {
 .inspector-folder {
   border: 1px solid var(--line);
   border-radius: 7px;
-  margin: 9px 0;
+  margin: 8px 0;
   background: var(--bg);
   padding: 0;
   min-width: 0;
@@ -635,7 +635,7 @@ dialog.package-dialog {
   cursor: pointer;
   font-size: 12px;
   font-weight: 650;
-  padding: 11px 10px;
+  padding: 12px 10px;
   color: var(--ink);
   user-select: none;
 }
@@ -683,13 +683,13 @@ dialog.package-dialog {
 .order-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 4px;
   flex: none;
   margin: 8px 0;
 }
 .order-buttons button {
   font-size: 10px;
-  padding: 7px 4px;
+  padding: 8px 4px;
   gap: 4px;
   min-width: 0;
 }
@@ -718,10 +718,10 @@ dialog.package-dialog {
   box-shadow: inset 0 -3px var(--accent);
 }
 .layer-order-tip {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--muted);
   display: block;
-  margin: -3px 0 7px;
+  margin: -3px 0 8px;
 }
 .layers-dock .layer-list {
   min-height: 125px;

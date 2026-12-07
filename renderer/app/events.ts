@@ -309,7 +309,7 @@ document.addEventListener('click', async ev => {
         id = b.dataset.libraryDelete;
       confirmAction(
         'Remove library item?',
-        'Existing projects keep their own copy of this item.',
+        'Liveries you already made keep their own copy of this item.',
         () => {
           store[tab] = (store[tab] as EventsLibraryItem[]).filter(a => a.id !== id);
           scheduleSave();

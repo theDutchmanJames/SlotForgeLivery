@@ -88,10 +88,10 @@
 }
 .rs-chip {
   display: inline-flex;
-  padding: 1px 9px;
+  padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--panel);
 }
 .rs-details {
