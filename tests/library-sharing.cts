@@ -75,8 +75,8 @@ async function run() {
   await click('close-dialog');
   assert(await page.locator('#app-menu-button').isVisible());
   await click('help');
-  assert(await page.locator('#help-drawer').isVisible());
-  await click('help');
+  assert(await page.locator('#help-window').isVisible());
+  await page.locator('[data-help-shut]').click();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1560, 1000));
   await (require('./inspector-helpers.cts') as import('./inspector-helpers.cts').Exports).chooseTone(page, 'dark');
   await click('sharing');
@@ -151,7 +151,7 @@ async function run() {
   await click('library');
   await click('close-dialog');
   await click('help');
-  await click('help');
+  await page.locator('[data-help-shut]').click();
   // Exporting while a save lands (an autosave just after an edit): the export
   // still completes. The save is made to land while the item is being loaded.
   const raced = path.join(out, 'raced-asset.sfpaint');

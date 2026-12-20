@@ -1,5 +1,6 @@
-// Help on the spot: Help here (F1, the Help button) follows the page and the selection, does
-// things or points at them; the Paint Studio and Garage tours walk over the real controls; the
+// Help, after SlotForge Anvil and Frame: Help & Guides (the Help button) with its start page, search
+// and articles; the drawer (F1, or the "? Help F1" pill on every page) with the article about the
+// page and the selection, which also does things or points at them; the Paint Studio and Garage tours walk over the real controls; the
 // keyboard sheet (?) lists the keys the app really has; the version comes from the app; an open
 // drawer stays open after a restart.
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
@@ -14,7 +15,10 @@ const out = path.join(root, 'test-output'),
 const errors: string[] = [];
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const shot = async (name: string) => shots && page.screenshot({ path: path.join(shots, `help-${name}.png`) });
-const sub = () => page.locator('#help-drawer .hp-title small').innerText();
+const title = () => page.locator('#help-drawer h3').first().innerText();
+// The drawer follows a moment after the page.
+const follows = (name: string) =>
+  page.waitForFunction(n => document.querySelector('#help-drawer h3')?.textContent === n, name);
 const items = () => page.locator('#help-drawer [data-help-do]').allInnerTexts();
 async function launch() {
   const env = { ...process.env, PAINTSHOP_TEST_DATA: data } as Record<string, string>;
@@ -41,11 +45,10 @@ async function run() {
   // F1 on the welcome screen: what to do first. The version comes from the app.
   await page.keyboard.press('F1');
   await page.waitForSelector('#help-drawer:not([hidden])');
-  assert.match(await sub(), /^Start/);
+  assert.match(await title(), /the start page/i);
+  assert.equal(await page.locator('#help-drawer .help-here').innerText(), 'About this page');
   assert((await items()).includes('Try the sample car'));
-  await page.waitForFunction(v => document.querySelector('#help-drawer .hp-foot')!.textContent!.includes(v), version);
-  assert.equal(await page.locator('#app-menu .version').textContent(), 'v' + version);
-  assert.equal(await page.locator('#help-button').getAttribute('aria-pressed'), 'true');
+  await page.waitForFunction(v => document.querySelector('#app-menu .version')!.textContent === 'v' + v, version);
   // The page makes room for the drawer.
   const [main, drawer] = await page.evaluate(() => [
     document.querySelector('.workspace')!.getBoundingClientRect().right,
@@ -56,9 +59,7 @@ async function run() {
   // An item that does something: the sample car opens the guided setup, and Help follows.
   await page.locator('#help-drawer [data-help-do]', { hasText: 'Try the sample car' }).click();
   await page.waitForSelector('#setup-page:not([hidden])');
-  await page.waitForFunction(() =>
-    /Add a car · Step 3 of 5/.test(document.querySelector('#help-drawer small')!.textContent!)
-  );
+  await follows('Choose the panels');
   await shot('setup');
   await page.evaluate(() => {
     setup!.entries.forEach(a => (a.paint = true));
@@ -66,7 +67,7 @@ async function run() {
     renderSetup();
   });
   await page.locator('[data-setup-next]').click();
-  await page.waitForFunction(() => /Nothing selected/.test(document.querySelector('#help-drawer small')!.textContent!));
+  await follows('The Paint Studio');
   assert((await items()).includes('Make the Print pack'));
   assert(!(await items()).some(x => /livery colour/.test(x)), 'no livery colours yet: nothing to paint with');
 
@@ -78,7 +79,11 @@ async function run() {
     multiSelected.clear();
     render();
   });
-  await page.waitForFunction(() => /Text or a number/.test(document.querySelector('#help-drawer small')!.textContent!));
+  await follows('Text and race numbers');
+  await page.locator('#tab-workshop').click();
+  await follows('The Workshop tab');
+  await page.locator('#tab-selection').click();
+  await follows('Text and race numbers');
   await page.locator('#help-drawer [data-help-do]', { hasText: 'Take the text from the entries' }).click();
   assert.equal(await page.locator('#help-tour .ht-count').innerText(), 'HERE');
   const [ring, control] = await page.evaluate(() => [
@@ -141,12 +146,91 @@ async function run() {
 
   // The Garage: its own help and tour.
   await page.evaluate(() => actions.projects());
-  await page.waitForFunction(() => /^Garage/.test(document.querySelector('#help-drawer small')!.textContent!));
+  await follows('The Garage');
   await page.locator('[data-help-tour="garage"]').click();
   assert.equal(await page.locator('#ht-title').innerText(), 'Sections');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#garage-page').isVisible(), true, 'Esc ends the tour, not the Garage');
   await page.evaluate(() => actions.studio());
+
+  // Reading on: a related guide, search, and the page's own article again when the page changes.
+  await page.locator('#help-drawer .help-chip').first().click();
+  assert.notEqual(await title(), 'The Garage');
+  assert.equal(await page.locator('#help-drawer .help-here').count(), 0);
+  await page.locator('[data-help-dsearch]').fill('tamiya');
+  assert.match(await page.locator('#help-drawer .help-hit').first().innerText(), /Choose the real paints/);
+  await page.locator('[data-help-dsearch]').fill('');
+
+  // Esc closes the drawer; the pill of each page opens it again with that page's article.
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#help-drawer').isVisible(), false);
+  for (const [action, name] of [
+    ['print-pack', 'The Print pack'],
+    ['showroom', 'Stock cars'],
+    ['settings', 'Settings'],
+    ['projects', 'The Garage'],
+    ['studio', 'The Paint Studio']
+  ]) {
+    await page.evaluate(a => (actions as Record<string, () => unknown>)[a](), action);
+    await page.evaluate(() => {
+      selected = selectedPaint = selectedRegion = null;
+      if (!showOpen && !packOpen && !garageOpen) render();
+    });
+    await page.locator('[data-help-page]:visible').click();
+    await follows(name);
+    await page.keyboard.press('F1');
+    assert.equal(await page.locator('#help-drawer').isVisible(), false, 'F1 closes it on ' + name);
+  }
+
+  // Help & Guides: start page with the first steps, articles, search; keys stay in the window.
+  const before = await page.evaluate(() => layers().length);
+  await page.locator('#help-button').click();
+  assert(await page.locator('#help-window').isVisible());
+  assert.match(await page.locator('.help-startcard .help-k').innerText(), /[1-5] OF 5 DONE/);
+  await page.locator('.help-steps button').nth(4).click();
+  assert.match(await page.locator('.help-reader h3').innerText(), /the print pack/i);
+  await page.keyboard.press('Delete');
+  assert.equal(await page.evaluate(() => layers().length), before);
+  await page.locator('[data-help-search]').fill('stripes');
+  assert.match(await page.locator('.help-hit').first().innerText(), /Lines and stripes/);
+  await page.locator('[data-help-search]').fill('zzz');
+  assert.equal(await page.locator('.help-hit').count(), 0);
+  await page.locator('.help-rail [data-help="home"]').click();
+  await page.locator('.help-tile').last().click();
+  await page.locator('[data-help-go="settings"]').click();
+  assert(await page.locator('#settings-page').isVisible(), 'an article opens its page');
+  assert.equal(await page.locator('#help-window').isVisible(), false);
+  await page.evaluate(() => actions.studio());
+  // F1 over a window opens its article on top.
+  await page.evaluate(() => actions['paint-catalogue']());
+  await page.keyboard.press('F1');
+  assert.match(await page.locator('.help-reader h3').innerText(), /choose the real paints/i);
+  await page.keyboard.press('Escape');
+  assert(await page.locator('#dialog').isVisible(), 'the window under Help stays open');
+  await page.evaluate(() => closeDialog());
+
+  // Every article is whole, every link leads to one, and every page has its article.
+  const broken = await page.evaluate(() => {
+    const ids = HELP_ALL.map(t => t.id),
+      bad: string[] = [];
+    if (new Set(ids).size !== ids.length) bad.push('double id');
+    for (const t of HELP_ALL) {
+      if (!t.title || !t.note || !t.body) bad.push(t.id);
+      for (const r of t.related || []) if (!ids.includes(r) || r === t.id) bad.push(t.id + ' → ' + r);
+      if (t.go && !(t.go.action in actions)) bad.push(t.id + ': ' + t.go.action);
+    }
+    for (const [, , id] of HELP_FIRST_STEPS) if (!ids.includes(id)) bad.push('step ' + id);
+    for (const s of ['recent', 'templates', 'liveries', 'assets', 'fonts', 'backups', 'trash', 'arrivals']) {
+      garageSection = s;
+      garageOpen = true;
+      if (!ids.includes(helpContext().topic)) bad.push('garage ' + s);
+    }
+    garageOpen = false;
+    garageSection = 'recent';
+    return bad;
+  });
+  assert.deepEqual(broken, []);
+  await page.keyboard.press('F1');
 
   // An open drawer stays open after a restart; F1 closes it.
   await page.evaluate(() => flushSave());
@@ -156,7 +240,9 @@ async function run() {
   await page.keyboard.press('F1');
   assert.equal(await page.locator('#help-drawer').isVisible(), false);
   assert.deepEqual(errors, []);
-  console.log('PASS: help: drawer per page and selection, do and point, tours, keyboard sheet, version, restart.');
+  console.log(
+    'PASS: help: drawer and pill per page, Help & Guides, search, do and point, tours, keyboard sheet, restart.'
+  );
 }
 run()
   .catch(error => {

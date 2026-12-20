@@ -90,6 +90,7 @@ function showInspectorTab(tab: string) {
   inspectorTab = tab === 'workshop' ? 'workshop' : 'selection';
   syncInspectorTabs();
   if (tab === 'workshop') renderWorkshop();
+  queueHelp();
 }
 function syncInspectorTabs() {
   const usable = inspectorTabsUsable(),

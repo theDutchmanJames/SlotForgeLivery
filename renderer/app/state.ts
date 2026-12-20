@@ -131,6 +131,7 @@ function showSettings(open = true) {
   settingsOpen = open;
   hideGarage();
   if (setup) leaveSetup();
+  if (showOpen) leaveShowroom();
   leavePack();
   $('.workspace').hidden = open;
   $('#settings-page').hidden = !open;

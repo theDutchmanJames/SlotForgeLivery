@@ -153,7 +153,7 @@ function railHTML(cars: ReturnType<typeof garageCars>) {
 <span class="gr-grow"></span><p class="gr-foot">${b.folder ? `Last backup <b class="${store.settings?.lastBackupError ? 'bad' : 'good'}">${last ? ago(last) : 'never'}</b>${b.every !== 'off' ? ' · ' + (b.every === 'daily' ? 'daily' : 'weekly') : ''}` : 'No backups set up yet'}</p>`;
 }
 function headHTML(eyebrow: string, title: string, meta: string, buttons = '') {
-  return `<header class="gr-head"><div class="gr-title"><span class="gr-eyebrow">${eyebrow}</span><h1>${title}</h1>${meta ? `<div class="gr-meta">${meta}</div>` : ''}</div><div class="gr-head-actions">${buttons}</div></header>`;
+  return `<header class="gr-head"><div class="gr-title"><span class="gr-eyebrow">${eyebrow}</span><h1>${title}</h1>${meta ? `<div class="gr-meta">${meta}</div>` : ''}</div><div class="gr-head-actions">${buttons}${helpPill()}</div></header>`;
 }
 const garageImportButtons = () =>
   `<button data-action="import" title="Open a shared .sfpaint package or a backup">${icon('import')}Import…</button><button data-action="sharing" title="Share several items, or back up the whole library">${icon('share')}Share…</button>`;

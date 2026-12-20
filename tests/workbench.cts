@@ -49,7 +49,8 @@ async function run() {
     'Stock cars',
     'Import & Export',
     'Settings',
-    'Help here\nF1',
+    'Help & Guides',
+    'Help for this page\nF1',
     'Keyboard\n?'
   ]);
   assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.action), 'start-page');
@@ -63,7 +64,7 @@ async function run() {
   assert.equal(await visible('#app-menu'), false, 'an outside click closes the menu');
   // A menu item runs its action and closes the menu.
   await page.locator('#app-menu-button').click();
-  await page.locator('#app-menu [data-action="help"]').click();
+  await page.locator('#app-menu [data-action="help-page"]').click();
   assert.equal(await visible('#help-drawer'), true);
   assert.equal(await visible('#app-menu'), false);
   await page.locator('#help-drawer [data-help-close]').click();

@@ -288,7 +288,7 @@ function stepHeadHTML(step: number) {
     step === 3
       ? `<div class="setup-q-actions"><button data-setup-all>Paint every panel</button><button data-setup-none>Clear</button></div>`
       : ''
-  }</div>`;
+  }${helpPill()}</div>`;
 }
 function sideHTML() {
   const s = activeSetup(),

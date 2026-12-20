@@ -179,7 +179,8 @@ function settingsSheet() {
   rail.className = 'ss-rail';
   rail.setAttribute('aria-label', 'Settings sections');
   rail.innerHTML =
-    '<div class="ss-railtitle">Settings</div><span class="lib-label">Livery</span>' +
+    `<div class="ss-railtitle">Settings${helpPill()}</div>` +
+    '<span class="lib-label">Livery</span>' +
     SETTINGS_SECTIONS.map(
       ([id, name, ic]) =>
         `<button type="button" class="ss-tab" data-settings-section="${id}">${icon(ic)}<span class="ss-tabtext"><span>${e(name)}</span><small class="ss-status"></small></span></button>`

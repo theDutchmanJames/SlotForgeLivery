@@ -97,8 +97,12 @@ async function run() {
   await click('close-dialog');
   assert.equal(await page.evaluate(() => store.settings!.libraryView), 'list');
 
-  // Help here opens beside the page and closes again.
+  // Help & Guides opens over the page; its article opens beside the page with F1, and closes again.
   await click('help');
+  assert.equal(await page.locator('#help-window').isVisible(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#help-window').isVisible(), false);
+  await page.keyboard.press('F1');
   assert.equal(await page.locator('#help-drawer').isVisible(), true);
   await page.locator('#help-drawer [data-help-close]').click();
   assert.equal(await page.locator('#help-drawer').isVisible(), false);

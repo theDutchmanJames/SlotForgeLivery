@@ -4,7 +4,8 @@
 'use strict';
 const actions = {
   'close-dialog': closeDialog,
-  help: () => toggleHelp(),
+  help: () => openHelpWindow(),
+  'help-page': () => toggleHelp(true),
   keys: () => toggleKeys(true),
   studio: () => showSettings(false),
   settings: () => showSettings(),

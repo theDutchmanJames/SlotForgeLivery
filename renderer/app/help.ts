@@ -1,10 +1,12 @@
-// Livery renderer · Help on the spot: the Help here drawer, the guided tours and the keyboard sheet.
+// Livery renderer · Help & Guides, the Help drawer, the guided tours and the keyboard sheet.
 // Classic script: shares top-level names with the other renderer/app/*.js files.
 // Load order is fixed in index.html.
 //
-// Help here (F1 or the Help button) sits beside the page and shows what you can do on the screen
-// you are on, for what you have selected. Each item either does it or points at the control. A tour
-// dims the window and walks over the real controls step by step; ? opens every key on one sheet.
+// After SlotForge Anvil and Frame (src/help.ts there): the Help button opens Help & Guides, a window
+// with a start page, topics, search and articles (help-articles.ts). F1, or the "? Help F1" pill
+// beside a page's title, opens the drawer at the right with the article about that page; it follows
+// you. Livery adds what you can do now for what you have selected: each item does it or points at
+// the control. A tour walks over the real controls step by step; ? opens every key on one sheet.
 'use strict';
 type HelpItem = { label: string; run?: () => unknown; point?: string; tip?: string; when?: () => unknown };
 
@@ -17,15 +19,24 @@ type HelpKeyRow = string | [string, string];
 /**
  * One line under "What you can do now": run does it, point shows where the control is.
  */
-/** The tour being shown, or a single mark from Help here (id 'point'). */
+/** The tour being shown, or a single mark from the drawer (id 'point'). */
 /** A key by its label in HELP_KEYS, or a [label, keys] pair. */
 let helpOpen = false,
   helpShown = '',
+  helpPlace = '',
+  // The article about the page you are on, and the one the drawer shows.
+  helpHere = '',
+  helpDrawTopic = '',
+  helpQuery = '',
+  helpWinTopic = 'home',
+  helpWinQuery = '',
+  helpRecent = [] as string[],
   helpItems = [] as HelpItem[],
   helpTour = null as HelpTourState | null,
   helpKeysOpen = false,
   helpQueued = false,
   appVersion = '';
+const helpGroupsOpen = new Set<string>();
 
 // --------------------------------------------------------------------------- Keys
 // The one list of keys: the sheet, the drawer and the tool tips all agree with main.js.
@@ -77,7 +88,7 @@ const HELP_KEYS: [string, [string, string][]][] = [
       ['Pan', 'Ctrl ~drag'],
       ['Select several', 'Shift ~click'],
       ['More for the selection', '~right-click'],
-      ['Help here', 'F1'],
+      ['Help for this page', 'F1'],
       ['This sheet', '?']
     ]
   ]
@@ -121,9 +132,11 @@ const firstVisible = (selector: string) =>
     return r.width > 0 && r.height > 0 && !el.closest('[hidden]');
   });
 // Paints the selection with the first livery colour, or points at the cards when there are none.
-// What Help here shows: where you are, what you can do now, what is good to know, a tour and keys.
+// What the drawer adds for this page: where you are, what you can do now, what is good to know, a tour and keys.
 // An item with run does it; an item with point shows where the control is.
 function helpContext(): {
+  /** The article about this page (help-articles.ts). */
+  topic: string;
   where: string;
   sub: string;
   can?: HelpItem[];
@@ -133,6 +146,7 @@ function helpContext(): {
 } {
   if (settingsOpen)
     return {
+      topic: 'settings',
       where: 'Settings',
       sub: 'For the whole app',
       can: [{ label: 'Choose light or dark', point: '.tb-theme', tip: 'In the top right corner, on every page.' }],
@@ -140,7 +154,7 @@ function helpContext(): {
         'Settings are kept as soon as you change them.',
         'The tips in the corner of the canvas can be turned back on here.'
       ],
-      keys: ['Help here', 'This sheet']
+      keys: ['Help for this page', 'This sheet']
     };
   if (pageShown('setup-page') && setup) {
     const [title, sub] = SETUP_STEPS[setup.step - 1] || ['', ''];
@@ -158,6 +172,7 @@ function helpContext(): {
       ]
     }[setup.step] || ['Follow the steps on top.'];
     return {
+      topic: ['add-car', 'add-car', 'panels', 'parts', 'size'][setup.step - 1] || 'add-car',
       where: 'Add a car',
       sub: `Step ${setup.step} of ${SETUP_STEPS.length} · ${title}${sub ? ': ' + sub.toLowerCase() : ''}`,
       can: [
@@ -170,6 +185,7 @@ function helpContext(): {
   }
   if (showOpen)
     return {
+      topic: 'stock-cars',
       where: 'Showroom',
       sub: 'Stock cars',
       can: [
@@ -187,6 +203,14 @@ function helpContext(): {
       { recent: 'Recent liveries', cars: 'Your cars', trash: 'The Trash', backups: 'Backups' }[garageSection] ||
       (LIBRARY_SECTIONS.includes(garageSection) ? 'Your library' : 'Garage');
     return {
+      topic:
+        garageSection === 'templates' || garageSection.startsWith('car:')
+          ? 'cars'
+          : LIBRARY_SECTIONS.includes(garageSection)
+            ? 'library'
+            : helpTopic(garageSection)
+              ? garageSection
+              : 'garage',
       where: 'Garage',
       sub: section + (garageSelected ? ' · one chosen' : ''),
       can: [
@@ -209,11 +233,12 @@ function helpContext(): {
         'Backups copy your whole library to a folder you choose.'
       ],
       tour: 'garage',
-      keys: ['Help here', 'This sheet']
+      keys: ['Help for this page', 'This sheet']
     };
   }
   if (packOpen)
     return {
+      topic: 'print-pack',
       where: 'Print pack',
       sub: 'Choose pages, save one PDF',
       can: [
@@ -227,10 +252,11 @@ function helpContext(): {
           : 'Add entries to print the same pack for every car.',
         'Decals go to SlotForge Decals: Print & export → Decals.'
       ],
-      keys: ['Help here']
+      keys: ['Help for this page']
     };
   if (!project)
     return {
+      topic: 'start-page',
       where: 'Start',
       sub: 'No livery open',
       can: [
@@ -248,6 +274,7 @@ function helpContext(): {
     };
   if (preparing)
     return {
+      topic: 'panel-editor',
       where: 'Panel Studio',
       sub: 'The car’s panels in detail',
       can: [
@@ -262,6 +289,7 @@ function helpContext(): {
     };
   if (drawPoints.length)
     return {
+      topic: tool === 'line' ? 'lines' : 'shapes',
       where: 'Paint Studio',
       sub: tool === 'line' ? 'Drawing a line' : 'Drawing a shape',
       can: [
@@ -279,13 +307,28 @@ function helpContext(): {
   const many = multiSelected.size > 1,
     l = selection(),
     base = {
+      topic: 'studio',
       where: 'Paint Studio',
       tour: 'studio',
       keys: ['Undo', 'Duplicate', 'Delete', 'This sheet']
     };
+  if (inspectorTab === 'workshop')
+    return {
+      ...base,
+      topic: 'workshop',
+      sub: 'The Workshop tab',
+      can: [
+        { label: 'Choose the real paints', run: () => actions['paint-catalogue']() },
+        { label: 'Fill in the entries', run: () => actions.entries() },
+        { label: 'Make the Print pack', run: () => actions['print-pack']() },
+        { label: 'Back to what you selected', run: () => showInspectorTab('selection') }
+      ],
+      keys: ['Undo', 'This sheet']
+    };
   if (many)
     return {
       ...base,
+      topic: 'select-many',
       sub: `${multiSelected.size} things selected`,
       can: [
         {
@@ -306,6 +349,7 @@ function helpContext(): {
   if (l?.kind === 'text')
     return {
       ...base,
+      topic: 'text',
       sub: 'Text or a number selected',
       can: [
         {
@@ -322,6 +366,7 @@ function helpContext(): {
   if (l?.kind === 'line')
     return {
       ...base,
+      topic: 'lines',
       sub: 'A line or stripes selected',
       can: [
         { label: 'Choose a stripe pattern', point: '[data-line-preset]' },
@@ -338,6 +383,7 @@ function helpContext(): {
   if (l && ['image', 'vector'].includes(l.kind))
     return {
       ...base,
+      topic: 'decals',
       sub: 'Decal artwork selected',
       can: [
         { label: 'Fit it to an angled view', point: '.fit-controls' },
@@ -349,6 +395,7 @@ function helpContext(): {
   if (l)
     return {
       ...base,
+      topic: 'shapes',
       sub: 'A shape selected',
       can: [
         {
@@ -367,6 +414,7 @@ function helpContext(): {
   if (selectedPaint || selectedRegion)
     return {
       ...base,
+      topic: 'colours',
       sub: 'A panel selected',
       can: [
         {
@@ -411,47 +459,276 @@ function helpContext(): {
   };
 }
 
-// ------------------------------------------------------------------------ Help here
-function renderHelp() {
+// ------------------------------------------------------------------------ Articles
+const HELP_ALL = HELP_GROUPS.flatMap(g => g.topics.map(t => ({ ...t, group: g })));
+type HelpTopic = (typeof HELP_ALL)[number];
+const helpTopic = (id: string) => HELP_ALL.find(t => t.id === id);
+const helpPlain = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+const helpNormal = (s: string) =>
+  helpPlain(s)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+const HELP_INDEX = HELP_ALL.map(t => ({
+  t,
+  title: helpNormal(t.title),
+  key: helpNormal(`${t.title} ${t.note} ${t.words || ''} ${t.body} ${t.group.title}`)
+}));
+/** Every word has to be in the article; a hit in the title comes first. */
+function helpSearch(query: string): HelpTopic[] {
+  const q = helpNormal(query),
+    terms = q.split(' ').filter(Boolean);
+  if (!terms.length) return [];
+  return HELP_INDEX.filter(x => terms.every(w => x.key.includes(w)))
+    .map(x => ({
+      t: x.t,
+      score: x.title === q ? 3 : x.title.includes(q) ? 2 : terms.some(w => x.title.includes(w)) ? 1 : 0
+    }))
+    .sort((a, b) => b.score - a.score || a.t.title.localeCompare(b.t.title))
+    .map(x => x.t);
+}
+function helpMarked(text: string, query: string) {
+  const terms = helpNormal(query)
+    .split(' ')
+    .filter(w => w.length > 1);
+  if (!terms.length) return e(text);
+  return text
+    .split(new RegExp(`(${terms.join('|')})`, 'gi'))
+    .map((part, i) => (i % 2 ? `<mark>${e(part)}</mark>` : e(part)))
+    .join('');
+}
+function helpSnippet(t: HelpTopic, query: string) {
+  const text = helpPlain(`${t.note} ${t.body}`),
+    at = helpNormal(query)
+      .split(' ')
+      .map(w => text.toLowerCase().indexOf(w))
+      .find(n => n >= 0),
+    from = Math.max(0, (at ?? 0) - 50);
+  return (from ? '…' : '') + text.slice(from, from + 150) + (from + 150 < text.length ? '…' : '');
+}
+function helpHits(query: string) {
+  const list = helpSearch(query);
+  return `<div class="help-crumb">Help / Search</div><h3 tabindex="-1">Find an answer</h3><p class="note" role="status">${list.length} ${list.length === 1 ? 'topic' : 'topics'} matching “${e(query)}”</p>${
+    list
+      .map(
+        t =>
+          `<button type="button" class="help-hit" data-help="${t.id}"><strong>${helpMarked(t.title, query)}</strong><small>${e(t.group.title)}</small><span>${helpMarked(helpSnippet(t, query), query)}</span></button>`
+      )
+      .join('') || '<p class="note">Try other words, or browse the topics.</p>'
+  }`;
+}
+const helpRelated = (ids: string[]) =>
+  `<div class="help-related">${ids
+    .map(id => helpTopic(id))
+    .filter(t => t !== undefined)
+    .map(t => `<button type="button" class="help-chip" data-help="${t.id}">${e(t.title)} →</button>`)
+    .join('')}</div>`;
+/**
+ * An article, in the Help window (full) or in the drawer.
+ * @param extra What the drawer adds for the page you are on, under "In plain words".
+ */
+function helpArticle(t: HelpTopic, full: boolean, extra = '') {
+  const i = HELP_ALL.indexOf(t),
+    step = (x: HelpTopic | undefined, dir: 'prev' | 'next') =>
+      x
+        ? `<button type="button" class="help-step ${dir}" data-help="${x.id}"><small>${dir === 'prev' ? '← Before' : 'Next →'}</small>${e(x.title)}</button>`
+        : '<span></span>';
+  return `<article class="help-article"><div class="help-crumb">Help / ${e(t.group.title)}</div><h3 tabindex="-1">${e(t.title)}</h3>${
+    t.id === helpHere ? '<span class="help-here">About this page</span>' : ''
+  }<div class="help-plain"><b>In plain words</b><p>${e(t.note)}</p></div>${extra}<div class="help-body">${t.body}</div>${
+    full && t.go && (project || !t.go.needs)
+      ? `<div class="help-actions"><button type="button" data-help-go="${t.id}">Open ${e(t.go.label)} ↗</button></div>`
+      : ''
+  }${t.related?.length ? `<span class="help-k">Related guides</span>${helpRelated(t.related)}` : ''}<nav class="help-nextprev" aria-label="More guides">${step(HELP_ALL[i - 1], 'prev')}${step(HELP_ALL[i + 1], 'next')}</nav></article>`;
+}
+const helpRead = (id: string) => {
+  if (helpTopic(id)) helpRecent = [id, ...helpRecent.filter(x => x !== id)].slice(0, 6);
+};
+/** The "? Help F1" pill beside a page's title: opens the drawer with the article about that page. */
+const helpPill = () =>
+  `<button type="button" class="help-pill" data-help-page title="Help for this page (F1)"><span class="q" aria-hidden="true">?</span>Help<kbd>F1</kbd></button>`;
+
+// ------------------------------------------------------------------------ Help & Guides
+/** Which first steps are done for the open livery; null when none is open. */
+function helpDone(): boolean[] | null {
+  if (!project) return null;
+  const p = project,
+    views = Object.values(p.template.views).filter(v => !!v),
+    painted =
+      (p.base || '#ffffff').toLowerCase() !== '#ffffff' ||
+      views.some(v => v.regions.some(r => r.colour)) ||
+      Object.values(p.views).some(list => list?.length);
+  return [
+    true,
+    !preparing && !setup && views.some(v => v.regions.some(r => r.role === 'body')),
+    !!painted,
+    liveryColours().some(c => c.ref),
+    (pref('hintsDone', []) || []).includes('share')
+  ];
+}
+function helpHome() {
+  const flags = helpDone(),
+    total = HELP_FIRST_STEPS.length,
+    done = flags ? flags.filter(Boolean).length : 0,
+    next = flags ? flags.indexOf(false) : -1;
+  return `<div class="help-home"><section class="help-startcard"><span class="help-k">Start here${flags ? ` · ${done} of ${total} done` : ''}</span><h3 tabindex="-1">Your first livery, step by step</h3>${
+    flags
+      ? `<div class="help-progress" role="progressbar" aria-label="Your first livery" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${(done / total) * 100}%"></span></div>`
+      : ''
+  }<ol class="help-steps">${HELP_FIRST_STEPS.map(
+    ([title, line, id], i) =>
+      `<li class="${flags?.[i] ? 'done' : i === next ? 'next' : ''}"><button type="button" data-help="${id}"><i>${flags?.[i] ? '✓ Done' : i === next ? 'Next' : `Step ${i + 1}`}</i><b>${e(title)}</b><small>${e(line)}</small></button></li>`
+  ).join(
+    ''
+  )}</ol><button type="button" class="ghost" data-help="first-livery">Read the whole guide →</button></section>${
+    helpRecent.length ? `<div><span class="help-k">You read lately</span>${helpRelated(helpRecent)}</div>` : ''
+  }<div><span class="help-k">Browse by topic · ${HELP_ALL.length} articles</span><div class="help-tiles">${HELP_GROUPS.map(
+    g =>
+      `<button type="button" class="help-tile" data-help="${g.topics[0].id}"><b>${e(g.title)}</b><em>${g.topics.length}</em><small>${e(g.words)}</small></button>`
+  ).join(
+    ''
+  )}</div></div><div class="help-actions"><button type="button" data-help-keys>${icon('keyboard')}All keys<kbd>?</kbd></button></div></div>`;
+}
+function helpRail() {
+  const current = helpWinQuery.trim() ? '' : helpWinTopic;
+  return `<button type="button" class="help-topic help-start" data-help="home" ${current === 'home' ? 'aria-current="page"' : ''}>Help home</button>${HELP_GROUPS.map(
+    g =>
+      `<details class="help-group" data-help-group="${g.id}" ${helpGroupsOpen.has(g.id) || g.topics.some(t => t.id === current) ? 'open' : ''}><summary>${e(g.title)}<em>${g.topics.length}</em></summary>${g.topics
+        .map(
+          t =>
+            `<button type="button" class="help-topic" data-help="${t.id}" ${t.id === current ? 'aria-current="page"' : ''}>${e(t.title)}${t.id === helpHere ? '<span class="help-herek">this page</span>' : ''}</button>`
+        )
+        .join('')}</details>`
+  ).join('')}`;
+}
+const helpWindow = () => $('#help-window') as HTMLDialogElement;
+function drawHelpWindow(focus = false) {
+  const box = helpWindow(),
+    reader = box.querySelector('.help-reader') as PageElement,
+    t = helpTopic(helpWinTopic);
+  (box.querySelector('.help-rail') as PageElement).innerHTML = helpRail();
+  reader.innerHTML = helpWinQuery.trim() ? helpHits(helpWinQuery) : t ? helpArticle(t, true) : helpHome();
+  reader.scrollTop = 0;
+  if (focus) reader.querySelector('h3')?.focus({ preventScroll: true });
+}
+/** @param id An article, or 'home' for the start page. */
+function openHelpWindow(id = 'home') {
+  const box = helpWindow();
+  if (helpOpen) toggleHelp(false);
+  helpHere = helpContext().topic;
+  if (!box.firstElementChild)
+    box.innerHTML = `<section class="help-hub"><header class="help-header"><div class="help-heading"><span class="help-k">SlotForge Livery</span><h2>Help &amp; Guides</h2><p>From a white kit to your own colours.</p></div><label class="help-search"><span class="help-k">Find an answer</span><input type="search" data-help-search maxlength="200" placeholder="Search Help, such as stripes or masks"></label><button type="button" class="ghost icon-button help-close" data-help-shut aria-label="Close Help">${icon('close')}</button></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics"></nav><div class="help-reader"></div></div></section>`;
+  showHelpTopic(id);
+  if (!box.open) box.showModal();
+  box.querySelector('.help-reader h3')?.focus({ preventScroll: true });
+}
+function showHelpTopic(id: string) {
+  helpWinQuery = '';
+  (helpWindow().querySelector('[data-help-search]') as PageElement).value = '';
+  helpWinTopic = helpTopic(id) ? id : 'home';
+  helpRead(helpWinTopic);
+  drawHelpWindow(true);
+}
+
+// ------------------------------------------------------------------------ The drawer
+// What only Livery's drawer has: things to do right now, for what is selected.
+function helpNowHTML(c: ReturnType<typeof helpContext>, items: HelpItem[]) {
+  return items.length
+    ? `<span class="help-k">What you can do now · ${e(c.sub)}</span><div class="hp-can">${items
+        .map(
+          (x, i) =>
+            `<button type="button" data-help-do="${i}">${x.run ? icon('play') : icon('target')}<span>${e(x.label)}</span></button>`
+        )
+        .join('')}</div>`
+    : '';
+}
+function helpMoreHTML(c: ReturnType<typeof helpContext>) {
+  return `${c.know?.length ? `<span class="help-k">Good to know</span><ul class="help-list">${c.know.map(t => `<li>${e(t)}</li>`).join('')}</ul>` : ''}${
+    c.tour && HELP_TOURS[c.tour]
+      ? `<div class="help-tourcard"><p>${e(HELP_TOURS[c.tour].about)}</p><button type="button" data-help-tour="${c.tour}">${icon('target')}Start the tour</button></div>`
+      : ''
+  }${c.keys?.length ? `<span class="help-k">Keys</span><div class="hp-keylist">${keyRows(c.keys)}</div><button type="button" class="quiet hp-all" data-help-keys>${icon('keyboard')}All keys<kbd>?</kbd></button>` : ''}`;
+}
+function renderHelp(focus = false) {
   helpQueued = false;
   const drawer = $('#help-drawer');
   document.body.classList.toggle('help-open', helpOpen);
-  $('#help-button')?.setAttribute('aria-pressed', String(helpOpen));
   drawer.hidden = !helpOpen;
   if (!helpOpen) return;
-  const c = helpContext(),
+  const c = helpContext();
+  // The drawer follows the page, also when you were reading something else; a search stays.
+  if (c.topic !== helpHere) {
+    helpHere = c.topic;
+    helpDrawTopic = c.topic;
+    if (!helpQuery.trim()) helpRead(c.topic);
+  }
+  const here = helpDrawTopic === helpHere,
     items = (c.can || []).filter(x => (!x.when || x.when()) && (x.run || (x.point && firstVisible(x.point)))),
-    shown = JSON.stringify([c.where, c.sub, items.map(x => x.label), c.know]);
-  if (shown === helpShown) return;
-  helpShown = shown;
+    place = JSON.stringify([helpQuery, helpDrawTopic, helpHere]),
+    shown = JSON.stringify([place, here && [c.sub, items.map(x => x.label), c.know, c.keys]]);
   helpItems = items;
-  drawer.innerHTML = `<div class="hp-head">${icon('help')}<div class="hp-title"><b>Help here</b><small>${e(c.where)} · ${e(c.sub)}</small></div><button class="hp-close" data-help-close title="Close Help (F1)" aria-label="Close Help">${icon('close')}</button></div><div class="hp-body">${
-    items.length
-      ? `<h3>What you can do now</h3><div class="hp-can">${items
-          .map(
-            (x, i) =>
-              `<button data-help-do="${i}">${x.run ? icon('play') : icon('target')}<span>${e(x.label)}</span></button>`
-          )
-          .join('')}</div>`
-      : ''
-  }${(c.know || []).length ? `<h3>Good to know</h3><ul class="hp-know">${(c.know || []).map(t => `<li>${e(t)}</li>`).join('')}</ul>` : ''}${
-    c.tour && HELP_TOURS[c.tour]
-      ? `<h3>Take the tour</h3><p class="hp-note">${e(HELP_TOURS[c.tour].about)}</p><button class="primary" data-help-tour="${c.tour}">${icon('target')}Start the tour</button>`
-      : ''
-  }${c.keys?.length ? `<h3>Keys</h3><div class="hp-keylist">${keyRows(c.keys)}</div><button class="quiet hp-all" data-help-keys>${icon('keyboard')}All keys<kbd>?</kbd></button>` : ''}</div><div class="hp-foot">SlotForge Livery${appVersion ? ' ' + e(appVersion) : ''} · everything stays on this computer</div>`;
+  if (shown === helpShown && !focus) return;
+  if (!drawer.firstElementChild)
+    drawer.innerHTML = `<header class="help-dhead"><label class="help-dsearch"><span class="help-k">Search Help</span><input type="search" data-help-dsearch maxlength="200" placeholder="Search Help"></label><button type="button" class="help-key" data-help-close title="Close Help (Esc)" aria-label="Close Help">Esc</button></header><div class="help-dbody"></div><footer class="help-dfoot"><span><kbd>F1</kbd> help for this page</span><button type="button" data-help-full>Open in Help ↗</button></footer>`;
+  const body = drawer.querySelector('.help-dbody') as PageElement,
+    t = helpTopic(helpDrawTopic);
+  // The same article with other things to do keeps its place.
+  const scroll = place === helpPlace ? body.scrollTop : 0;
+  helpShown = shown;
+  helpPlace = place;
+  body.innerHTML = helpQuery.trim()
+    ? helpHits(helpQuery)
+    : t
+      ? helpArticle(t, false, here ? helpNowHTML(c, items) : '').replace(
+          '<span class="help-k">Related guides</span>',
+          (here ? helpMoreHTML(c) : '') + '<span class="help-k">Related guides</span>'
+        )
+      : '';
+  body.scrollTop = scroll;
+  if (focus) body.querySelector('h3')?.focus({ preventScroll: true });
 }
 function queueHelp() {
   if (!helpOpen || helpQueued) return;
   helpQueued = true;
-  requestAnimationFrame(renderHelp);
+  requestAnimationFrame(() => renderHelp());
 }
-function toggleHelp(open = !helpOpen) {
+function toggleHelp(open = !helpOpen, focus = open) {
   helpOpen = open;
   helpShown = '';
+  helpHere = '';
+  setHelpQuery('');
   setPreference('helpOpen', open);
-  renderHelp();
+  renderHelp(focus);
   // Pages and the canvas size themselves to the room beside the drawer.
   window.dispatchEvent(new Event('resize'));
+  // With less room the view you are on stays in sight.
+  document.querySelector('#view-strip .view-tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function setHelpQuery(query: string) {
+  helpQuery = query;
+  const field = document.querySelector('#help-drawer [data-help-dsearch]');
+  if (field && field.value !== query) field.value = query;
+}
+// A window over the page has its own article; it is shown in Help & Guides, on top.
+function helpOfDialog() {
+  const dlg = $('#dialog') as HTMLDialogElement;
+  if (!dlg.open) return '';
+  const known: Record<string, string> = {
+    'panel-studio': 'panel-editor',
+    'package-dialog': 'share',
+    'decal-import-dialog': 'decals',
+    'setup-dialog': 'add-car',
+    'colour-dialog': 'colours',
+    'paint-dialog': 'real-paints'
+  };
+  return Object.entries(known).find(([name]) => dlg.classList.contains(name))?.[1] || helpContext().topic;
 }
 
 // ------------------------------------------------------------------------ Tours
@@ -500,7 +777,11 @@ const HELP_TOURS: Record<string, { about: string; steps: HelpTourStep[] }> = {
         title: 'Print & export',
         text: 'The Print pack with plan and masks, pictures, and decals for SlotForge Decals.'
       },
-      { at: '#help-button', title: 'Help here', text: 'Help follows what you are doing. Press ? to see every key.' }
+      {
+        at: '#help-button',
+        title: 'Help & Guides',
+        text: 'Every guide in one place. F1 opens help for the page you are on, and ? shows every key.'
+      }
     ]
   },
   garage: {
@@ -522,7 +803,11 @@ const HELP_TOURS: Record<string, { about: string; steps: HelpTourStep[] }> = {
         title: 'Details',
         text: 'What you can do with what you chose: open, share, or move it to the Trash.'
       },
-      { at: '#help-button', title: 'Help here', text: 'Help follows what you are doing. Press ? to see every key.' }
+      {
+        at: '#help-button',
+        title: 'Help & Guides',
+        text: 'Every guide in one place. F1 opens help for the page you are on, and ? shows every key.'
+      }
     ]
   }
 };
@@ -532,7 +817,7 @@ function startTour(id: string) {
   helpTour = { id, steps, at: 0 };
   drawTour();
 }
-// A single mark from Help here: points at one control.
+// A single mark from the drawer: points at one control.
 function pointAt(item: HelpItem) {
   const at = item.point;
   if (!at) return;
@@ -599,7 +884,22 @@ document.addEventListener('click', ev => {
   if (eventField(ev).id === 'help-keys') return toggleKeys(false);
   if (!b) return;
   if (b.hasAttribute('data-help-close')) toggleHelp(false);
-  else if (b.dataset.helpDo !== undefined) {
+  else if (b.hasAttribute('data-help-page')) toggleHelp(true);
+  else if (b.hasAttribute('data-help-shut')) helpWindow().close();
+  else if (b.hasAttribute('data-help-full')) openHelpWindow(helpQuery.trim() ? 'home' : helpDrawTopic);
+  else if (b.dataset.helpGo) {
+    const action = helpTopic(b.dataset.helpGo)?.go?.action;
+    helpWindow().close();
+    if (action) actions[action]();
+  } else if (b.dataset.help) {
+    if (helpWindow().open) showHelpTopic(b.dataset.help);
+    else {
+      setHelpQuery('');
+      helpDrawTopic = b.dataset.help;
+      helpRead(helpDrawTopic);
+      renderHelp(true);
+    }
+  } else if (b.dataset.helpDo !== undefined) {
     const item = helpItems[Number(b.dataset.helpDo)];
     if (!item) return;
     if (item.run) {
@@ -607,8 +907,10 @@ document.addEventListener('click', ev => {
       queueHelp();
     } else pointAt(item);
   } else if (b.dataset.helpTour) startTour(b.dataset.helpTour);
-  else if (b.hasAttribute('data-help-keys')) toggleKeys(true);
-  else if (b.hasAttribute('data-keys-close')) toggleKeys(false);
+  else if (b.hasAttribute('data-help-keys')) {
+    if (helpWindow().open) helpWindow().close();
+    toggleKeys(true);
+  } else if (b.hasAttribute('data-keys-close')) toggleKeys(false);
   else if (b.hasAttribute('data-tour-next')) {
     if (helpTour && helpTour.at < helpTour.steps.length - 1) {
       helpTour.at++;
@@ -619,11 +921,41 @@ document.addEventListener('click', ev => {
     drawTour();
   }
 });
+document.addEventListener('input', ev => {
+  const field = eventField(ev);
+  if (field.matches?.('[data-help-search]')) {
+    helpWinQuery = field.value || '';
+    drawHelpWindow();
+  } else if (field.matches?.('[data-help-dsearch]')) {
+    helpQuery = field.value || '';
+    renderHelp();
+  }
+});
+// A click beside the window closes it; the topics you opened in the list stay open.
+$('#help-window').addEventListener('click', ev => {
+  if (ev.target === helpWindow()) helpWindow().close();
+});
+$('#help-window').addEventListener(
+  'toggle',
+  ev => {
+    const group = eventField(ev).dataset?.helpGroup;
+    if (!group) return;
+    if (eventField(ev).hasAttribute('open')) helpGroupsOpen.add(group);
+    else helpGroupsOpen.delete(group);
+  },
+  true
+);
 // Captured before the app's own keys, so Esc ends a tour without also letting go of the selection.
 window.addEventListener(
   'keydown',
   ev => {
     const typing = eventField(ev).matches?.('input,textarea,select,[contenteditable]');
+    // Keys in Help & Guides stay there: the page under it must not hear Delete or a tool key.
+    if (helpWindow().open) {
+      ev.stopImmediatePropagation();
+      if (ev.key === 'F1') ev.preventDefault();
+      return;
+    }
     if (helpTour) {
       const go = { Escape: 'end', ArrowRight: 'next', ArrowLeft: 'back' }[ev.key];
       if (!go) return;
@@ -641,7 +973,19 @@ window.addEventListener(
     }
     if (ev.key === 'F1') {
       ev.preventDefault();
-      return toggleHelp();
+      // The drawer is under a window, so help for a window opens on top of it.
+      const about = helpOfDialog();
+      return about ? openHelpWindow(about) : toggleHelp();
+    }
+    // Esc closes the drawer when it has the focus, or when Esc has nothing else to let go of.
+    if (ev.key === 'Escape' && helpOpen && !$('#dialog').open && !document.querySelector('.pop-menu:not([hidden])')) {
+      const inside = $('#help-drawer').contains(document.activeElement),
+        idle = !typing && !drawPoints.length && !selected && !selectedPaint && !selectedRegion && !multiSelected.size;
+      if (inside || (idle && !setup && !packLarge)) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        return toggleHelp(false);
+      }
     }
     if (ev.key === '?' && !typing && !ev.ctrlKey && !ev.metaKey && !$('#dialog').open) {
       ev.preventDefault();
@@ -654,7 +998,7 @@ window.addEventListener(
 window.addEventListener('resize', () => {
   if (helpTour) drawTour();
 });
-// Help here follows the page: the pages redraw themselves, and the studio calls queueHelp().
+// The drawer follows the page: the pages redraw themselves, and the studio calls queueHelp().
 new MutationObserver(queueHelp).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 for (const id of ['garage-page', 'setup-page', 'pack-page', 'settings-page', 'show-page'])
   new MutationObserver(queueHelp).observe(document.getElementById(id) as HTMLElement, {
@@ -673,5 +1017,5 @@ function startHelp() {
       queueHelp();
     })
     .catch(() => {});
-  if (pref('helpOpen', false)) toggleHelp(true);
+  if (pref('helpOpen', false)) toggleHelp(true, false);
 }

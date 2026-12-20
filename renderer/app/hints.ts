@@ -28,7 +28,7 @@ const HINT_STEPS = [
   {
     id: 'share',
     title: 'Take it to the workshop',
-    text: '<b>Print &amp; export → Print pack</b> makes the plan, masks and pictures. <b>F1</b> shows help for what you are doing.',
+    text: '<b>Print &amp; export → Print pack</b> makes the plan, masks and pictures. <b>F1</b> shows help for the page you are on.',
     when: () => !preparing && !(pref('hintsDone', []) || []).includes('share')
   }
 ];
