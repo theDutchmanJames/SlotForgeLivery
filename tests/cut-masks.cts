@@ -175,7 +175,7 @@ async function run() {
     };
   });
   await page.locator('[data-pack-overlap="0"]').click();
-  await page.locator('[data-pack-cut]').click();
+  await page.locator('[data-pack-cut="svg"]').click();
   await page.waitForFunction(
     () => /^Cut file saved: 1 mask/.test(document.querySelector('#toast')!.textContent!),
     null,
@@ -202,13 +202,44 @@ async function run() {
   // With 0.5 mm overlap every opening is 0.5 mm wider on each side.
   await page.locator('[data-pack-overlap="0.5"]').click();
   await fs.rm(file);
-  await page.locator('[data-pack-cut]').click();
+  await page.locator('[data-pack-cut="svg"]').click();
   await page.waitForFunction(() => /Cut file saved/.test(document.querySelector('#toast')!.textContent!), null, {
     timeout: 60000
   });
   for (let i = 0; i < 50 && !(await fs.stat(file).catch(() => null)); i++) await page.waitForTimeout(100);
   svg = await fs.readFile(file, 'utf8');
   near(widthOf(svg, name), plain + 1, 0.05);
+  // DXF: the same shape in mm, one layer per mask, closed polylines.
+  await fs.rm(file);
+  await page.evaluate(() => toast(''));
+  await page.locator('[data-pack-cut="dxf"]').click();
+  await page.waitForFunction(() => /Cut file saved/.test(document.querySelector('#toast')!.textContent!), null, {
+    timeout: 60000
+  });
+  const dxf = (await fs.readFile(file, 'utf8')).split('\r\n'),
+    xs = dxf.flatMap((line, i) => (line === 'VERTEX' ? [Number(dxf[i + 4])] : []));
+  assert.equal(dxf.filter(x => x === 'POLYLINE').length, (svg.match(/M/g) || []).length, 'every outline is in the DXF');
+  near(Math.max(...xs) - Math.min(...xs), plain + 1, 0.05);
+  // The printed mask is the exact shape too, overlap included.
+  await page.waitForFunction(
+    () => /0\.5 mm overlap/.test(packPages().find(pg => pg.id.startsWith('mask:#e9e4d8'))!.html),
+    null,
+    { timeout: 60000 }
+  );
+
+  // The Workshop tab: square cm and paint per colour, once the sizes are known.
+  await page.evaluate(() => {
+    leavePack();
+    render();
+    showInspectorTab('workshop');
+  });
+  await page.waitForFunction(
+    () => /cm² · about/.test(document.querySelector('[data-paint-area="#e9e4d8"]')?.textContent || ''),
+    null,
+    { timeout: 60000 }
+  );
+  const cm2 = await page.evaluate(async () => (await paintAmounts(project!)).cm2.get('#e9e4d8')!);
+  assert(cm2 > 5 && cm2 < 20, 'one side of a 1:32 car: ' + cm2 + ' cm²');
   assert.deepEqual(errors, []);
   console.log('PASS: exact shapes match the drawing; cut file per mask at model size, with overlap.');
 }

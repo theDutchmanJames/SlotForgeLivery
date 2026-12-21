@@ -241,15 +241,28 @@ function maskPage(
       return width <= h - 20 && height <= w - 20;
     },
     paper = fits(s.paper) ? s.paper : ['A4', 'A3', 'A2'].find(fits) || 'A2',
-    source = step ? isolateColour(p, step.colour, '#ffffff', '#111111') : p,
+    // The exact shape once it is worked out (with the overlap), over a faint drawing of the car;
+    // until then, or without the engine, the colour as the screen draws it.
+    exact = pieces.map(x =>
+      step
+        ? exactMaskReady(
+            exactKey(p, x.k),
+            step.colour,
+            s.overlap,
+            packMm(p.template.views[x.k] as Livery.CarView, pack) as number
+          )
+        : undefined
+    ),
+    isExact = !!step && exact.every(Boolean),
+    source = step ? isolateColour(p, isExact ? 'none' : step.colour, '#ffffff', '#111111') : p,
     heading = step
-      ? `Mask ${index + 1}: ${e(title)}${step.ref ? ' · ' + e(step.ref) : ''} <small>black = sprayed in this coat</small>`
+      ? `Mask ${index + 1}: ${e(title)}${step.ref ? ' · ' + e(step.ref) : ''} <small>black = sprayed in this coat${isExact && s.overlap ? ` · ${s.overlap} mm overlap` : ''}</small>`
       : `${e(p.name)} · full design`;
   const html = `<section class="sheet ts ts-${paper}">${s.crop ? '<i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"></i><i class="crop br"></i>' : ''}<div class="brand">SLOTFORGE LIVERY · TRUE SIZE${s.scale ? ' · ' + e(s.scale) : ''}</div><h2>${heading}</h2>${pieces
-    .map(
-      x =>
-        `<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="${x.b.x} ${x.b.y} ${x.b.w} ${x.b.h}" width="${x.w}mm" height="${x.h}mm">${V.renderView(source, x.k, { id: `${id.replace(/[^a-z0-9]/gi, '-')}-${x.k}` })}</svg><figcaption>${M.LABELS[x.k]}</figcaption></figure>`
-    )
+    .map((x, i) => {
+      const drawing = V.renderView(source, x.k, { id: `${id.replace(/[^a-z0-9]/gi, '-')}-${x.k}` });
+      return `<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="${x.b.x} ${x.b.y} ${x.b.w} ${x.b.h}" width="${x.w}mm" height="${x.h}mm">${isExact ? `<g opacity=".22">${drawing}</g><path fill="#111111" fill-rule="evenodd" d="${shapePath(exact[i] || [])}"/>` : drawing}</svg><figcaption>${M.LABELS[x.k]}</figcaption></figure>`;
+    })
     .join('')}${s.bar ? '<div class="bar"><span></span>50 mm: check this after printing</div>' : ''}</section>`;
   return {
     id,
@@ -271,6 +284,36 @@ function packCSS(paper: string = packOf().settings.paper) {
       `@page{size:${PACK_PAPERS[paper].css} portrait;margin:14mm}`
     ) + PACK_TS_CSS
   );
+}
+// Works out the exact shape of every mask page; true when a page changed because of it.
+async function preparePackMasks(p: Livery.Project = openProject()) {
+  if (!(await Geometry.status()).available) return false;
+  const pack = packOf(p),
+    colours = new Set(paintingSteps(p).map(step => step.colour));
+  let made = false;
+  for (const k of M.VIEWS as Livery.ViewName[]) {
+    const view = p.template.views[k],
+      scale = view && packMm(view, pack);
+    if (!scale) continue;
+    const key = exactKey(p, k);
+    for (const colour of colours)
+      if (usesColourInView(p, k, colour) && !exactMaskReady(key, colour, pack.settings.overlap, scale)) {
+        await exactMask(p, k, colour, pack.settings.overlap, scale);
+        made = true;
+      }
+  }
+  return made;
+}
+let packMaskRun = 0;
+function queuePackMasks() {
+  const run = ++packMaskRun;
+  preparePackMasks()
+    .then(made => {
+      if (!made || run !== packMaskRun || !packOpen) return;
+      packPagesCache = null;
+      renderPack();
+    })
+    .catch(error => console.warn('The exact masks could not be worked out:', error));
 }
 // The ticked pages in the pack's order: the saved order first, new pages after.
 function packQueue(pages: PackPage[] = packPages(), pack: PackState = packOf()) {
@@ -371,7 +414,7 @@ function renderPack() {
               .map(pg => packCard(pg, pack))
               .join(
                 ''
-              )}</div><div class="pk-note pk-cut"><span class="pk-note-icon">${icon('nodes')}</span><span><b>Cut the masks with a vinyl cutter</b><small>One SVG with the ticked masks as exact shapes, at the size of your model. For Cricut, Silhouette and other cutters.</small></span><span class="pk-note-actions"><span class="pk-set" title="Each opening reaches this far into the colour beside it, so no gap shows between two colours"><small>Overlap</small>${PACK_OVERLAPS.map(x => chip(`data-pack-overlap="${x}"`, s.overlap === x, x ? x + ' mm' : 'None')).join('')}</span><button data-pack-cut>${icon('save')}Save the cut file…</button></span></div>`
+              )}</div><div class="pk-note pk-cut"><span class="pk-note-icon">${icon('nodes')}</span><span><b>Cut the masks with a vinyl cutter</b><small>One file with the ticked masks as exact shapes, at the size of your model. SVG for Cricut and Silhouette, DXF (mm) for other cutters. The overlap is also in the printed masks.</small></span><span class="pk-note-actions"><span class="pk-set" title="Each opening reaches this far into the colour beside it, so no gap shows between two colours"><small>Overlap</small>${PACK_OVERLAPS.map(x => chip(`data-pack-overlap="${x}"`, s.overlap === x, x ? x + ' mm' : 'None')).join('')}</span><button data-pack-cut="svg">${icon('save')}Save SVG…</button><button data-pack-cut="dxf">${icon('save')}Save DXF…</button></span></div>`
           : `<div class="pk-note"><span class="pk-note-icon">${icon('ruler')}</span><span><b>Set the real size first</b><small>Masks print at the size of your model. Enter the real width of a view in the Workshop tab.</small></span><button data-pack-real-size>${icon('ruler')}Set the real size</button></div>`
       }</section>
 <section class="pk-group"><h3><b>Decals</b><small>made in SlotForge Decals</small></h3><div class="pk-note"><span class="pk-note-icon">${icon('decal')}</span><span><b>Numbers, logos and decals are printed by SlotForge Decals</b><small>Send this livery's decals to Decals at their real size, lay them out and print them there. A sheet made in Decals comes back with Import decal artwork (.sfsheet or .sfdecal).</small></span><span class="pk-note-actions"><button data-action="send-decals">${icon('share')}Send decals to SlotForge Decals</button><button data-pack-import-decals>${icon('import')}Import a Decals sheet…</button></span></div></section>
@@ -422,6 +465,7 @@ function renderPack() {
     for (const n of page.querySelectorAll('[data-pack-pic]'))
       n.replaceWith(oldPics.get(n.dataset.packPic) as PageElement);
   (page.querySelector('.pk-main') as PageElement).scrollTop = scroll;
+  if (sized) queuePackMasks();
 }
 
 // ---------------------------------------------------------------- Saving
@@ -432,16 +476,17 @@ async function savePackPDF() {
   toast('Preparing your print pack…');
   // All entries: the same ticked pages, once for each entry, in the entries' order.
   const pack = packOf(),
-    runs = pack.settings.allEntries && entryList().length > 1 ? entryList().map(x => withEntry(project, x)) : [project],
-    body = runs
-      .map((p, i) => {
-        const html = packQueue(packPages(p), pack)
-          .map(pg => pg.html)
-          .join('');
-        // Each entry's drawings get their own ids, so one entry never borrows another's.
-        return runs.length > 1 ? html.replace(/(id="|url\(#|href="#)([^"')]+)/g, '$1e' + i + '-$2') : html;
-      })
-      .join('');
+    runs = pack.settings.allEntries && entryList().length > 1 ? entryList().map(x => withEntry(project, x)) : [project];
+  for (const p of runs) if (await preparePackMasks(p)) packPagesCache = null;
+  const body = runs
+    .map((p, i) => {
+      const html = packQueue(packPages(p), pack)
+        .map(pg => pg.html)
+        .join('');
+      // Each entry's drawings get their own ids, so one entry never borrows another's.
+      return runs.length > 1 ? html.replace(/(id="|url\(#|href="#)([^"')]+)/g, '$1e' + i + '-$2') : html;
+    })
+    .join('');
   const html = await preparePrintableReport(reportDocument(project.name + ' print pack', packCSS(), body));
   if (window.desktop) {
     if (await window.desktop.exportPDF({ name: project.name + ' print pack', html })) toast('Print pack saved.');
@@ -452,7 +497,7 @@ async function savePackPDF() {
 }
 // The ticked masks as exact shapes in one SVG, at the size of the model, for a vinyl cutter
 // (renderer/geometry.ts). Each mask is its own group, named after its colour and view.
-async function savePackCutFile() {
+async function savePackCutFile(format: 'svg' | 'dxf') {
   const state = await Geometry.status();
   if (!state.available) return toast(state.reason);
   const project = openProject(),
@@ -465,26 +510,24 @@ async function savePackCutFile() {
   const entries = pack.settings.allEntries && entryList().length > 1 ? entryList() : [null],
     masks = [];
   for (const entry of entries) {
-    const p = entry ? withEntry(project, entry) : M.snapshotCopy(project),
-      areas = new Map<string, Awaited<ReturnType<typeof Geometry.colourAreas>>>();
+    const p = entry ? withEntry(project, entry) : M.snapshotCopy(project);
     for (const [, colour, where] of ids)
       for (const k of (where === 'sides' ? ['left', 'right'] : [where]) as Livery.ViewName[]) {
         const view = p.template.views[k],
           scale = view && packMm(view, pack);
         if (!scale) continue;
-        if (!areas.has(k)) areas.set(k, await Geometry.colourAreas(p, k));
         const name = liveryColour(colour)?.name || colour.toUpperCase();
         masks.push({
           colour,
           title: [entry && entryLabel(entry), name, M.LABELS[k]].filter(Boolean).join(' - '),
-          shape: areas.get(k)?.colours.get(colour) || [],
+          shape: (await exactAreas(p, k)).colours.get(colour) || [],
           scale
         });
       }
   }
-  const { svg, count } = await Geometry.cutFile(masks, pack.settings.overlap);
+  const { text, count } = await Geometry.cutFile(masks, pack.settings.overlap, format);
   if (!count) return toast('These masks have nothing to cut.');
-  if (await window.desktop.exportCutFile({ name: project.name + ' cut masks', svg }))
+  if (await window.desktop.exportCutFile({ name: project.name + ' cut masks', format, text }))
     toast(`Cut file saved: ${count} ${count === 1 ? 'mask' : 'masks'}.`);
 }
 async function savePackPictures() {
@@ -555,7 +598,7 @@ document.addEventListener('click', async ev => {
       // Working it out takes a second or more: one click is one file.
       b.disabled = true;
       try {
-        await savePackCutFile();
+        await savePackCutFile(d.packCut === 'dxf' ? 'dxf' : 'svg');
       } finally {
         b.disabled = false;
       }

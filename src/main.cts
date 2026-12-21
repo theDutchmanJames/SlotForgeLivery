@@ -347,27 +347,33 @@ ipcMain.handle('decals:save', async (_, { name, data }) => {
   return true;
 });
 // The cut masks (renderer/geometry.ts): only the plain shapes that file is made of.
-ipcMain.handle('cut:save', async (_, { name, svg } = {}) => {
+ipcMain.handle('cut:save', async (_, { name, format, text } = {}) => {
+  const dxf = format === 'dxf';
   if (
-    typeof svg !== 'string' ||
-    svg.length > 100 * 1024 * 1024 ||
-    !/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /.test(svg) ||
-    /<(?!\/?(?:svg|g|path)[\s>]|\?xml )/.test(svg)
+    typeof text !== 'string' ||
+    text.length > 100 * 1024 * 1024 ||
+    (dxf
+      ? !text.startsWith('0\r\nSECTION\r\n') || /[^A-Z0-9_$.\-\r\n]/.test(text)
+      : !/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /.test(text) ||
+        /<(?!\/?(?:svg|g|path)[\s>]|\?xml )/.test(text))
   )
     throw new Error('Invalid cut file');
-  const result = process.env.PAINTSHOP_TEST_CUT
-    ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_CUT }
-    : await dialog.showSaveDialog(mainWindow as LiveryWindow, {
-        title: 'Save the cut file',
-        defaultPath:
-          String(name || 'Livery cut masks')
-            .replace(/[<>:"/\\|?*]/g, '-')
-            .slice(0, 100) + '.svg',
-        filters: [{ name: 'SVG for a cutter', extensions: ['svg'] }]
-      });
+  const kind = dxf ? 'dxf' : 'svg',
+    result = process.env.PAINTSHOP_TEST_CUT
+      ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_CUT }
+      : await dialog.showSaveDialog(mainWindow as LiveryWindow, {
+          title: 'Save the cut file',
+          defaultPath:
+            String(name || 'Livery cut masks')
+              .replace(/[<>:"/\\|?*]/g, '-')
+              .slice(0, 100) +
+            '.' +
+            kind,
+          filters: [{ name: kind.toUpperCase() + ' for a cutter', extensions: [kind] }]
+        });
   if (result.canceled) return false;
   await assertExportTarget(result.filePath, app.getPath('userData'));
-  await writeFileAtomic(result.filePath, svg);
+  await writeFileAtomic(result.filePath, text);
   return true;
 });
 ipcMain.handle('png:save', async (_, { name, dataURL }) => {

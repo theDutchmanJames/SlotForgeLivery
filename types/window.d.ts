@@ -28,8 +28,8 @@ declare namespace Livery {
     /** Resolves to { ok, value } or { error }. */
     updateCheck(action: string, payload?: unknown): Promise<any>;
     onUpdateChange(callback: () => void): void;
-    /** Saves an SVG for a vinyl cutter; false when cancelled. */
-    exportCutFile(payload: { name: string; svg: string }): Promise<boolean>;
+    /** Saves a file for a vinyl cutter; false when cancelled. */
+    exportCutFile(payload: { name: string; format: 'svg' | 'dxf'; text: string }): Promise<boolean>;
     exportPNG(payload: unknown): Promise<any>;
     exportPDF(payload: unknown): Promise<any>;
     convertVector(payload: unknown): Promise<any>;

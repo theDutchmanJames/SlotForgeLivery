@@ -620,12 +620,49 @@ const GeometryExports = (function () {
         return d + 'Z';
       })
       .join('');
+  // The oldest DXF every cutter reads (R12): closed polylines in mm, a layer per mask. DXF's y goes up.
+  function dxf(masks: { title: string; shape: GeometryShape }[]) {
+    const out: (string | number)[] = [],
+      names = new Set<string>(),
+      layers = masks.map(({ title }) => {
+        // R12 layer names: 31 letters, digits, - and _, and each only once.
+        const base =
+          title
+            .normalize('NFD')
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, '_')
+            .replace(/^_|_$/g, '')
+            .slice(0, 27) || 'MASK';
+        let name = base;
+        for (let i = 2; names.has(name); i++) name = base + '_' + i;
+        names.add(name);
+        return name;
+      }),
+      height = Math.max(
+        0,
+        ...masks.flatMap(m => m.shape.map(c => c.reduce((n, v, i) => (i % 2 ? Math.max(n, v) : n), 0)))
+      );
+    out.push(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 0, 'ENDSEC');
+    out.push(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, layers.length);
+    layers.forEach((name, i) => out.push(0, 'LAYER', 2, name, 70, 0, 62, (i % 7) + 1, 6, 'CONTINUOUS'));
+    out.push(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
+    masks.forEach(({ shape }, i) => {
+      for (const c of shape) {
+        out.push(0, 'POLYLINE', 8, layers[i], 66, 1, 70, 1, 10, 0, 20, 0, 30, 0);
+        for (let j = 0; j < c.length; j += 2)
+          out.push(0, 'VERTEX', 8, layers[i], 10, mm(c[j]), 20, mm(height - c[j + 1]), 30, 0);
+        out.push(0, 'SEQEND', 8, layers[i]);
+      }
+    });
+    out.push(0, 'ENDSEC', 0, 'EOF');
+    return out.join('\r\n') + '\r\n';
+  }
   /**
    * One group per mask, at the size of the model, below each other. Shapes only: no words,
    * because a cutter would cut them. overlap (mm) grows each opening into the colour beside
    * it, so no gap shows between two colours. Threads and slivers too small to cut are left out.
    */
-  async function cutFile(masks: GeometryMask[], overlap = 0) {
+  async function cutFile(masks: GeometryMask[], overlap = 0, format: 'svg' | 'dxf' = 'svg') {
     const SMALLEST = 0.3, // square mm
       THINNEST = 0.2, // mm
       cells = [];
@@ -647,17 +684,21 @@ const GeometryExports = (function () {
     let y = gap,
       width = 0,
       body = '';
+    const placed: { title: string; shape: GeometryShape }[] = [];
     for (const { mask, shape, box, scale } of cells) {
-      const top = y;
-      body += `<g id="${M.escape(mask.title)}"><path fill="${mask.colour}" fill-rule="evenodd" d="${pathOf(shape, (px, py) => ({ x: gap + (px - box.x) * scale, y: top + (py - box.y) * scale }))}"/></g>`;
+      const top = y,
+        put = (px: number, py: number) => ({ x: gap + (px - box.x) * scale, y: top + (py - box.y) * scale });
+      placed.push({ title: mask.title, shape: map(shape, put) });
+      body += `<g id="${M.escape(mask.title)}"><path fill="${mask.colour}" fill-rule="evenodd" d="${pathOf(shape, put)}"/></g>`;
       width = Math.max(width, box.w * scale + 2 * gap);
       y += box.h * scale + gap;
     }
+    if (format === 'dxf') return { count: cells.length, text: dxf(placed) };
     const w = mm(width || 2 * gap),
       h = mm(y);
     return {
       count: cells.length,
-      svg: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${NS}" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>\n`
+      text: `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${NS}" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>\n`
     };
   }
 
