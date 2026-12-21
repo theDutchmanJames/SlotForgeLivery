@@ -306,12 +306,15 @@ function openContextMenu(x: number, y: number) {
     });
     rows.push('<hr>');
     if (one) add(`data-lock-layer="${one.id}"`, 'lock', one.locked ? 'Unlock' : 'Lock');
+    if (edgeItems().length) add(act('edge-line'), 'line', 'Line along the edge…');
+    if (one && GROWABLE.includes(one.kind)) add(act('grow-shape'), 'rect', 'Grow or shrink…');
     add(act('save-asset'), 'folder', 'Add to library');
     rows.push('<hr>');
     add(act('delete'), 'trash', 'Delete', { key: 'Del', danger: true });
   } else {
     add(act('paint-catalogue'), 'paint', 'Choose paint…');
     add(act('shapes'), 'plus', 'Add a shape…');
+    if (paintRegions().length) add(act('edge-line'), 'line', 'Line along the edge…');
     if (activeView()?.vectorSource) add(act('repair-template'), 'nodes', 'Set up car…');
   }
   const menu = document.createElement('div');

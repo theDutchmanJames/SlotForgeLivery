@@ -72,6 +72,8 @@ const actions = {
   png: exportPNGDialog,
   notes: notesDialog,
   shapes: shapesDialog,
+  'edge-line': () => edgeLineDialog().catch(reportError),
+  'grow-shape': () => growShapeDialog().catch(reportError),
   base: () => {
     selected = null;
     selectedPaint = null;

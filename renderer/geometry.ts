@@ -607,6 +607,162 @@ const GeometryExports = (function () {
     return { body, colours: areas };
   }
 
+  // ------------------------------------------------------------- Outlines to editable curves
+  type Pt = [number, number];
+  // One cubic through a run of points, split where it strays (Schneider's method).
+  function fitRun(p: Pt[], t0: Pt, t1: Pt, error: number, out: Pt[][]) {
+    const n = p.length,
+      first = p[0],
+      last = p[n - 1],
+      span = Math.hypot(last[0] - first[0], last[1] - first[1]);
+    if (n === 2) return void out.push([first, first, last, last]);
+    const u = [0];
+    for (let i = 1; i < n; i++) u.push(u[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const length = u[n - 1] || 1;
+    for (let i = 0; i < n; i++) u[i] /= length;
+    let worst = 0,
+      at = n >> 1,
+      best: Pt[] = [];
+    for (let round = 0; round < 5; round++) {
+      let c00 = 0,
+        c01 = 0,
+        c11 = 0,
+        x0 = 0,
+        x1 = 0;
+      for (let i = 0; i < n; i++) {
+        const t = u[i],
+          s = 1 - t,
+          b0 = s * s * s,
+          b1 = 3 * s * s * t,
+          b2 = 3 * s * t * t,
+          b3 = t * t * t,
+          dx = p[i][0] - first[0] * (b0 + b1) - last[0] * (b2 + b3),
+          dy = p[i][1] - first[1] * (b0 + b1) - last[1] * (b2 + b3);
+        c00 += b1 * b1;
+        c01 += b1 * b2 * (t0[0] * t1[0] + t0[1] * t1[1]);
+        c11 += b2 * b2;
+        x0 += b1 * (t0[0] * dx + t0[1] * dy);
+        x1 += b2 * (t1[0] * dx + t1[1] * dy);
+      }
+      const det = c00 * c11 - c01 * c01;
+      let a = det ? (x0 * c11 - x1 * c01) / det : 0,
+        b = det ? (c00 * x1 - c01 * x0) / det : 0;
+      // Handles that turn back or run away: a third of the way is always sane.
+      if (a < span * 1e-3 || b < span * 1e-3 || a > 3 * length || b > 3 * length) a = b = length / 3;
+      const c: Pt[] = [
+        first,
+        [first[0] + t0[0] * a, first[1] + t0[1] * a],
+        [last[0] + t1[0] * b, last[1] + t1[1] * b],
+        last
+      ];
+      const spot = (t: number): Pt => {
+        const s = 1 - t;
+        return [0, 1].map(
+          k => s * s * s * c[0][k] + 3 * s * s * t * c[1][k] + 3 * s * t * t * c[2][k] + t * t * t * c[3][k]
+        ) as Pt;
+      };
+      worst = 0;
+      for (let i = 1; i < n - 1; i++) {
+        const q = spot(u[i]),
+          off = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]);
+        if (off > worst) {
+          worst = off;
+          at = i;
+        }
+      }
+      best = c;
+      if (worst <= error) return void out.push(best);
+      if (worst > error * 12) break;
+      // Newton's step moves each point to its nearest place on the curve.
+      for (let i = 1; i < n - 1; i++) {
+        const t = u[i],
+          s = 1 - t,
+          q = spot(t),
+          d = [0, 1].map(
+            k => 3 * (s * s * (c[1][k] - c[0][k]) + 2 * s * t * (c[2][k] - c[1][k]) + t * t * (c[3][k] - c[2][k]))
+          ),
+          dd = [0, 1].map(k => 6 * (s * (c[2][k] - 2 * c[1][k] + c[0][k]) + t * (c[3][k] - 2 * c[2][k] + c[1][k]))),
+          e0 = q[0] - p[i][0],
+          e1 = q[1] - p[i][1],
+          under = d[0] * d[0] + d[1] * d[1] + e0 * dd[0] + e1 * dd[1];
+        if (under) u[i] = Math.min(1, Math.max(0, t - (e0 * d[0] + e1 * d[1]) / under));
+      }
+    }
+    const a = p[Math.max(0, at - 1)],
+      b = p[Math.min(n - 1, at + 1)],
+      l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1,
+      mid: Pt = [(a[0] - b[0]) / l, (a[1] - b[1]) / l];
+    fitRun(p.slice(0, at + 1), t0, mid, error, out);
+    fitRun(p.slice(at), [-mid[0], -mid[1]], t1, error, out);
+  }
+  /** A closed contour as a few editable points with curve handles, to within error. */
+  function fitContour(contour: Float64Array, error = 0.15): Livery.ShapePoint[] {
+    let p: Pt[] = [];
+    for (let i = 0; i < contour.length; i += 2) {
+      const q: Pt = [contour[i], contour[i + 1]],
+        l = p[p.length - 1];
+      if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 1e-4) p.push(q);
+    }
+    while (p.length > 3 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) <= 1e-4) p.pop();
+    const n = p.length;
+    if (n < 3) return [];
+    const way = (a: Pt, b: Pt): Pt => {
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      },
+      turn = (i: number) => {
+        const a = way(p[(i + n - 1) % n], p[i]),
+          b = way(p[i], p[(i + 1) % n]);
+        return Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
+      },
+      sharp = p.map((_, i) => i).filter(i => turn(i) > 0.5),
+      smoothStart = !sharp.length;
+    // Without a corner the outline starts anywhere, with the same direction on both sides.
+    const starts = smoothStart ? [0] : sharp,
+      curves: Pt[][] = [];
+    starts.forEach((from, k) => {
+      const to = starts[(k + 1) % starts.length],
+        run: Pt[] = [];
+      for (let i = from, first = true; first || i !== to; i = (i + 1) % n, first = false) run.push(p[i]);
+      run.push(p[to]);
+      const around = way(p[n - 1], p[1]),
+        t0 = smoothStart ? around : way(run[0], run[1]),
+        t1: Pt = smoothStart ? [-around[0], -around[1]] : way(run[run.length - 1], run[run.length - 2]);
+      fitRun(run, t0, t1, error, curves);
+    });
+    const at = (q: Pt) => ({ x: q[0], y: q[1] }),
+      same = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+    return curves.map((c, i) => {
+      const before = curves[(i + curves.length - 1) % curves.length],
+        point: Livery.ShapePoint = at(c[0]);
+      if (!same(c[1], c[0])) point.out = at(c[1]);
+      if (!same(before[2], before[3])) point.in = at(before[2]);
+      return point;
+    });
+  }
+  /** The painted area of some panels: what is drawn on top of them and protected areas taken out. */
+  async function panelShape(v: Livery.CarView, regions: Livery.Region[]): Promise<GeometryShape> {
+    const { protectedRegions, over } = viewRegions(v),
+      parts: GeometryShape[] = [];
+    for (const r of regions) {
+      let shape = await markupShape(r.markup);
+      if (v.vectorSource)
+        shape = await boolean(
+          shape,
+          await union(await Promise.all(over(r).map(x => markupShape(x.markup)))),
+          'difference'
+        );
+      parts.push(shape);
+    }
+    const all = await boolean(
+      await union(parts),
+      await union(await Promise.all(protectedRegions.map(r => markupShape(r.markup)))),
+      'difference'
+    );
+    // Panels side by side have a thin drawn line between them: together they are one shape.
+    return regions.length > 1 ? run('offset', await run('offset', all, 1, 'miter', 2), -1, 'miter', 2) : all;
+  }
+
   // ----------------------------------------------------------------- The cut file
   const mm = (n: number) => String(Math.round(n * 1000) / 1000);
   const pathOf = (shape: GeometryShape, f: (x: number, y: number) => Livery.Point) =>
@@ -710,6 +866,9 @@ const GeometryExports = (function () {
     markupShape,
     layerShapes,
     colourAreas,
+    fitContour,
+    panelShape,
+    trace,
     cutFile,
     area: (shape: GeometryShape) => (shape.length ? run<number>('area', shape) : Promise.resolve(0))
   };

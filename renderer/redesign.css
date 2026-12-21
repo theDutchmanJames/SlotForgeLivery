@@ -318,3 +318,45 @@ button.primary:disabled {
 .pair-with select {
   min-width: 104px;
 }
+
+/* ---------------------------------------------------------------- Line along the edge, Grow or shrink */
+.edge-preview {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  margin-bottom: var(--sp-4);
+  border-radius: var(--r-card);
+  background: var(--stage);
+}
+.edge-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+.edge-colours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.edge-swatch {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+}
+.edge-fields + .check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+}
+.edge-fields + .check input {
+  margin: 0;
+}
+.ws-area:empty {
+  display: none;
+}
