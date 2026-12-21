@@ -25,8 +25,10 @@ const click = (action: string) => clickAction(page, action);
 async function place(name: string) {
   await page.evaluate(() => openLibrary('assets'));
   await page.locator('#library-search').fill(name);
+  const count = await page.evaluate(() => layers().length);
   await page.locator('[data-library-use]').first().click();
-  await page.waitForFunction(() => !document.querySelector<HTMLDialogElement>('#dialog')!.open);
+  // The decal is loaded from the library first, so it lands on the car a moment after the click.
+  await page.waitForFunction(n => !garageOpen && layers().length > n, count, { timeout: 15000 });
 }
 (async () => {
   const fixture = {
