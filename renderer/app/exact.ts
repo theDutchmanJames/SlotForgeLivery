@@ -6,21 +6,49 @@ type ExactAreas = Awaited<ReturnType<typeof Geometry.colourAreas>>;
 type ExactEntry<T> = { promise: Promise<T>; value?: T };
 
 // Everything a view's areas depend on, as a short key. Long texts (drawings, fonts) are hashed.
+const exactHash = (s: string) => {
+  let a = 0x811c9dc5,
+    b = 0x1b873593;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x85ebca6b);
+  }
+  return s.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+};
+// The drawings of a car are large and seldom change: each markup text is hashed once.
+const exactMarkups = new Map<string, string>();
+function exactMarkup(markup: string) {
+  let h = exactMarkups.get(markup);
+  if (!h) {
+    exactMarkups.set(markup, (h = exactHash(markup)));
+    if (exactMarkups.size > 6000) exactMarkups.delete(exactMarkups.keys().next().value as string);
+  }
+  return h;
+}
+const exactRegions = (list: Livery.Region[] | undefined) =>
+  (list || []).map(r => [
+    r.role,
+    r.colour,
+    r.paintVisible,
+    r.sourceRegionId,
+    r.contourIndex,
+    r.id,
+    r.bounds,
+    exactMarkup(r.markup)
+  ]);
+/** The key of a view's bodywork alone, whatever is painted on it. */
+const exactBodyKey = (v: Livery.CarView) =>
+  exactHash(
+    JSON.stringify([exactRegions(v.regions).map(r => [r[0], ...r.slice(2)]), exactRegions(v.vectorSource?.regions)])
+  );
 function exactKey(p: Livery.Project, k: Livery.ViewName): string {
-  const hash = (s: string) => {
-      let a = 0x811c9dc5,
-        b = 0x1b873593;
-      for (let i = 0; i < s.length; i++) {
-        const c = s.charCodeAt(i);
-        a = Math.imul(a ^ c, 0x01000193);
-        b = Math.imul(b ^ c, 0x85ebca6b);
-      }
-      return s.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
-    },
-    v = p.template.views[k],
+  const v = p.template.views[k],
     // Decals are not painted, so their pictures do not count.
     painted = (p.views[k] || []).filter(l => !['image', 'vector'].includes(l.kind));
-  return k + hash(JSON.stringify([p.base, v?.regions, v?.vectorSource?.regions, painted]));
+  return (
+    k + exactHash(JSON.stringify([p.base, exactRegions(v?.regions), exactRegions(v?.vectorSource?.regions), painted]))
+  );
 }
 const exactAreaCache = new Map<string, ExactEntry<ExactAreas>>(),
   exactMaskCache = new Map<string, ExactEntry<Float64Array[]>>();
@@ -42,20 +70,70 @@ function exactCached<T>(cache: Map<string, ExactEntry<T>>, key: string, most: nu
 const exactAreas = (p: Livery.Project, k: Livery.ViewName, key = exactKey(p, k)) =>
   exactCached(exactAreaCache, key, 60, () => Geometry.colourAreas(M.snapshotCopy(p), k)).promise;
 
+const shapeSize = (shape: Float64Array[]) =>
+  Math.abs(
+    shape.reduce((sum, c) => {
+      for (let i = 0; i < c.length; i += 2) {
+        const j = (i + 2) % c.length;
+        sum += (c[i] * c[j + 1] - c[j] * c[i + 1]) / 2;
+      }
+      return sum;
+    }, 0)
+  );
+/** Whether a colour shows anywhere in a view; null while that is not worked out yet. */
+function exactShows(p: Livery.Project, k: Livery.ViewName, colour: string, key = exactKey(p, k)): boolean | null {
+  const areas = exactAreaCache.get(key)?.value;
+  // Two square units is about a twentieth of a square millimetre on a 1:32 car.
+  return areas ? shapeSize(areas.colours.get(colour) || []) > 2 : null;
+}
+
 // ------------------------------------------------------------------------ Masks
-const exactMaskKey = (key: string, colour: string, overlap: number, scale: number) =>
-  [key, colour, overlap, scale.toFixed(6)].join('|');
-/** One colour's mask with its overlap (mm); scale is mm per drawing unit. */
-const exactMask = (p: Livery.Project, k: Livery.ViewName, colour: string, overlap: number, scale: number) => {
+/** The colours sprayed after this one: what they cover may stay open, because it is painted over. */
+function laterColours(p: Livery.Project, colour: string): string[] {
+  const order = [...new Set(paintingSteps(p).map(s => s.colour))];
+  return order.slice(order.indexOf(colour) + 1);
+}
+const exactMaskKey = (key: string, colour: string, overlap: number, scale: number, open: string[]) =>
+  [key, colour, overlap, scale.toFixed(6), open].join('|');
+/**
+ * What is open in one colour's mask, with its overlap (mm); scale is mm per drawing unit.
+ * open: other colours that may stay open as well.
+ */
+const exactMask = (
+  p: Livery.Project,
+  k: Livery.ViewName,
+  colour: string,
+  overlap: number,
+  scale: number,
+  open: string[] = []
+) => {
   const key = exactKey(p, k);
-  return exactCached(exactMaskCache, exactMaskKey(key, colour, overlap, scale), 400, async () => {
-    const shape = (await exactAreas(p, k, key)).colours.get(colour) || [];
+  return exactCached(exactMaskCache, exactMaskKey(key, colour, overlap, scale, open), 400, async () => {
+    const { colours } = await exactAreas(p, k, key),
+      own = colours.get(colour) || [],
+      also = own.length ? open.map(c => colours.get(c) || []).filter(s => s.length) : [],
+      // Hairlines between two colours that are both open are no edge to mask: closed by 0.1 mm.
+      shape = also.length
+        ? await Geometry.run(
+            'offset',
+            await Geometry.run(
+              'offset',
+              await Geometry.run('union', [own, ...also], 'nonzero'),
+              0.05 / scale,
+              'miter',
+              2
+            ),
+            -0.05 / scale,
+            'miter',
+            2
+          )
+        : own;
     return overlap && shape.length ? Geometry.run('offset', shape, overlap / scale, 'round', 2, 64) : shape;
   }).promise;
 };
 /** The same, when it is already worked out. */
-const exactMaskReady = (key: string, colour: string, overlap: number, scale: number) =>
-  exactMaskCache.get(exactMaskKey(key, colour, overlap, scale))?.value;
+const exactMaskReady = (key: string, colour: string, overlap: number, scale: number, open: string[] = []) =>
+  exactMaskCache.get(exactMaskKey(key, colour, overlap, scale, open))?.value;
 const shapePath = (shape: Float64Array[]) =>
   shape.map(c => 'M' + Array.from(c, n => Math.round(n * 1000) / 1000).join(' ') + 'Z').join('');
 

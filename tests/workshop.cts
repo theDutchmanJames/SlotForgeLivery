@@ -158,6 +158,8 @@ async function run() {
 
   // Decals: a valid SlotForge Decals pack at real size.
   await click('send-decals');
+  // These run past the bodywork: sent whole here (trimming is in bench.cts).
+  await page.locator('[data-trim="whole"]').click();
   await waitForFile(decals);
   const pack = JSON.parse(await fs.readFile(decals, 'utf8'));
   assert.equal(pack.format, 'slotforge-decals');

@@ -229,7 +229,8 @@ const lightness = (hex: string) => {
 };
 // One step per distinct paint, lightest first: light colours are sprayed
 // before darker ones are masked and sprayed over them.
-function paintingSteps(p: Livery.Project = openProject()): WorkshopPaintStep[] {
+/** @param all Also colours that are completely covered by others. */
+function paintingSteps(p: Livery.Project = openProject(), all = false): WorkshopPaintStep[] {
   const steps = new Map() as Map<string, WorkshopPaintStep>,
     add = (hex: string, ref: string | undefined, use: string) => {
       if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return;
@@ -256,7 +257,11 @@ function paintingSteps(p: Livery.Project = openProject()): WorkshopPaintStep[] {
       if (outline.outlineColour) add(outline.outlineColour, '', `${l.name} outline (${M.LABELS[k]})`);
       if (shadow.shadowColour) add(shadow.shadowColour, '', `${l.name} shadow (${M.LABELS[k]})`);
     }
-  return [...steps.values()].sort((a, b) => lightness(b.colour) - lightness(a.colour));
+  const order = [...steps.values()].sort((a, b) => lightness(b.colour) - lightness(a.colour));
+  if (all) return order;
+  // A colour with nothing left to see needs no coat. Known once the exact areas are worked out.
+  const views = (Object.keys(p.template.views) as Livery.ViewName[]).map(k => [k, exactKey(p, k)] as const);
+  return order.filter(s => !views.length || views.some(([k, key]) => exactShows(p, k, s.colour, key) !== false));
 }
 // A copy of the design where only `colour` keeps its paint; everything else
 // is blank, and decals are hidden. `ink` replaces the colour (black masks).
@@ -301,7 +306,9 @@ function isolateColour(p: Livery.Project, colour: string, blank: string = '#e4e8
  * @param colour Lower-case hex.
  */
 function usesColourInView(p: Livery.Project, k: Livery.ViewName, colour: string) {
-  const is = (hex: string | undefined) => String(hex || '').toLowerCase() === colour;
+  const is = (hex: string | undefined) => String(hex || '').toLowerCase() === colour,
+    shows = exactShows(p, k, colour);
+  if (shows !== null) return shows;
   return (
     is(p.base) ||
     (p.template.views[k]?.regions || []).some(r => r.role === 'body' && is(r.colour || p.base)) ||
@@ -457,15 +464,18 @@ function decalUnits() {
   }
   return [...units.values()];
 }
-function decalItems() {
+/** @param trims Decals to trim to the bodywork; null for one that is not on it. */
+function decalItems(trims: Map<Livery.Layer[], DecalTrim | null> = new Map(), units = decalUnits()) {
   const mm = viewMm();
   if (!mm) throw Error('Set the real width of this view first, so decals keep their real size.');
-  const units = decalUnits();
+  units = units.filter(u => trims.get(u) !== null);
   if (!units.length) throw Error('Add artwork to this view first.');
   const decals = units.map((unit, i) => {
-    const b = M.artworkBounds(unit),
+    const trim = trims.get(unit),
+      b = trim?.box || M.artworkBounds(unit),
+      drawn = unit.map(l => V.layerMarkup({ ...l, locked: false }, false, {})).join(''),
       name = unit[0].groupId && unit.length > 1 ? unit[0].groupName : unit[0].name,
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">${unit.map(l => V.layerMarkup({ ...l, locked: false }, false, {})).join('')}</svg>`;
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${b.w} ${b.h}">${trim ? `<defs><clipPath id="body-trim-${i}" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="${shapePath(trim.shape)}"/></clipPath></defs><g clip-path="url(#body-trim-${i})">${drawn}</g>` : drawn}</svg>`;
     return {
       name: M.name(name, 'Livery decal').slice(0, 160),
       tags: 'livery',
@@ -484,14 +494,19 @@ function decalItems() {
   });
   return decals;
 }
-function decalsPack() {
-  return DecalsModel.pack(decalItems(), []);
+function decalsPack(trims?: Map<Livery.Layer[], DecalTrim | null>, units?: Livery.Layer[][]) {
+  return DecalsModel.pack(decalItems(trims, units), []);
 }
 async function sendToDecals() {
   if (!project) return;
   let pack;
   try {
-    pack = decalsPack();
+    const units = decalUnits(),
+      // Without a real size the pack says so itself.
+      trims = viewMm() ? await decalTrims(units) : new Map<Livery.Layer[], DecalTrim | null>(),
+      trim = trims.size ? await askTrimDecals(trims.size) : false;
+    if (trim === null) return;
+    pack = decalsPack(trim ? trims : undefined, units);
   } catch (error) {
     return toast((error as Error & { code?: string }).message);
   }

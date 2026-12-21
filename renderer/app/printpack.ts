@@ -26,6 +26,12 @@ type PackSettings = {
   allEntries: boolean;
   /** How far a cut mask reaches into the colour beside it, in mm. */
   overlap: number;
+  /** Areas of later colours stay open too, because they are painted over. */
+  simple: boolean;
+  /** Cut each mask with the car's outline, to line it up on the body. */
+  outline: boolean;
+  /** Width of the vinyl in mm. */
+  sheet: number;
 };
 
 type PackState = {
@@ -78,7 +84,9 @@ const PACK_PAPERS = {
   } as Record<string, { portrait: number[]; css: string }>,
   PACK_SCALES = ['1:24', '1:32', '1:43'],
   PACK_PNG_SIZES = [1000, 2000, 4000],
-  PACK_OVERLAPS = [0, 0.2, 0.3, 0.5];
+  PACK_OVERLAPS = [0, 0.2, 0.3, 0.5],
+  // A4 and the common 12 inch mat.
+  PACK_SHEETS = [210, 305];
 let packOpen = false,
   /** The id of the page shown large, if any. */
   packLarge = null as string | null;
@@ -107,7 +115,10 @@ function packOf(p: Livery.Project = openProject()): PackState {
       pngSize: s.pngSize && PACK_PNG_SIZES.includes(s.pngSize) ? s.pngSize : 2000,
       pngEffects: s.pngEffects !== false,
       allEntries: s.allEntries === true,
-      overlap: PACK_OVERLAPS.includes(s.overlap as number) ? (s.overlap as number) : 0.3
+      overlap: PACK_OVERLAPS.includes(s.overlap as number) ? (s.overlap as number) : 0.3,
+      simple: s.simple !== false,
+      outline: s.outline !== false,
+      sheet: PACK_SHEETS.includes(s.sheet as number) ? (s.sheet as number) : 305
     }
   };
 }
@@ -243,20 +254,22 @@ function maskPage(
     paper = fits(s.paper) ? s.paper : ['A4', 'A3', 'A2'].find(fits) || 'A2',
     // The exact shape once it is worked out (with the overlap), over a faint drawing of the car;
     // until then, or without the engine, the colour as the screen draws it.
+    open = step && s.simple ? laterColours(p, step.colour) : [],
     exact = pieces.map(x =>
       step
         ? exactMaskReady(
             exactKey(p, x.k),
             step.colour,
             s.overlap,
-            packMm(p.template.views[x.k] as Livery.CarView, pack) as number
+            packMm(p.template.views[x.k] as Livery.CarView, pack) as number,
+            open
           )
         : undefined
     ),
     isExact = !!step && exact.every(Boolean),
     source = step ? isolateColour(p, isExact ? 'none' : step.colour, '#ffffff', '#111111') : p,
     heading = step
-      ? `Mask ${index + 1}: ${e(title)}${step.ref ? ' · ' + e(step.ref) : ''} <small>black = sprayed in this coat${isExact && s.overlap ? ` · ${s.overlap} mm overlap` : ''}</small>`
+      ? `Mask ${index + 1}: ${e(title)}${step.ref ? ' · ' + e(step.ref) : ''} <small>${isExact && open.length ? 'black = open in this coat; later colours cover the rest' : 'black = sprayed in this coat'}${isExact && s.overlap ? ` · ${s.overlap} mm overlap` : ''}</small>`
       : `${e(p.name)} · full design`;
   const html = `<section class="sheet ts ts-${paper}">${s.crop ? '<i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"></i><i class="crop br"></i>' : ''}<div class="brand">SLOTFORGE LIVERY · TRUE SIZE${s.scale ? ' · ' + e(s.scale) : ''}</div><h2>${heading}</h2>${pieces
     .map((x, i) => {
@@ -289,18 +302,24 @@ function packCSS(paper: string = packOf().settings.paper) {
 async function preparePackMasks(p: Livery.Project = openProject()) {
   if (!(await Geometry.status()).available) return false;
   const pack = packOf(p),
-    colours = new Set(paintingSteps(p).map(step => step.colour));
-  let made = false;
+    views = Object.keys(p.template.views) as Livery.ViewName[],
+    known = views.every(k => exactAreaCache.get(exactKey(p, k))?.value);
+  // First every view's areas: a colour that shows nowhere has no coat and no mask.
+  for (const k of views) await exactAreas(p, k);
+  const colours = new Set(paintingSteps(p).map(step => step.colour));
+  let made = !known;
   for (const k of M.VIEWS as Livery.ViewName[]) {
     const view = p.template.views[k],
       scale = view && packMm(view, pack);
     if (!scale) continue;
     const key = exactKey(p, k);
-    for (const colour of colours)
-      if (usesColourInView(p, k, colour) && !exactMaskReady(key, colour, pack.settings.overlap, scale)) {
-        await exactMask(p, k, colour, pack.settings.overlap, scale);
+    for (const colour of colours) {
+      const open = pack.settings.simple ? laterColours(p, colour) : [];
+      if (usesColourInView(p, k, colour) && !exactMaskReady(key, colour, pack.settings.overlap, scale, open)) {
+        await exactMask(p, k, colour, pack.settings.overlap, scale, open);
         made = true;
       }
+    }
   }
   return made;
 }
@@ -408,13 +427,13 @@ function renderPack() {
       )
         .map(pg => packCard(pg, pack))
         .join('')}</div></section>
-<section class="pk-group"><h3><b>Masks at true size</b><small>${sized ? 'one per colour · tick the ones you need' : 'need the real size of a view'}</small>${sized ? `<span class="pk-gopts">${packToggle('data-pack-setting="bothSides"', s.bothSides, 'Both sides on one page')}${packToggle('data-pack-setting="design"', s.design, 'Design page at true size')}</span>` : ''}</h3>${
+<section class="pk-group"><h3><b>Masks at true size</b><small>${sized ? 'one per colour · tick the ones you need' : 'need the real size of a view'}</small>${sized ? `<span class="pk-gopts">${packToggle('data-pack-setting="simple"', s.simple, 'Leave later colours open')}${packToggle('data-pack-setting="outline"', s.outline, 'Cut with the car’s outline')}${packToggle('data-pack-setting="bothSides"', s.bothSides, 'Both sides on one page')}${packToggle('data-pack-setting="design"', s.design, 'Design page at true size')}</span>` : ''}</h3>${
         sized
           ? `<div class="pk-pages">${group('masks')
               .map(pg => packCard(pg, pack))
               .join(
                 ''
-              )}</div><div class="pk-note pk-cut"><span class="pk-note-icon">${icon('nodes')}</span><span><b>Cut the masks with a vinyl cutter</b><small>One file with the ticked masks as exact shapes, at the size of your model. SVG for Cricut and Silhouette, DXF (mm) for other cutters. The overlap is also in the printed masks.</small></span><span class="pk-note-actions"><span class="pk-set" title="Each opening reaches this far into the colour beside it, so no gap shows between two colours"><small>Overlap</small>${PACK_OVERLAPS.map(x => chip(`data-pack-overlap="${x}"`, s.overlap === x, x ? x + ' mm' : 'None')).join('')}</span><button data-pack-cut="svg">${icon('save')}Save SVG…</button><button data-pack-cut="dxf">${icon('save')}Save DXF…</button></span></div>`
+              )}</div><div class="pk-note pk-cut"><span class="pk-note-icon">${icon('nodes')}</span><span><b>Cut the masks with a vinyl cutter</b><small>One file with the ticked masks as exact shapes, at the size of your model. SVG for Cricut and Silhouette, DXF (mm) for other cutters. The overlap is also in the printed masks.</small></span><span class="pk-note-actions"><span class="pk-set"><small>Vinyl width</small>${PACK_SHEETS.map(x => chip(`data-pack-sheet="${x}"`, s.sheet === x, x + ' mm')).join('')}</span><span class="pk-set" title="Each opening reaches this far into the colour beside it, so no gap shows between two colours"><small>Overlap</small>${PACK_OVERLAPS.map(x => chip(`data-pack-overlap="${x}"`, s.overlap === x, x ? x + ' mm' : 'None')).join('')}</span><button data-pack-cut="svg">${icon('save')}Save SVG…</button><button data-pack-cut="dxf">${icon('save')}Save DXF…</button></span></div>`
           : `<div class="pk-note"><span class="pk-note-icon">${icon('ruler')}</span><span><b>Set the real size first</b><small>Masks print at the size of your model. Enter the real width of a view in the Workshop tab.</small></span><button data-pack-real-size>${icon('ruler')}Set the real size</button></div>`
       }</section>
 <section class="pk-group"><h3><b>Decals</b><small>made in SlotForge Decals</small></h3><div class="pk-note"><span class="pk-note-icon">${icon('decal')}</span><span><b>Numbers, logos and decals are printed by SlotForge Decals</b><small>Send this livery's decals to Decals at their real size, lay them out and print them there. A sheet made in Decals comes back with Import decal artwork (.sfsheet or .sfdecal).</small></span><span class="pk-note-actions"><button data-action="send-decals">${icon('share')}Send decals to SlotForge Decals</button><button data-pack-import-decals>${icon('import')}Import a Decals sheet…</button></span></div></section>
@@ -520,12 +539,18 @@ async function savePackCutFile(format: 'svg' | 'dxf') {
         masks.push({
           colour,
           title: [entry && entryLabel(entry), name, M.LABELS[k]].filter(Boolean).join(' - '),
-          shape: (await exactAreas(p, k)).colours.get(colour) || [],
+          // The overlap is added when the file is made, after threads are left out.
+          shape: await exactMask(p, k, colour, 0, scale, pack.settings.simple ? laterColours(p, colour) : []),
+          frame: pack.settings.outline ? (await exactAreas(p, k)).body : undefined,
           scale
         });
       }
   }
-  const { text, count } = await Geometry.cutFile(masks, pack.settings.overlap, format);
+  const { text, count } = await Geometry.cutFile(masks, {
+    overlap: pack.settings.overlap,
+    sheet: pack.settings.sheet,
+    format
+  });
   if (!count) return toast('These masks have nothing to cut.');
   if (await window.desktop.exportCutFile({ name: project.name + ' cut masks', format, text }))
     toast(`Cut file saved: ${count} ${count === 1 ? 'mask' : 'masks'}.`);
@@ -602,6 +627,9 @@ document.addEventListener('click', async ev => {
       } finally {
         b.disabled = false;
       }
+    } else if (d.packSheet !== undefined) {
+      savePack({ settings: { sheet: Number(d.packSheet) } });
+      renderPack();
     } else if (d.packOverlap !== undefined) {
       savePack({ settings: { overlap: Number(d.packOverlap) } });
       renderPack();

@@ -165,7 +165,7 @@ async function run() {
     const off = packPages()
       .filter(pg => pg.id.startsWith('mask:') && !pg.id.startsWith('mask:#e9e4d8'))
       .map(pg => pg.id);
-    savePack({ off, settings: { overlap: 0, bothSides: false } });
+    savePack({ off, settings: { overlap: 0, bothSides: false, simple: false, outline: false } });
     renderPack();
     return {
       names: packPages()

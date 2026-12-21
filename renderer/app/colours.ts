@@ -213,7 +213,7 @@ function shoppingList(p: Livery.Project = openProject()) {
   const owned = ownedPaints(),
     refs = new Map();
   for (const c of liveryColours(p)) if (c.ref && !owned.has(c.ref)) refs.set(c.ref, c.name);
-  for (const step of paintingSteps(p))
+  for (const step of paintingSteps(p, true))
     if (step.ref && !owned.has(step.ref) && !refs.has(step.ref)) refs.set(step.ref, '');
   return [...refs].map(([ref, colourName]) => ({ ref, colourName }));
 }

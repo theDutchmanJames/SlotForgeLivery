@@ -199,6 +199,7 @@ ${liveryColoursSection()}<section class="ws-section"><h4>Painting order <span cl
     .join(
       ''
     )}<p class="note">The order the workshop plan prints: lightest first.</p><p class="note" id="paint-area-note"></p></section>
+<section class="ws-section"><h4>Paint check</h4><div id="paint-check" role="status"></div></section>
 <section class="ws-section"><h4>Workshop</h4>${workshopRow(
     'entries',
     'list',
@@ -214,6 +215,7 @@ ${liveryColoursSection()}<section class="ws-section"><h4>Painting order <span cl
   )}${workshopRow('notes', 'note', 'Notes', project.notes ? e(project.notes.split('\n')[0].slice(0, 70)) : 'Paint references, masking and decal notes')}${workshopRow('true-size', 'ruler', 'Print at true size', 'Masks and the design at the real size')}${workshopRow('send-decals', 'decal', 'Decals', 'Numbers and logos to SlotForge Decals')}${workshopRow('pdf', 'pdf', 'Workshop plan', 'PDF with the painting order, paints and notes')}</section>`;
   if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
   queuePaintAmounts();
+  queuePaintCheck();
 }
 
 // Livery colours, each with its paint and whether you have it, and what is still to buy.

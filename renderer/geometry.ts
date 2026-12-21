@@ -5,7 +5,13 @@ type GeometryShape = Float64Array[];
 type GeometryStatus = { available: boolean; reason: string; manifold?: string };
 type GeometryAreas = { body: GeometryShape; colours: Map<string, GeometryShape> };
 /** One mask of a cut file: what is sprayed in one step, in one view. */
-type GeometryMask = { colour: string; title: string; shape: GeometryShape; /** mm per drawing unit */ scale: number };
+type GeometryMask = {
+  colour: string;
+  title: string;
+  shape: GeometryShape;
+  /** mm per drawing unit */ scale: number;
+  /** The bodywork, to cut the mask in the car's outline. */ frame?: GeometryShape;
+};
 // GeometryExports is the same object as window.Geometry; it lets type checking see its shape.
 const GeometryExports = (function () {
   'use strict';
@@ -984,12 +990,41 @@ const GeometryExports = (function () {
     out.push(0, 'ENDSEC', 0, 'EOF');
     return out.join('\r\n') + '\r\n';
   }
+  // The mask that stays on the car: its outline, windows filled, with the openings taken out.
+  async function framed(frame: GeometryShape, open: GeometryShape, scale: number, thinnest: number, smallest: number) {
+    const reach = 1.5 / scale,
+      closed = await run('offset', await run('offset', frame, reach, 'round', 2, 32), -reach, 'round', 2, 32),
+      solid = await union(
+        closed
+          .filter(c => {
+            let turn = 0;
+            for (let i = 0; i < c.length; i += 2) {
+              const j = (i + 2) % c.length;
+              turn += c[i] * c[j + 1] - c[j] * c[i + 1];
+            }
+            return turn > 0;
+          })
+          .map(c => [c])
+      ),
+      left = await boolean(solid, open, 'difference'),
+      step = thinnest / 2 / scale,
+      firm = left.length ? await run('offset', await run('offset', left, -step, 'miter', 4), step, 'miter', 4) : [],
+      kept = [];
+    for (const piece of firm.length ? await run<GeometryShape[]>('pieces', firm) : [])
+      if ((await run<number>('area', piece)) * scale * scale >= smallest) kept.push(piece);
+    return union(kept);
+  }
   /**
-   * One group per mask, at the size of the model, below each other. Shapes only: no words,
+   * One group per mask, at the size of the model, packed on a sheet of the given width. With a
+   * frame the group is the mask itself: the car's outline with its openings, so it lines up with
+   * the edge of the body. Without one it is the openings only. Shapes only: no words,
    * because a cutter would cut them. overlap (mm) grows each opening into the colour beside
    * it, so no gap shows between two colours. Threads and slivers too small to cut are left out.
    */
-  async function cutFile(masks: GeometryMask[], overlap = 0, format: 'svg' | 'dxf' = 'svg') {
+  async function cutFile(
+    masks: GeometryMask[],
+    { overlap = 0, format = 'svg', sheet = 305 }: { overlap?: number; format?: 'svg' | 'dxf'; sheet?: number } = {}
+  ) {
     const SMALLEST = 0.3, // square mm
       THINNEST = 0.2, // mm
       cells = [];
@@ -1004,21 +1039,42 @@ const GeometryExports = (function () {
       for (const piece of pieces) if ((await run<number>('area', piece)) * scale * scale >= SMALLEST) kept.push(piece);
       let shape = await union(kept);
       if (overlap && shape.length) shape = await run('offset', shape, overlap / scale, 'round', 2, 64);
+      if (mask.frame && shape.length) shape = await framed(mask.frame, shape, scale, THINNEST, SMALLEST);
       const box = bounds(shape);
       if (box) cells.push({ mask, shape, box, scale });
     }
-    const gap = 5;
+    const gap = 5,
+      most = Math.max(sheet, ...cells.map(c => Math.min(c.box.w, c.box.h) * c.scale + 2 * gap)),
+      placed: { title: string; shape: GeometryShape }[] = [],
+      shelves: { y: number; h: number; x: number }[] = [];
     let y = gap,
       width = 0,
       body = '';
-    const placed: { title: string; shape: GeometryShape }[] = [];
-    for (const { mask, shape, box, scale } of cells) {
-      const top = y,
-        put = (px: number, py: number) => ({ x: gap + (px - box.x) * scale, y: top + (py - box.y) * scale });
+    // Rows on the sheet, the tallest masks first; a mask too wide for the sheet is turned.
+    const laid = cells
+      .map(c => {
+        const w = c.box.w * c.scale,
+          h = c.box.h * c.scale,
+          turned = w + 2 * gap > most;
+        return { ...c, turned, w: turned ? h : w, h: turned ? w : h };
+      })
+      .sort((p, q) => q.h - p.h);
+    for (const { mask, shape, box, scale, turned, w: cw, h: ch } of laid) {
+      let shelf = shelves.find(s => s.h >= ch && s.x + cw + gap <= most);
+      if (!shelf) {
+        shelves.push((shelf = { y, h: ch, x: gap }));
+        y += ch + gap;
+      }
+      const left = shelf.x,
+        top = shelf.y,
+        put = (px: number, py: number) =>
+          turned
+            ? { x: left + (box.y + box.h - py) * scale, y: top + (px - box.x) * scale }
+            : { x: left + (px - box.x) * scale, y: top + (py - box.y) * scale };
+      shelf.x += cw + gap;
       placed.push({ title: mask.title, shape: map(shape, put) });
       body += `<g id="${M.escape(mask.title)}"><path fill="${mask.colour}" fill-rule="evenodd" d="${pathOf(shape, put)}"/></g>`;
-      width = Math.max(width, box.w * scale + 2 * gap);
-      y += box.h * scale + gap;
+      width = Math.max(width, shelf.x);
     }
     if (format === 'dxf') return { count: cells.length, text: dxf(placed) };
     const w = mm(width || 2 * gap),
