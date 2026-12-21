@@ -234,7 +234,7 @@ async function run() {
     showInspectorTab('workshop');
   });
   await page.waitForFunction(
-    () => /cm² · about/.test(document.querySelector('[data-paint-area="#e9e4d8"]')?.textContent || ''),
+    () => /cm² · (about|less than) \d+ ml/.test(document.querySelector('[data-paint-area="#e9e4d8"]')?.textContent || ''),
     null,
     { timeout: 60000 }
   );

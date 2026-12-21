@@ -77,7 +77,7 @@ async function paintAmounts(p: Livery.Project) {
 }
 const paintAmountText = (cm2: number) => {
   const ml = (cm2 * PAINT_COATS) / PAINT_CM2_PER_ML;
-  return `${cm2 < 10 ? cm2.toFixed(1) : Math.round(cm2)} cm² · about ${ml < 1 ? 'under 1' : Math.ceil(ml)} ml`;
+  return `${cm2 < 10 ? cm2.toFixed(1) : Math.round(cm2)} cm² · ${ml < 1 ? 'less than 1' : 'about ' + Math.ceil(ml)} ml`;
 };
 let paintAmountTimer = 0,
   paintAmountRun = 0,

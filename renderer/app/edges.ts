@@ -29,12 +29,12 @@ async function edgeSource(): Promise<{ name: string; shape: Float64Array[] } | n
     // The last thing a layer paints is its own shape; its outline and shadow come before it.
     for (const l of items) shapes.push((await Geometry.layerShapes(l)).at(-1)?.shape || []);
     return {
-      name: items.length === 1 ? items[0].name : items.length + ' shapes',
+      name: items.length === 1 ? items[0].name : 'the shapes',
       shape: await Geometry.run('union', shapes, 'nonzero')
     };
   }
   const regions = paintRegions();
-  return regions.length ? { name: paintSelectionName(), shape: await Geometry.panelShape(view, regions) } : null;
+  return regions.length ? { name: regions.length > 1 ? 'the panels' : paintSelectionName(), shape: await Geometry.panelShape(view, regions) } : null;
 }
 type EdgeOptions = { side: 'inside' | 'outside'; distance: number; width: number; openings: boolean };
 /** The middle of a line along the edge, one contour per edge; sizes in drawing units. */
