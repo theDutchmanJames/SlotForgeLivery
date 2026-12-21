@@ -29,7 +29,8 @@ art.addEventListener('pointerdown', ev => {
     else toast('Imported artwork keeps its own colours; pick from a shape or panel.');
     return;
   }
-  const p = canvasPoint(ev);
+  // A drawing tool starts on a panel's edge when it is near; choosing and moving use the grid.
+  const p = !temporaryPan && ['polygon', 'line', 'rect', 'ellipse'].includes(tool) ? drawnPoint(ev) : canvasPoint(ev);
   if (temporaryPan || tool === 'hand') {
     ev.preventDefault();
     penCursor = null;
@@ -201,7 +202,7 @@ art.addEventListener('pointerdown', ev => {
 });
 art.addEventListener('pointermove', ev => {
   if ((tool === 'polygon' || tool === 'line') && !drag && drawPoints.length) {
-    penCursor = canvasPoint(ev);
+    penCursor = drawnPoint(ev);
     closeSnap = tool === 'polygon' && nearStart(ev);
     scheduleFitCanvas();
     return;
@@ -238,7 +239,7 @@ art.addEventListener('pointermove', ev => {
     record();
     drag.recorded = true;
   }
-  const p = canvasPoint(ev);
+  const p = ['draw', 'point'].includes(drag.kind) ? drawnPoint(ev) : canvasPoint(ev);
   if (drag.kind === 'group-resize') {
     const b = drag.bounds,
       f = ((p.x - b.x) * b.w + (p.y - b.y) * b.h) / (b.w * b.w + b.h * b.h);

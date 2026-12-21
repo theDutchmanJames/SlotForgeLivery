@@ -398,3 +398,16 @@ button.primary:disabled {
   height: 16px;
   color: var(--ui-success);
 }
+
+/* ---------------------------------------------------------------- Combine shapes, snap to an edge */
+.combine-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.snap-point {
+  fill: none;
+  stroke: #e5484d;
+  pointer-events: none;
+}

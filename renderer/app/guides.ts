@@ -8,7 +8,7 @@ const RULER_SIZE = 18;
 type GuidesDrag = { axis: 'x' | 'y'; index: number; pointerId: number; target: EventTarget };
 
 /** A guide being dragged: its axis, its place in the list and the pointer moving it. */
-let snapLines: { x: number | null; y: number | null } | null = null,
+let snapLines: { x: number | null; y: number | null; at?: Livery.Point } | null = null,
   guideDrag: GuidesDrag | null = null;
 const rulersOn = () => !!project && !!activeView() && store.settings?.showRulers === true;
 function viewGuides(create = false): Livery.Guides {
@@ -57,6 +57,14 @@ function snapMoveDelta(ev: PointerEvent, originals: Livery.Layer[]) {
   if (s.x !== null) dx = rx + s.dx;
   if (s.y !== null) dy = ry + s.dy;
   if (s.x !== null || s.y !== null) snapLines = { x: s.x, y: s.y };
+  else {
+    // No line near: a corner or side may lie on the edge of a panel (combine.ts).
+    const edge = edgeMove(originals, rx, ry);
+    if (edge) {
+      snapLines = { x: null, y: null, at: edge.at };
+      return { dx: edge.dx, dy: edge.dy };
+    }
+  }
   return { dx, dy };
 }
 function guidesMarkup() {
@@ -76,6 +84,8 @@ function guidesMarkup() {
   }
   if (snapLines) {
     const w = screenUnits(1);
+    if (snapLines.at)
+      markup += `<circle class="snap-point" cx="${snapLines.at.x}" cy="${snapLines.at.y}" r="${screenUnits(5)}" stroke-width="${screenUnits(2)}"/>`;
     if (snapLines.x !== null)
       markup += `<line class="snap-line" x1="${snapLines.x}" y1="${-far}" x2="${snapLines.x}" y2="${far}" stroke-width="${w}"/>`;
     if (snapLines.y !== null)

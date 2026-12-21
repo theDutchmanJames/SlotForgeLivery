@@ -72,6 +72,10 @@ const actions = {
   png: exportPNGDialog,
   notes: notesDialog,
   shapes: shapesDialog,
+  'shapes-join': () => combineShapes('join').catch(reportError),
+  'shapes-cut': () => combineShapes('cut').catch(reportError),
+  'shapes-overlap': () => combineShapes('overlap').catch(reportError),
+  'to-shape': () => combineShapes('shape').catch(reportError),
   'edge-line': () => edgeLineDialog().catch(reportError),
   'grow-shape': () => growShapeDialog().catch(reportError),
   base: () => {

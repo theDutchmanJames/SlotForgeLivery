@@ -177,7 +177,7 @@ document.addEventListener('click', async ev => {
       return;
     }
     if (b.dataset.align) {
-      alignArtwork(b.dataset.align);
+      alignArtwork(b.dataset.align).catch(reportError);
       return;
     }
     if (b.dataset.swatch || b.dataset.pickColour) {

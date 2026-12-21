@@ -96,15 +96,28 @@ function alignmentUnits() {
   return [...units.values()];
 }
 /** @param mode One of M.ALIGN_MODES. */
-function alignArtwork(mode: string) {
-  const units = alignmentUnits();
+async function alignArtwork(mode: string) {
+  const units = alignmentUnits(),
+    before = layers();
   if (!units.length) return;
   if (units.flat().some(l => l.locked)) return toast('Unlock the selected layers to align them.');
   if ((mode === 'across' || mode === 'down') && units.length < 3)
     return toast('Select at least three items to space them evenly.');
-  const boxes = units.map(u => M.artworkBounds(u)),
-    // A view without bounds is drawn in the default box (svg.js).
-    target = units.length > 1 ? M.artworkBounds(units.flat()) : M.viewBounds(activeView()),
+  // By what shows, not by the box round it: letters, and turned or warped artwork.
+  const exact = units.flat().some(showsLessThanItsBox) && (await Geometry.status()).available,
+    boxes = exact ? await shownBoxes(units) : units.map(u => M.artworkBounds(u));
+  // Something else happened while that was worked out.
+  if (exact && layers() !== before) return;
+  const target =
+      units.length > 1
+        ? M.boundsOfPoints(
+            boxes.flatMap(b => [
+              { x: b.x, y: b.y },
+              { x: b.x + b.w, y: b.y + b.h }
+            ])
+          )
+        : // A view without bounds is drawn in the default box (svg.js).
+          M.viewBounds(activeView()),
     moves = M.alignmentMoves(boxes, mode, target);
   mutate(() => units.forEach((u, i) => moveArtwork(M.clone(u), moves[i].dx, moves[i].dy)));
 }
@@ -126,7 +139,7 @@ function renderMultiArtwork(box: Element) {
     group = selected?.startsWith('group:'),
     b = M.artworkBounds(items),
     name = group ? items[0].groupName : `${items.length} shapes selected`;
-  box.innerHTML = `<div class="heading"><span class="section-icon">${icon('folder')}</span><div><strong>${e(name)}</strong><small>${items.length} separate editable elements</small></div></div>${group ? fitFields() : ''}<p class="note">Drag the selection to move it together. Expand a group in Layers to edit its individual elements.</p>${group ? `<div class="field"><label for="art-group-name">Group name</label><input id="art-group-name" value="${e(name)}"></div>` : ''}${items.some(l => !['image', 'vector'].includes(l.kind)) ? `${fillFields(currentPaint())}<div class="field"><label>Base colour · selected shapes</label>${colourField(currentPaint().fill)}</div>${finishFields(currentPaint())}` : ''}<details class="inspector-folder" open><summary>Align & distribute</summary>${alignFields(alignmentUnits().length)}</details><details class="inspector-folder" open><summary>Scale selection</summary><div class="row"><div class="field"><label for="group-width">Width</label><input id="group-width" type="number" min="2" value="${Number(b.w.toFixed(2))}"></div><div class="field"><label for="group-height">Height</label><input id="group-height" type="number" min="2" value="${Number(b.h.toFixed(2))}"></div></div><div class="row"><input id="group-scale" type="number" min="1" max="10000" value="100" aria-label="Scale percent"><span>%</span><button data-action="scale-artwork">Apply</button></div><p class="note">Proportions stay linked. Drag the selection’s corner to resize all elements together.</p></details><div class="row"><button data-action="${group ? 'ungroup-artwork' : 'group-artwork'}">${group ? 'Ungroup' : 'Group selection'}</button><button data-action="duplicate">${icon('copy')}Duplicate</button></div><button class="wide primary" style="margin-top:10px" data-action="save-asset">${icon('folder')}Add to Library</button><p class="note" style="margin-top:8px">The library copy keeps each shape, colour, rotation and position separately.</p><div class="separator"></div><h3>Layers · ${M.LABELS[currentView]} view</h3><div class="layer-list"><div class="layer-row locked">${icon('eye')}Body details ${icon('lock')}</div>${artworkRows()}${paintLayerRows()}<div class="layer-row"><button data-action="base" class="layer-name">Base paint</button></div></div><div class="layer-actions"><button data-action="delete">${icon('trash')}Delete selection</button><button data-action="save-asset">Add to Library</button></div><p class="note">Shift-click layers or shapes to select several.</p>`;
+  box.innerHTML = `<div class="heading"><span class="section-icon">${icon('folder')}</span><div><strong>${e(name)}</strong><small>${items.length} separate editable elements</small></div></div>${group ? fitFields() : ''}<p class="note">Drag the selection to move it together. Expand a group in Layers to edit its individual elements.</p>${group ? `<div class="field"><label for="art-group-name">Group name</label><input id="art-group-name" value="${e(name)}"></div>` : ''}${items.some(l => !['image', 'vector'].includes(l.kind)) ? `${fillFields(currentPaint())}<div class="field"><label>Base colour · selected shapes</label>${colourField(currentPaint().fill)}</div>${finishFields(currentPaint())}` : ''}<details class="inspector-folder" open><summary>Align & distribute</summary>${alignFields(alignmentUnits().length)}</details>${combineFields()}<details class="inspector-folder" open><summary>Scale selection</summary><div class="row"><div class="field"><label for="group-width">Width</label><input id="group-width" type="number" min="2" value="${Number(b.w.toFixed(2))}"></div><div class="field"><label for="group-height">Height</label><input id="group-height" type="number" min="2" value="${Number(b.h.toFixed(2))}"></div></div><div class="row"><input id="group-scale" type="number" min="1" max="10000" value="100" aria-label="Scale percent"><span>%</span><button data-action="scale-artwork">Apply</button></div><p class="note">Proportions stay linked. Drag the selection’s corner to resize all elements together.</p></details><div class="row"><button data-action="${group ? 'ungroup-artwork' : 'group-artwork'}">${group ? 'Ungroup' : 'Group selection'}</button><button data-action="duplicate">${icon('copy')}Duplicate</button></div><button class="wide primary" style="margin-top:10px" data-action="save-asset">${icon('folder')}Add to Library</button><p class="note" style="margin-top:8px">The library copy keeps each shape, colour, rotation and position separately.</p><div class="separator"></div><h3>Layers · ${M.LABELS[currentView]} view</h3><div class="layer-list"><div class="layer-row locked">${icon('eye')}Body details ${icon('lock')}</div>${artworkRows()}${paintLayerRows()}<div class="layer-row"><button data-action="base" class="layer-name">Base paint</button></div></div><div class="layer-actions"><button data-action="delete">${icon('trash')}Delete selection</button><button data-action="save-asset">Add to Library</button></div><p class="note">Shift-click layers or shapes to select several.</p>`;
   dockInspector();
 }
 function replaceScaledArtwork(copies: Livery.Layer[]) {

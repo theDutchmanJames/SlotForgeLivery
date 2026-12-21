@@ -108,15 +108,28 @@ async function run() {
   // Align and distribute three items, then undo.
   await select(ids.a, [ids.a, ids.c, ids.t]);
   const original = await boundsOf([ids.a, ids.c, ids.t]);
+  // By what shows: the number counts with its digit, not with the box round it.
+  const shown = () =>
+      page.evaluate(
+        async list => shownBoxes(list.map(id => [layers().find(l => l.id === id)!])),
+        [ids.a, ids.c, ids.t]
+      ),
+    settled = async (from: string) =>
+      page.waitForFunction(was => JSON.stringify(layers().map(l => [l.x, l.y])) !== was, from),
+    places = () => page.evaluate(() => JSON.stringify(layers().map(l => [l.x, l.y])));
+  let was = await places();
   await page.locator('[data-align="top"]').click();
-  const tops = (await boundsOf([ids.a, ids.c, ids.t])).map(b => b.y);
+  await settled(was);
+  const tops = (await shown()).map(b => b.y);
   assert(
-    tops.every(y => Math.abs(y - tops[0]) < 1e-6),
+    tops.every(y => Math.abs(y - tops[0]) < 1e-3),
     'tops aligned: ' + tops
   );
+  was = await places();
   await page.locator('[data-align="across"]').click();
-  const xs = (await boundsOf([ids.a, ids.c, ids.t])).sort((p, q) => p.x - q.x);
-  assert(Math.abs(xs[1].x - (xs[0].x + xs[0].w) - (xs[2].x - (xs[1].x + xs[1].w))) < 1e-6, 'equal gaps');
+  await settled(was);
+  const xs = (await shown()).sort((p, q) => p.x - q.x);
+  assert(Math.abs(xs[1].x - (xs[0].x + xs[0].w) - (xs[2].x - (xs[1].x + xs[1].w))) < 1e-3, 'equal gaps');
   await page.evaluate(() => {
     actions.undo();
     actions.undo();

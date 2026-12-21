@@ -130,6 +130,8 @@ function afterInspector() {
   }
   syncInspectorTabs();
   renderWorkshop();
+  // With Snap on, the panel edges of this view are ready before the first drag.
+  panelEdges();
   queueHelp();
 }
 
@@ -308,6 +310,12 @@ function openContextMenu(x: number, y: number) {
     });
     rows.push('<hr>');
     if (one) add(`data-lock-layer="${one.id}"`, 'lock', one.locked ? 'Unlock' : 'Lock');
+    if (combineItems().length > 1) {
+      add(act('shapes-join'), 'rect', 'Join the shapes');
+      add(act('shapes-cut'), 'rect', 'Cut out of the lowest shape');
+      add(act('shapes-overlap'), 'rect', 'Keep only the overlap');
+    }
+    if (one && ['text', 'line'].includes(one.kind)) add(act('to-shape'), 'nodes', 'Turn into a shape');
     if (edgeItems().length) add(act('edge-line'), 'line', 'Line along the edge…');
     if (one && GROWABLE.includes(one.kind)) add(act('grow-shape'), 'rect', 'Grow or shrink…');
     add(act('save-asset'), 'folder', 'Add to library');
