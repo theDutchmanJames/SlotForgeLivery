@@ -21,6 +21,7 @@ const expected = [
   'mupdf-1.28.1-complete-source.tar.gz',
   'BUILDING.md',
   'MUPDF-SOURCE-REVISIONS.txt',
+  'geometry-libraries-source.tar.gz',
   'SHA256SUMS-sources.txt'
 ];
 for (const [platform, arch, exts] of [

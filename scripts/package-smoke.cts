@@ -52,6 +52,13 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
     await page.waitForFunction(() => performance.getEntriesByName('livery:ready').length > 0, null, { timeout: 60000 });
     assert(page.url().includes('app.asar'), 'Launch packaged source');
     assert.equal(await page.evaluate(() => libraryClient.enabled), true, 'Packaged SQLite worker starts');
+    const engine = await page.evaluate(() => Geometry.status());
+    assert.equal(engine.available, true, 'Packaged geometry engine starts: ' + engine.reason);
+    assert.equal(
+      await page.evaluate(async () => Geometry.area([Float64Array.of(0, 0, 4, 0, 4, 3, 0, 3)])),
+      12,
+      'Packaged geometry engine measures'
+    );
     assert.deepEqual(
       await page.evaluate(() => window.desktop.librarySnapshot()),
       original,

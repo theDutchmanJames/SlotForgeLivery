@@ -24,6 +24,8 @@ type PackSettings = {
   pngEffects: boolean;
   /** The ticked pages once for each entry. */
   allEntries: boolean;
+  /** How far a cut mask reaches into the colour beside it, in mm. */
+  overlap: number;
 };
 
 type PackState = {
@@ -75,7 +77,8 @@ const PACK_PAPERS = {
     A2: { portrait: [420, 594], css: 'A2' }
   } as Record<string, { portrait: number[]; css: string }>,
   PACK_SCALES = ['1:24', '1:32', '1:43'],
-  PACK_PNG_SIZES = [1000, 2000, 4000];
+  PACK_PNG_SIZES = [1000, 2000, 4000],
+  PACK_OVERLAPS = [0, 0.2, 0.3, 0.5];
 let packOpen = false,
   /** The id of the page shown large, if any. */
   packLarge = null as string | null;
@@ -103,7 +106,8 @@ function packOf(p: Livery.Project = openProject()): PackState {
       design: s.design === true,
       pngSize: s.pngSize && PACK_PNG_SIZES.includes(s.pngSize) ? s.pngSize : 2000,
       pngEffects: s.pngEffects !== false,
-      allEntries: s.allEntries === true
+      allEntries: s.allEntries === true,
+      overlap: PACK_OVERLAPS.includes(s.overlap as number) ? (s.overlap as number) : 0.3
     }
   };
 }
@@ -365,7 +369,9 @@ function renderPack() {
         sized
           ? `<div class="pk-pages">${group('masks')
               .map(pg => packCard(pg, pack))
-              .join('')}</div>`
+              .join(
+                ''
+              )}</div><div class="pk-note pk-cut"><span class="pk-note-icon">${icon('nodes')}</span><span><b>Cut the masks with a vinyl cutter</b><small>One SVG with the ticked masks as exact shapes, at the size of your model. For Cricut, Silhouette and other cutters.</small></span><span class="pk-note-actions"><span class="pk-set" title="Each opening reaches this far into the colour beside it, so no gap shows between two colours"><small>Overlap</small>${PACK_OVERLAPS.map(x => chip(`data-pack-overlap="${x}"`, s.overlap === x, x ? x + ' mm' : 'None')).join('')}</span><button data-pack-cut>${icon('save')}Save the cut file…</button></span></div>`
           : `<div class="pk-note"><span class="pk-note-icon">${icon('ruler')}</span><span><b>Set the real size first</b><small>Masks print at the size of your model. Enter the real width of a view in the Workshop tab.</small></span><button data-pack-real-size>${icon('ruler')}Set the real size</button></div>`
       }</section>
 <section class="pk-group"><h3><b>Decals</b><small>made in SlotForge Decals</small></h3><div class="pk-note"><span class="pk-note-icon">${icon('decal')}</span><span><b>Numbers, logos and decals are printed by SlotForge Decals</b><small>Send this livery's decals to Decals at their real size, lay them out and print them there. A sheet made in Decals comes back with Import decal artwork (.sfsheet or .sfdecal).</small></span><span class="pk-note-actions"><button data-action="send-decals">${icon('share')}Send decals to SlotForge Decals</button><button data-pack-import-decals>${icon('import')}Import a Decals sheet…</button></span></div></section>
@@ -444,6 +450,43 @@ async function savePackPDF() {
     toast('Print pack downloaded. Open it and choose Print → Save as PDF.');
   }
 }
+// The ticked masks as exact shapes in one SVG, at the size of the model, for a vinyl cutter
+// (renderer/geometry.ts). Each mask is its own group, named after its colour and view.
+async function savePackCutFile() {
+  const state = await Geometry.status();
+  if (!state.available) return toast(state.reason);
+  const project = openProject(),
+    pack = packOf(),
+    ids = packPages()
+      .filter(pg => pg.id.startsWith('mask:') && packIsOn(pg.id, pack))
+      .map(pg => pg.id.split(':'));
+  if (!ids.length) return toast('Tick at least one mask.');
+  toast('Working out the exact shapes…');
+  const entries = pack.settings.allEntries && entryList().length > 1 ? entryList() : [null],
+    masks = [];
+  for (const entry of entries) {
+    const p = entry ? withEntry(project, entry) : M.snapshotCopy(project),
+      areas = new Map<string, Awaited<ReturnType<typeof Geometry.colourAreas>>>();
+    for (const [, colour, where] of ids)
+      for (const k of (where === 'sides' ? ['left', 'right'] : [where]) as Livery.ViewName[]) {
+        const view = p.template.views[k],
+          scale = view && packMm(view, pack);
+        if (!scale) continue;
+        if (!areas.has(k)) areas.set(k, await Geometry.colourAreas(p, k));
+        const name = liveryColour(colour)?.name || colour.toUpperCase();
+        masks.push({
+          colour,
+          title: [entry && entryLabel(entry), name, M.LABELS[k]].filter(Boolean).join(' - '),
+          shape: areas.get(k)?.colours.get(colour) || [],
+          scale
+        });
+      }
+  }
+  const { svg, count } = await Geometry.cutFile(masks, pack.settings.overlap);
+  if (!count) return toast('These masks have nothing to cut.');
+  if (await window.desktop.exportCutFile({ name: project.name + ' cut masks', svg }))
+    toast(`Cut file saved: ${count} ${count === 1 ? 'mask' : 'masks'}.`);
+}
 async function savePackPictures() {
   const project = openProject(),
     pack = packOf(),
@@ -508,7 +551,18 @@ document.addEventListener('click', async ev => {
       [ids[i], ids[j]] = [ids[j], ids[i]];
       packSetOrder(ids);
     } else if (d.packSave !== undefined) await savePackPDF();
-    else if (d.packPictures !== undefined) await savePackPictures();
+    else if (d.packCut !== undefined) {
+      // Working it out takes a second or more: one click is one file.
+      b.disabled = true;
+      try {
+        await savePackCutFile();
+      } finally {
+        b.disabled = false;
+      }
+    } else if (d.packOverlap !== undefined) {
+      savePack({ settings: { overlap: Number(d.packOverlap) } });
+      renderPack();
+    } else if (d.packPictures !== undefined) await savePackPictures();
     else if (d.packRealSize !== undefined) {
       leavePack();
       render();

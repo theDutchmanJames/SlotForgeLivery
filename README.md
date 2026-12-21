@@ -180,6 +180,7 @@ Racing a team, or a club night with one design? Give the livery **entries**: a r
 | Export | What you get |
 | --- | --- |
 | **Print pack** | Everything for the bench in one PDF: choose the pages (paints & notes, painting order, view references, a mask per colour at true size, the design at true size), put them in order, and set the scale, paper, crop marks and the 50 mm check bar for the whole pack. Click a page to see it large. Pictures of each view save as PNG files alongside. The pack is remembered for each livery. |
+| **Cut file for a vinyl cutter** | The ticked masks from the Print pack as exact shapes in one SVG, at the size of your model, for Cricut, Silhouette and other cutters. Each opening can reach 0.2, 0.3 or 0.5 mm into the colour beside it, so no gap shows. |
 | **Workshop PDF** | Design views, paint references and notes to print and take to your workbench. Gradient colours are included; the preview sheen is left out. |
 | **Transparent PNG** | A cropped, freestanding image of a chosen car view, without the canvas background. Choose an output size from 1,000 to 4,000 pixels and whether to include the finish preview. |
 | **Editable package** | Selected library items or a complete project that another Livery user can continue editing. |

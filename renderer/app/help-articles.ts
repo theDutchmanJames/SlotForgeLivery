@@ -394,7 +394,8 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'print-pack',
         title: 'The Print pack',
         note: 'One PDF with everything for your bench: the plan, the painting order and the masks.',
-        words: 'pdf mask template page paper a4 a3 letter crop marks check bar order print',
+        words:
+          'pdf mask template page paper a4 a3 letter crop marks check bar order print cut cutter vinyl cricut silhouette svg plotter',
         related: ['size', 'true-size', 'pictures', 'send-decals'],
         go: { action: 'print-pack', label: 'the Print pack', needs: true },
         body: `<ol class="help-howto">
@@ -407,6 +408,12 @@ const HELP_GROUPS: HelpGroup[] = [
           <li>There is one mask per colour. They need the real size of the view.</li>
           <li>Print at <b>100 %</b>, not “fit to page”, and measure the <b>50 mm bar</b> to check.</li>
           <li><b>Both sides on one page</b> saves paper.</li>
+        </ul>
+        <h4>Cutting the masks</h4>
+        <ul class="help-list">
+          <li><b>Save the cut file</b> puts the ticked masks in one SVG, at the size of your model, for a vinyl cutter such as Cricut or Silhouette.</li>
+          <li><b>Overlap</b> lets each opening reach a little into the colour beside it, so no gap shows between two colours.</li>
+          <li>Threads thinner than 0.2 mm are left out, as no knife can cut them.</li>
         </ul>
         <p>Livery remembers the pack and its settings for each livery.</p>`
       },

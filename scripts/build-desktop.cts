@@ -93,6 +93,8 @@ Files are written to dist/v<version>/. Nothing is installed automatically.`);
     if (!fs.existsSync(binary)) throw Error('Electron was not installed for this operating system.');
     fs.writeFileSync(stampPath, fingerprint);
   } else console.log('Reusing dependencies from the previous matching build.');
+  // The geometry engine: a first build takes a few minutes, later ones only what changed.
+  run('npm', ['run', 'native']);
   if (quick) console.log('Quick build: syntax checks and automated tests are skipped.');
   else {
     run('npm', ['run', 'check']);

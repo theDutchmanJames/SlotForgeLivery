@@ -36,7 +36,8 @@ const { execFileSync }: typeof import('node:child_process') = require('node:chil
     'LICENSE',
     'NOTICE',
     'THIRD-PARTY-NOTICES.txt',
-    'node_modules/mupdf'
+    'node_modules/mupdf',
+    'native/bin/win32-x64/livery_native.node'
   ])
     await fs.cp(path.resolve(file), path.join(app, file), {
       recursive: true,

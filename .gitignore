@@ -18,3 +18,7 @@ renderer/**/*.js
 
 # Declarations written by npm run build for the tests
 .types/
+
+# The native add-on: its build folder; native/bin holds the built add-on for each system
+native/build/
+native/bin/

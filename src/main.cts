@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, ipcMain, dialog, utilityProcess, net, shell }
 import maintenance = require('./maintenance.cjs');
 import { UpdateCheck } from './update-check.cjs';
 import { LIVERY } from './update-names.cjs';
+import geometry = require('./geometry.cjs');
 import { fileURLToPath } from 'node:url';
 import fsSync = require('node:fs');
 import fs = require('node:fs/promises');
@@ -127,6 +128,14 @@ const libraryStorage = new SQLiteService(dataPath());
 // recovery reload) read the database again.
 let earlyLoad: ReturnType<InstanceType<typeof SQLiteService>['load']> | null = null;
 ipcMain.handle('app:version', () => app.getVersion());
+// Exact 2D geometry (src/geometry.cts): { ok, value } or { error }, so the window gets a plain message.
+ipcMain.handle('geometry:run', (_, op, args) => {
+  try {
+    return { ok: true, value: geometry.run(op, args) };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+});
 ipcMain.handle('library:load', async () => {
   // Verified first-run migration may legitimately take longer than normal UI
   // startup. The worker remains off the main thread and originals stay intact.
@@ -335,6 +344,30 @@ ipcMain.handle('decals:save', async (_, { name, data }) => {
   if (result.canceled) return false;
   await assertExportTarget(result.filePath, app.getPath('userData'));
   await writeFileAtomic(result.filePath, text);
+  return true;
+});
+// The cut masks (renderer/geometry.ts): only the plain shapes that file is made of.
+ipcMain.handle('cut:save', async (_, { name, svg } = {}) => {
+  if (
+    typeof svg !== 'string' ||
+    svg.length > 100 * 1024 * 1024 ||
+    !/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /.test(svg) ||
+    /<(?!\/?(?:svg|g|path)[\s>]|\?xml )/.test(svg)
+  )
+    throw new Error('Invalid cut file');
+  const result = process.env.PAINTSHOP_TEST_CUT
+    ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_CUT }
+    : await dialog.showSaveDialog(mainWindow as LiveryWindow, {
+        title: 'Save the cut file',
+        defaultPath:
+          String(name || 'Livery cut masks')
+            .replace(/[<>:"/\\|?*]/g, '-')
+            .slice(0, 100) + '.svg',
+        filters: [{ name: 'SVG for a cutter', extensions: ['svg'] }]
+      });
+  if (result.canceled) return false;
+  await assertExportTarget(result.filePath, app.getPath('userData'));
+  await writeFileAtomic(result.filePath, svg);
   return true;
 });
 ipcMain.handle('png:save', async (_, { name, dataURL }) => {

@@ -28,9 +28,12 @@ contextBridge.exposeInMainWorld('desktop', {
   onUpdateChange: (callback: () => void) => {
     ipcRenderer.on('update:changed', () => callback());
   },
+  exportCutFile: (payload: unknown) => ipcRenderer.invoke('cut:save', payload),
   exportPNG: (payload: unknown) => ipcRenderer.invoke('png:save', payload),
   exportPDF: (payload: unknown) => ipcRenderer.invoke('pdf:save', payload),
   convertVector: (payload: unknown) => ipcRenderer.invoke('vector:convert', payload),
+  // Exact 2D geometry in the native engine; resolves to { ok, value } or { error }.
+  geometry: (op: string, args: unknown[]) => ipcRenderer.invoke('geometry:run', String(op), args),
   onClosing: (callback: () => void) => {
     ipcRenderer.on('app:closing', () => callback());
   },

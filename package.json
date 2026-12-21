@@ -13,7 +13,7 @@
     "check": "node scripts/check.cts && npm run typecheck",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json && tsc -p tsconfig.tools.json",
     "pretest": "npm run build",
-    "test": "node --test tests/model.test.cts tests/storage.test.cts tests/sqlite-library.test.cts tests/library-client.test.cts tests/save-fuzz.test.cts tests/crash-recovery.test.cts tests/maintenance.test.cts tests/update-check.test.cts tests/update-livery.test.cts",
+    "test": "node --test tests/model.test.cts tests/geometry.test.cts tests/storage.test.cts tests/sqlite-library.test.cts tests/library-client.test.cts tests/save-fuzz.test.cts tests/crash-recovery.test.cts tests/maintenance.test.cts tests/update-check.test.cts tests/update-livery.test.cts",
     "precoverage": "npm run build",
     "coverage": "node scripts/coverage.cts",
     "pretest:integration": "npm run build",
@@ -33,12 +33,15 @@
     "dist:linux": "electron-builder --linux",
     "build:win": "node scripts/build-desktop.cts windows",
     "format": "prettier --write renderer src tests scripts types",
-    "format:check": "prettier --check renderer src tests scripts types"
+    "format:check": "prettier --check renderer src tests scripts types",
+    "native": "node scripts/native.cts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
+    "cmake-js": "8.0.0",
     "electron": "45.1.0",
     "electron-builder": "26.18.0",
+    "node-addon-api": "8.5.0",
     "playwright": "1.56.1",
     "prettier": "3.6.2",
     "sharp": "0.35.5",
@@ -71,6 +74,10 @@
       "category": "Graphics"
     },
     "extraResources": [
+      {
+        "from": "native/bin/${platform}-${arch}/livery_native.node",
+        "to": "native/livery_native.node"
+      },
       {
         "filter": [
           "bin/gs",

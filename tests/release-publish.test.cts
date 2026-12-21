@@ -73,10 +73,10 @@ function simulate(existing?: Partial<Release> | null, omitMacos = false) {
   });
   return { release, calls };
 }
-test('publisher creates the tag, verifies all 21 assets by draft ID, then publishes', () => {
+test('publisher creates the tag, verifies all 22 assets by draft ID, then publishes', () => {
   const { release, calls } = simulate();
   assert(release, 'a release was made');
-  assert.equal(release.assets.length, 21);
+  assert.equal(release.assets.length, 22);
   assert.equal(release.draft, false);
   const last = calls.at(-1);
   assert(last, 'gh was called');
@@ -94,10 +94,10 @@ test('publisher rejects conflicting draft assets before uploading', () => {
     /Existing draft asset differs/
   );
 });
-test('explicit macOS omission publishes only the 15 verified Windows/Linux/source assets', () => {
+test('explicit macOS omission publishes only the 16 verified Windows/Linux/source assets', () => {
   const { release } = simulate(null, true);
   assert(release, 'a release was made');
-  assert.equal(release.assets.length, 15);
+  assert.equal(release.assets.length, 16);
   assert.equal(release.draft, false);
   assert(release.assets.every(a => !a.name.includes('-mac-')));
   assert(release.assets.some(a => a.name.includes('linux-arm64')));

@@ -28,9 +28,13 @@ declare namespace Livery {
     /** Resolves to { ok, value } or { error }. */
     updateCheck(action: string, payload?: unknown): Promise<any>;
     onUpdateChange(callback: () => void): void;
+    /** Saves an SVG for a vinyl cutter; false when cancelled. */
+    exportCutFile(payload: { name: string; svg: string }): Promise<boolean>;
     exportPNG(payload: unknown): Promise<any>;
     exportPDF(payload: unknown): Promise<any>;
     convertVector(payload: unknown): Promise<any>;
+    /** Exact 2D geometry (src/geometry.cts). Resolves to { ok, value } or { error }. */
+    geometry(op: string, args: unknown[]): Promise<{ ok?: boolean; value?: any; error?: string }>;
     onClosing(callback: () => void): void;
     closeReady(): void;
   }
@@ -82,6 +86,7 @@ declare var DecalsArt: typeof DecalsArtExports;
 declare var DecalArtwork: typeof DecalArtworkExports;
 declare var FontLibrary: typeof FontLibraryExports;
 declare var MaskPreview: typeof MaskPreviewExports;
+declare var Geometry: typeof GeometryExports;
 declare var PerspectivePreview: typeof PerspectivePreviewExports;
 declare var TemplateRepair: typeof TemplateRepairExports;
 declare var PanelStudio: typeof PanelStudioExports;

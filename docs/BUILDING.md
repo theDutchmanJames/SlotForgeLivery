@@ -7,6 +7,7 @@ Most users should download a native application from [Releases](https://github.c
 - Node.js 24 or newer (GitHub builds use Node 24), npm and Git.
 - Build on the operating system and architecture you are targeting. macOS Intel and Apple silicon have separate native builds; no cross-compilation is assumed.
 - Windows: 7-Zip in `C:/Program Files/7-Zip/7z.exe`, or set `SEVEN_ZIP` to its executable path.
+- CMake 3.24 or newer and a C++17 compiler, for the native geometry engine. Windows: Visual Studio Build Tools with the C++ workload.
 - macOS: Apple's Command Line Tools (`xcode-select --install`).
 - Linux: a C/C++ compiler, GNU make, pkg-config, tar, xz and the normal Electron desktop runtime libraries. On Debian/Ubuntu, install the build tools with `sudo apt install build-essential pkg-config xz-utils`.
 - Internet access for locked npm dependencies, Electron, packaging utilities and pinned converter downloads. The installed app works offline.
@@ -16,8 +17,11 @@ Most users should download a native application from [Releases](https://github.c
 ```sh
 npm ci
 npm run setup:converter
+npm run native
 npm start
 ```
+
+`npm run native` builds the exact 2D geometry engine (`native/`: Manifold's CrossSection and Clipper2 as a Node-API add-on) into `native/bin/<system>-<processor>/`. It is needed once, and again after a change in `native/`. Without it Livery runs, but the Print pack cannot save cut files and `npm test` fails.
 
 The converter setup verifies the upstream Ghostscript archive's SHA-256. On Windows it extracts the official binary without running its installer. On macOS and Linux it builds the same version from source, including its resource files in the executable. Setup writes only inside `vendor/`; it does not install Ghostscript system-wide.
 
@@ -79,6 +83,7 @@ Livery is licensed under **AGPL-3.0-or-later**. Each native release includes:
 - `SlotForgeLivery-source.tar.gz`: the exact first-party source, assets, dependency lockfile and build scripts from the tested commit.
 - `ghostscript-10.08.0.tar.xz`: the unmodified upstream source distribution, including bundled third-party source and build instructions. The Windows release uses the unmodified `gs10080w64.exe` from the same Artifex release; extraction and checksums are in `scripts/setup-converter.cts`. Native Unix configure/build commands are in `scripts/build-ghostscript.sh`. Upstream Windows build instructions are in the archive's `doc/src/Make.rst`.
 - `mupdf-1.28.1-complete-source.tar.gz`: MuPDF commit `20061bd45183f5a2bff8f43675e4da91e5ac2901` with recursive submodule source. JavaScript/WASM build instructions and scripts are in `platform/wasm/BUILDING.md` and `platform/wasm/tools/`. The app uses the unmodified `mupdf@1.28.1` npm distribution, whose integrity is recorded in `package-lock.json`.
+- `geometry-libraries-source.tar.gz`: Manifold 3.5.5 and Clipper2 at the commits the native geometry engine is built from (`native/CMakeLists.txt`). Both are permissively licensed; their source is included so the engine can be rebuilt offline.
 - `MUPDF-SOURCE-REVISIONS.txt`: the converter's recursive submodule revisions.
 - `SHA256SUMS-*.txt`: hashes for the installers and source archives.
 

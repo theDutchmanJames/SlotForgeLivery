@@ -71,6 +71,10 @@ jobs:
       - name: Read package version
         id: version
         run: echo "value=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      # The exact geometry engine (native/): built from source here for this system, tested below,
+      # and packaged beside the app.
+      - name: Build the native geometry engine
+        run: npm run native
       - run: npm run check && npm test
       - name: Build bundled EPS converter
         run: npm run setup:converter

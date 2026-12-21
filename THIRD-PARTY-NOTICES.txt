@@ -22,6 +22,19 @@ Upstream: https://github.com/ArtifexSoftware/mupdf/tree/1.28.1
 Commit: 20061bd45183f5a2bff8f43675e4da91e5ac2901
 The exact npm archive integrity is recorded in package-lock.json.
 
+Manifold 3.5.5 (2D part, CrossSection), Copyright The Manifold Authors.
+Apache License 2.0. Built into the native geometry engine; see native/.
+Upstream: https://github.com/elalish/manifold/tree/v3.5.5
+
+Clipper2 2.0.1, Copyright Angus Johnson 2010-2025. Boost Software License 1.0.
+Built into the native geometry engine; see native/.
+Upstream: https://github.com/AngusJohnson/Clipper2
+Commit: 46f639177fe418f9689e8ddb74f08a870c71f5b4
+
+node-addon-api 8.5.0 (headers), Copyright Node.js API collaborators. MIT licensed.
+The sources of Manifold and Clipper2 are supplied with this release in
+geometry-libraries-source.tar.gz.
+
 Electron 45.1.0 is MIT licensed. Electron, Chromium, Node.js and their bundled
 components retain their licence files and third-party notices in the runtime.
 Electron source: https://github.com/electron/electron/tree/v45.1.0
