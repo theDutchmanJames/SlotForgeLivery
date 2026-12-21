@@ -403,14 +403,17 @@ function chooseCarDialog(p: Livery.Project) {
     `<div class="field"><label for="garage-other-car">Car</label><select id="garage-other-car">${cars
       .sort((a, b) => a.name.localeCompare(b.name))
       .map(t => `<option value="${e(t.id)}">${e(t.name)}${t.scale ? ' · ' + e(t.scale) : ''}</option>`)
-      .join('')}</select></div>`,
+      .join(
+        ''
+      )}</select></div><label class="check"><input id="garage-other-parts" type="checkbox" checked> Artwork follows the parts: what is on the Doors goes to the Doors of the other car</label><p class="note">This works for parts with the same name on both cars. Stripes over several parts keep following the whole car.</p>`,
     `<button data-action="close-dialog">Cancel</button><button class="primary" id="garage-other-apply">Start the livery</button>`
   );
   $('#garage-other-apply').onclick = async () => {
+    const parts = !!$('#garage-other-parts').checked;
     const t = await libraryClient.hydrate(store, 'templates', $('#garage-other-car').value as string);
     if (!t) return;
     await FontLibrary.loadAll(p);
-    const fresh = M.applyLivery(M.newProject(t, `${p.name} · ${t.name}`), M.liveryFromProject(p, p.name));
+    const fresh = M.applyLivery(M.newProject(t, `${p.name} · ${t.name}`), M.liveryFromProject(p, p.name), parts);
     closeDialog();
     setProject(fresh);
     if (!activeView()?.regions.some(r => r.role === 'body')) {

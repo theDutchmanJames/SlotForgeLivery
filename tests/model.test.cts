@@ -627,3 +627,44 @@ test('undo snapshots match a JSON copy but share large strings', () => {
     grown = process.memoryUsage().heapUsed - before;
   assert(kept.length === 20 && grown < 8 * 1024 * 1024, `20 snapshots used ${(grown / 1048576).toFixed(1)} MB`);
 });
+test('artwork on a named part follows that part to another car', () => {
+  const car = (door: Livery.Box, bonnet: Livery.Box | null) =>
+      ({
+        name: 'Car',
+        views: {
+          left: {
+            bounds: { x: 0, y: 0, w: 1000, h: 400 },
+            regions: [
+              { role: 'body', name: 'Body 1', partLabel: 'Bodywork', bounds: { x: 0, y: 0, w: 1000, h: 400 } },
+              { role: 'body', name: 'Panel 2', partLabel: 'Doors', bounds: door },
+              ...(bonnet ? [{ role: 'body', name: 'Bonnet', partLabel: 'Bodywork', bounds: bonnet }] : [])
+            ]
+          }
+        }
+      }) as unknown as Livery.Template,
+    from = M.newProject(car({ x: 400, y: 100, w: 200, h: 200 }, { x: 0, y: 100, w: 200, h: 100 }));
+  from.views.left = [
+    M.layer('text', { name: 'On the door', text: '27', x: 450, y: 150, w: 100, h: 100 }),
+    M.layer('rect', { name: 'On the bonnet', x: 50, y: 120, w: 100, h: 40 }),
+    M.layer('rect', { name: 'Stripe', x: 0, y: 190, w: 1000, h: 20 })
+  ];
+  const saved = M.liveryFromProject(from),
+    to = M.newProject(car({ x: 600, y: 100, w: 100, h: 200 }, null)),
+    [door, bonnet, stripe] = M.applyLivery(to, saved).views.left as Livery.Layer[];
+  // In the middle of the other car's narrower door, and small enough for it.
+  assert.deepEqual([door.x + door.w / 2, door.y + door.h / 2], [650, 200]);
+  assert.equal(door.w, 50);
+  // No bonnet over there, and a stripe over the whole car: placed by the car, as before.
+  assert.deepEqual([bonnet.x, bonnet.y, bonnet.w], [50, 120, 100]);
+  assert.deepEqual([stripe.x, stripe.w], [0, 1000]);
+  assert.equal((M.applyLivery(to, saved, false).views.left as Livery.Layer[])[0].x, 450, 'switched off');
+  // A design from an older version has no parts, and unsafe ones are cleaned.
+  const { parts: _, ...old } = saved;
+  assert.equal((M.applyLivery(to, old as Livery.SavedLivery).views.left as Livery.Layer[])[0].x, 450);
+  assert.deepEqual(
+    M.validateParts({ left: { Doors: { x: 'a', y: 0, w: 1, h: 1 }, constructor: { x: 1, y: 2, w: 3, h: 4 } } })?.left,
+    {
+      constructor: { x: 1, y: 2, w: 3, h: 4 }
+    }
+  );
+});

@@ -255,6 +255,7 @@ function validateLivery(l: any): Livery.SavedLivery {
     effect: M.EFFECTS.includes(l.effect) ? l.effect : 'Solid',
     ...M.fillSettings(l),
     panelPaints: M.validatePanelPaints(l.panelPaints),
+    ...(l.parts ? { parts: M.validateParts(l.parts) } : {}),
     palette: M.validatePalette(l.palette),
     ...(l.liveryColours ? { liveryColours: M.validateLiveryColours(l.liveryColours) } : {}),
     ...(l.entries?.length ? { entries: M.validateEntries(l.entries) } : {}),

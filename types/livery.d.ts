@@ -329,6 +329,8 @@ declare namespace Livery {
   /** A livery saved to the library, ready to apply to any car. */
   interface SavedLivery extends Design {
     panelPaints: Partial<Record<ViewName, PanelPaint[]>>;
+    /** The box of each named part per view, so artwork can follow it to another car. */
+    parts?: Partial<Record<ViewName, Record<string, Box>>>;
     /** The car bounds of each view the artwork was made on. */
     bounds: Partial<Record<ViewName, Box>>;
   }

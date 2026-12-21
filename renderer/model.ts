@@ -713,15 +713,97 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       bounds: Object.fromEntries(
         Object.entries(p.template.views).map(([k, v]) => [k, viewBounds(v)])
       ) as Livery.SavedLivery['bounds'],
+      parts: Object.fromEntries(
+        Object.entries(p.template.views).map(([k, v]) => [k, partBoxes(v)])
+      ) as Livery.SavedLivery['parts'],
       notes: p.notes,
       paints: p.paints,
       updated: new Date().toISOString()
     };
   }
   /**
+   * The box round each named part of a view: every panel with the same part name together, and
+   * panels with a name of their own (Bonnet, Roof). Numbered names, such as "Panel 3", say nothing.
+   */
+  function partBoxes(v?: Livery.CarView): Record<string, Livery.Box> {
+    const out: Record<string, Livery.Box> = {};
+    for (const r of v?.regions || []) {
+      if (r.role !== 'body' || !r.bounds) continue;
+      const own = /\d\s*$/.test(r.name || '') ? '' : partLabel(r.name);
+      for (const label of new Set([r.partLabel, own])) {
+        if (!label) continue;
+        const b = r.bounds,
+          o = Object.hasOwn(out, label) ? out[label] : null;
+        out[label] = boundsOfPoints([
+          { x: b.x, y: b.y },
+          { x: b.x + b.w, y: b.y + b.h },
+          ...(o
+            ? [
+                { x: o.x, y: o.y },
+                { x: o.x + o.w, y: o.y + o.h }
+              ]
+            : [])
+        ]);
+      }
+    }
+    return out;
+  }
+  /** Part boxes from a file, checked: names as on a car, numbers in range. */
+  function validateParts(value: unknown): Livery.SavedLivery['parts'] {
+    const out: Record<string, Record<string, Livery.Box>> = {};
+    if (!value || typeof value !== 'object') return undefined;
+    for (const k of VIEWS as Livery.ViewName[]) {
+      const boxes = (value as Record<string, unknown>)[k];
+      if (!boxes || typeof boxes !== 'object') continue;
+      out[k] = {};
+      for (const [label, b] of Object.entries(boxes as Record<string, Partial<Livery.Box>>).slice(0, 500)) {
+        const clean = partLabel(label);
+        if (clean && b && [b.x, b.y, b.w, b.h].every(n => Number.isFinite(n)))
+          out[k][clean] = { x: number(b.x), y: number(b.y), w: number(b.w, 1, 1, 10000), h: number(b.h, 1, 1, 10000) };
+      }
+    }
+    return out as Livery.SavedLivery['parts'];
+  }
+  /**
+   * How a piece of artwork moves with the part it is on: null when it is not on one part, or the
+   * other car has no part of that name. shrink keeps it within a smaller part.
+   */
+  function followPart(
+    box: Livery.Box,
+    from: Record<string, Livery.Box> | undefined,
+    to: Record<string, Livery.Box>,
+    sx: number,
+    sy: number
+  ): { x: number; y: number; shrink: number } | null {
+    const x = box.x + box.w / 2,
+      y = box.y + box.h / 2,
+      on = Object.entries(from || {})
+        .filter(
+          ([label, b]) =>
+            Object.hasOwn(to, label) &&
+            x >= b.x &&
+            x <= b.x + b.w &&
+            y >= b.y &&
+            y <= b.y + b.h &&
+            // A stripe over several parts belongs to the whole car.
+            box.w <= b.w * 1.15 &&
+            box.h <= b.h * 1.15
+        )
+        .sort(([, a], [, b]) => a.w * a.h - b.w * b.h)[0];
+    if (!on) return null;
+    const [label, a] = on,
+      b = to[label];
+    return {
+      x: b.x + ((x - a.x) / Math.max(1, a.w)) * b.w,
+      y: b.y + ((y - a.y) / Math.max(1, a.h)) * b.h,
+      shrink: Math.min(1, b.w / Math.max(1, a.w * sx), b.h / Math.max(1, a.h * sy))
+    };
+  }
+  /**
+   * @param parts Artwork on a named part follows the part with that name on the other car.
    * @returns A copy of project wearing the livery.
    */
-  function applyLivery(project: Livery.Project, livery: Livery.SavedLivery): Livery.Project {
+  function applyLivery(project: Livery.Project, livery: Livery.SavedLivery, parts = true): Livery.Project {
     const result = clone(project);
     result.base = colour(livery.base, '#ffffff');
     result.finish = livery.finish;
@@ -738,19 +820,39 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       const from = livery.bounds?.[k] || { x: 0, y: 0, w: 1000, h: 600 },
         to = result.template.views[k]?.bounds || from;
       const sx = to.w / Math.max(1, from.w),
-        sy = to.h / Math.max(1, from.h);
-      result.views[k] = (livery.views[k] || []).map(l => {
-        const n = bakeGroupPose(clone(l));
+        sy = to.h / Math.max(1, from.h),
+        target = parts ? partBoxes(result.template.views[k]) : {},
+        baked = (livery.views[k] || []).map(l => bakeGroupPose(clone(l))),
+        // A group moves as one: a number stays on its board.
+        units = new Map<string, Livery.Layer[]>();
+      for (const n of baked) {
+        const unit = n.groupId || n.id;
+        units.set(unit, [...(units.get(unit) || []), n]);
+      }
+      const follows = new Map(
+        [...units].map(([unit, items]) => {
+          const box = artworkBounds(items);
+          return [unit, { box, part: parts ? followPart(box, livery.parts?.[k], target, sx, sy) : null }] as const;
+        })
+      );
+      result.views[k] = baked.map(n => {
+        const { box, part } = follows.get(n.groupId || n.id) as {
+            box: Livery.Box;
+            part: ReturnType<typeof followPart>;
+          },
+          shrink = part?.shrink ?? 1;
         n.id = uid();
-        const cx = to.x + (n.x + n.w / 2 - from.x) * sx,
-          cy = to.y + (n.y + n.h / 2 - from.y) * sy;
-        const preserve = ['text', 'image', 'vector', 'ellipse'].includes(l.kind);
-        n.w = n.w * (preserve ? Math.min(sx, sy) : sx);
-        n.h = n.h * (preserve ? Math.min(sx, sy) : sy);
+        const cx = part
+            ? part.x + (n.x + n.w / 2 - box.x - box.w / 2) * sx * shrink
+            : to.x + (n.x + n.w / 2 - from.x) * sx,
+          cy = part ? part.y + (n.y + n.h / 2 - box.y - box.h / 2) * sy * shrink : to.y + (n.y + n.h / 2 - from.y) * sy;
+        const preserve = ['text', 'image', 'vector', 'ellipse'].includes(n.kind);
+        n.w = n.w * (preserve ? Math.min(sx, sy) : sx) * shrink;
+        n.h = n.h * (preserve ? Math.min(sx, sy) : sy) * shrink;
         n.x = cx - n.w / 2;
         n.y = cy - n.h / 2;
         if (n.kind === 'line' && n.points) {
-          const scale = Math.min(sx, sy);
+          const scale = Math.min(sx, sy) * shrink;
           // Validated lines always have stripes and a gap.
           n.lineStripes = n.lineStripes.map(s => ({
             ...s,
@@ -1326,6 +1428,8 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     validatePanelPaints,
     validImage,
     liveryFromProject,
+    partBoxes,
+    validateParts,
     applyLivery,
     rotatedPoint,
     boundsOfPoints,
