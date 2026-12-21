@@ -335,7 +335,7 @@ const PanelStudioExports = (function () {
       refresh();
       if (next.removed)
         $('#panel-hover-status').textContent =
-          'Area restored. An unused area was returned to the filtered details to keep 250 available.';
+          'Area restored. An unused area was returned to the filtered details to make room.';
     }
     /** @param next 'select', 'pan' or 'restore' */
     function setMode(next: string) {

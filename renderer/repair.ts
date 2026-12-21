@@ -30,7 +30,10 @@ const TemplateRepairExports = (function () {
     V = window.Vector;
   // Recover the unfilled contours of compound paths. Keep their original Bezier
   // curves and transforms; the preview never modifies the user's template.
-  const MAX_AREAS = 250;
+  // Above CROWDED areas the smallest ones wait as filtered details; every larger one is offered.
+  // MAX_AREAS only keeps a broken drawing from freezing the app.
+  const CROWDED = 250,
+    MAX_AREAS = 2500;
   const areaKey: (r: RepairAreaSource) => string = (r): string => r.sourceRegionId + ':' + r.contourIndex;
   /**
    * @param bounds the view's bounds
@@ -42,13 +45,13 @@ const TemplateRepairExports = (function () {
     preserve: RepairAreaSource[] = []
   ): RepairSelection {
     const total = candidates.length;
-    if (total <= MAX_AREAS) return { candidates, excluded: [], simplification: null };
+    if (total <= CROWDED) return { candidates, excluded: [], simplification: null };
     const pinned = new Set(preserve.map(areaKey)),
       area = (r: Livery.Region) => r.bounds.w * r.bounds.h;
     const required = candidates.filter(r => pinned.has(areaKey(r)));
     if (required.length > MAX_AREAS)
       throw new Error(
-        'This template already has more than 250 prepared areas. Remove unused areas before preparing more.'
+        'This template already has more than 2500 prepared areas. Remove unused areas before preparing more.'
       );
     // Only simplify overloaded drawings. Keep original geometry and stable
     // contour identities; we are filtering selection targets, not rewriting art.
@@ -84,7 +87,7 @@ const TemplateRepairExports = (function () {
         .sort((a, b) => a.bounds.w * a.bounds.h - b.bounds.w * b.bounds.h)[0];
       if (!removed)
         throw new Error(
-          'All 250 areas are already prepared or selected. Clear the selection or save with fewer prepared areas before adding more.'
+          'All 2500 areas are already prepared or selected. Clear the selection or save with fewer prepared areas before adding more.'
         );
     }
     return {
@@ -206,7 +209,7 @@ const TemplateRepairExports = (function () {
               });
             continue;
           }
-          if (contours.length > 1000)
+          if (contours.length > 5000)
             throw new Error('This outline has too many contours. Simplify it before recovering panels.');
           for (const [contourIndex, contour] of contours.entries()) {
             const probe = document.createElementNS(NS, 'path');

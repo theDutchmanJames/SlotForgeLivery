@@ -95,7 +95,7 @@ const click = (action: string) => clickAction(page, action);
     await page.evaluate(() => activeView()!.regions.filter(r => r.recovered && r.role === 'body').length),
     1
   );
-  // Homogeneous details still produce a bounded selection, and simple drawings stay untouched.
+  // Alike details are all offered, however many, and simple drawings stay untouched.
   const caps = await page.evaluate(() => {
     const list = Array.from({ length: 300 }, (_, i) => ({
         id: String(i),
@@ -108,7 +108,7 @@ const click = (action: string) => clickAction(page, action);
       simple = TemplateRepair.simplify(list.slice(0, 20), bounds);
     return { crowded: crowded.candidates.length, simple: simple.candidates.length, notice: simple.simplification };
   });
-  assert.deepEqual(caps, { crowded: 250, simple: 20, notice: null });
+  assert.deepEqual(caps, { crowded: 300, simple: 20, notice: null });
   if (process.env.DETAIL_EPS) {
     await click('add-car');
     await page.locator('#car-name').fill('Detailed front view');

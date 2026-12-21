@@ -95,28 +95,28 @@ async function launch() {
     1
   );
   const capacity = await page.evaluate(() => {
-    const all = Array.from({ length: 251 }, (_, i) => ({
+    const all = Array.from({ length: 2501 }, (_, i) => ({
         id: String(i),
         bounds: { w: i + 1, h: 2 }
       })) as unknown as Livery.Region[],
-      active = all.slice(0, 250),
-      excluded = all.slice(250),
-      next = TemplateRepair.restoreFiltered(active, excluded, '250', new Set(['0']));
+      active = all.slice(0, 2500),
+      excluded = all.slice(2500),
+      next = TemplateRepair.restoreFiltered(active, excluded, '2500', new Set(['0']));
     let blocked = false;
     try {
-      TemplateRepair.restoreFiltered(active, excluded, '250', new Set(active.map(r => r.id)));
+      TemplateRepair.restoreFiltered(active, excluded, '2500', new Set(active.map(r => r.id)));
     } catch {
       blocked = true;
     }
     return {
       count: next!.candidates.length,
       kept: next!.candidates.some(r => r.id === '0'),
-      added: next!.candidates.some(r => r.id === '250'),
+      added: next!.candidates.some(r => r.id === '2500'),
       filtered: next!.excluded[0]!.id,
       blocked
     };
   });
-  assert.deepEqual(capacity, { count: 250, kept: true, added: true, filtered: '1', blocked: true });
+  assert.deepEqual(capacity, { count: 2500, kept: true, added: true, filtered: '1', blocked: true });
   if (process.env.DETAIL_EPS) {
     await click('add-car');
     await page.locator('#car-name').fill('Restore mirror detail');

@@ -85,7 +85,9 @@ function activeSetup(): SetupState {
   if (!setup) throw new Error('The car setup is not open.');
   return setup;
 }
-const setupKey = (r: Pick<Livery.Region, 'sourceRegionId' | 'contourIndex'>) => r.sourceRegionId + ':' + r.contourIndex;
+// Exact panels and those of a photo (contourIndex -2) come from no single shape: their own id counts.
+const setupKey = (r: { id?: string; sourceRegionId?: string; contourIndex?: number }) =>
+  r.contourIndex === -2 ? 'exact:' + r.id : r.sourceRegionId + ':' + r.contourIndex;
 
 // The steps on top of the Add a car window (steps 1 and 2) and of the setup page.
 /**
@@ -103,33 +105,37 @@ function setupStepper(active: number, clickable: boolean = false) {
 
 // ------------------------------------------------------------------ Opening
 /**
- * @param options fresh: a car just added, not yet in the library.
+ * @param options fresh: a car just added, not yet in the library. photo: find panels in its photo.
  */
-function openSetup(key: Livery.ViewName = currentView, { fresh = false }: { fresh?: boolean } = {}) {
+function openSetup(
+  key: Livery.ViewName = currentView,
+  { fresh = false, photo = false }: { fresh?: boolean; photo?: boolean } = {}
+) {
   const p = project,
     view = p?.template.views[key];
   if (!p || !view) return;
-  const source = view.vectorSource;
-  if (!source) {
+  const source = view.vectorSource,
+    exact = view.regions.filter(r => r.contourIndex === -2);
+  if (!source && !(view.photo && (photo || exact.length))) {
     preparing = true;
     render();
     return toast('Photos are prepared by tracing: use Trace with points on the right.');
   }
   let result: SetupInspection;
   try {
-    result = TemplateRepair.inspect(source, true, {
-      preserve: [...view.regions, ...(view.panelLabels || [])]
-    });
+    result = source
+      ? TemplateRepair.inspect(source, true, {
+          preserve: [...view.regions.filter(r => r.contourIndex !== -2), ...(view.panelLabels || [])]
+        })
+      : { candidates: [], backgrounds: [] };
   } catch (error) {
     reportError(error);
     return;
   }
-  if (!result.candidates.length) {
-    preparing = true;
-    render();
-    return toast('This drawing has no separate panels. Trace the body with Trace with points.');
-  }
-  const entries = result.candidates.map((region, i) => {
+  // Panels found before are offered as they are.
+  const offered = [...result.candidates, ...exact],
+    looking = !offered.length;
+  const entries: SetupEntry[] = offered.map((region, i) => {
     const existing = view.regions.find(a => setupKey(a) === setupKey(region)),
       saved = view.panelLabels?.find(a => setupKey(a) === setupKey(region)),
       label = saved?.label || existing?.partLabel || '';
@@ -158,19 +164,35 @@ function openSetup(key: Livery.ViewName = currentView, { fresh = false }: { fres
   };
   setupFit();
   showSetup();
+  // Nothing to choose from yet: look in the lines of the drawing, or in the photo.
+  if (looking) {
+    const s = setup;
+    (source ? findLinePanels(3) : findPhotoPanels('some'))
+      .then(n => {
+        if (n || setup !== s || !source) return;
+        leaveSetup();
+        preparing = true;
+        render();
+        toast('This drawing has no separate panels. Trace the body with Trace with points.');
+      })
+      .catch(reportError);
+  }
 }
 function setupFit() {
   const s = activeSetup(),
     { view, result } = s,
-    // The setup page only opens for views with a vector drawing.
-    source = view.vectorSource as Livery.CarView,
-    shapes = source.regions.filter(r => r.role !== 'hidden' && !result.backgrounds.includes(r.id)),
-    b = M.boundsOfPoints(
-      shapes.flatMap(r => [
-        { x: r.bounds.x, y: r.bounds.y },
-        { x: r.bounds.x + r.bounds.w, y: r.bounds.y + r.bounds.h }
-      ])
-    );
+    shapes = (view.vectorSource?.regions || []).filter(r => r.role !== 'hidden' && !result.backgrounds.includes(r.id));
+  if (!shapes.length) {
+    const b = view.photo || M.viewBounds(view);
+    s.vb = { x: b.x, y: b.y, w: b.w, h: b.h };
+    return;
+  }
+  const b = M.boundsOfPoints(
+    shapes.flatMap(r => [
+      { x: r.bounds.x, y: r.bounds.y },
+      { x: r.bounds.x + r.bounds.w, y: r.bounds.y + r.bounds.h }
+    ])
+  );
   s.vb = { x: b.x - b.w * 0.06, y: b.y - b.h * 0.1, w: Math.max(50, b.w * 1.12), h: Math.max(30, b.h * 1.2) };
 }
 function showSetup() {
@@ -207,14 +229,14 @@ function cancelSetup() {
 function setupBuild() {
   const { view, result, entries } = activeSetup(),
     next = M.clone(view);
-  // The setup page only opens for views with a vector drawing.
-  (next.vectorSource as Livery.CarView).regions.forEach(r => {
+  next.vectorSource?.regions.forEach(r => {
     if (result.backgrounds.includes(r.id)) r.role = 'hidden';
   });
   const offered = new Set(entries.map(a => setupKey(a.region)));
-  next.regions = view.regions.filter(r => !r.sourceRegionId || !offered.has(setupKey(r))).map(M.clone);
+  next.regions = view.regions.filter(r => !offered.has(setupKey(r))).map(M.clone);
+  // An exact panel without paint is only a suggestion: the drawing under it stays.
   for (const a of entries)
-    if (a.paint || a.existing) {
+    if (a.paint || (a.existing && a.region.contourIndex !== -2)) {
       const r = a.existing
         ? M.clone(a.existing)
         : ({
@@ -230,7 +252,8 @@ function setupBuild() {
   next.panelLabels = [
     ...(view.panelLabels || []).filter(x => !offered.has(setupKey(x))),
     ...entries
-      .filter(a => a.paint && a.label)
+      // An exact panel keeps its label itself.
+      .filter(a => a.paint && a.label && a.region.contourIndex !== -2)
       // Offered panels are contours of the drawing, so both are always set.
       .map(a => ({
         sourceRegionId: a.region.sourceRegionId as string,
@@ -265,7 +288,7 @@ function setupCanvasHTML() {
       stroke = a.paint ? fill : 'transparent';
     return `<g data-setup-area="${a.region.id}" class="panel-area-hit"><g style="--area-colour:${fill};--area-opacity:${opacity};--area-stroke:${stroke}" class="panel-area-overlay">${V.geometryMarkup(a.region)}</g></g>`;
   };
-  return `<svg id="setup-canvas" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" aria-label="The car drawing: click panels">${V.renderView(preview, setup.key, { id: 'setup' })}${setup.step === 5 ? '' : sorted.map(overlay).join('')}<g id="setup-hover" pointer-events="none"></g></svg>`;
+  return `<svg id="setup-canvas" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" aria-label="The car drawing: click panels">${setup.view.photo && !setup.view.vectorSource ? `<image href="${e(setup.view.photo.src)}" x="${setup.view.photo.x}" y="${setup.view.photo.y}" width="${setup.view.photo.w}" height="${setup.view.photo.h}"/>` : V.renderView(preview, setup.key, { id: 'setup' })}${setup.step === 5 ? '' : sorted.map(overlay).join('')}<g id="setup-hover" pointer-events="none"></g></svg>`;
 }
 function stepHeadHTML(step: number) {
   const head = (
@@ -302,7 +325,7 @@ function sideHTML() {
       )
       .join(
         ''
-      )}</div></section><section class="setup-sec"><h4>Is a panel missing?</h4><p class="note">Some drawings keep the body as one outline, or hide small panels. The detailed editor can bring back filtered areas, and you can trace a panel by hand.</p><div class="setup-row-buttons"><button data-setup-detailed>${icon('nodes')}Detailed editor</button><button data-setup-trace>${icon('pen')}Trace by hand</button></div></section>`;
+      )}</div></section>${findPanelsHTML()}<p class="note">${s.view.vectorSource ? 'The detailed editor brings back small areas that were filtered out, and you can trace a panel by hand.' : 'Or trace a panel by hand, point by point.'}</p><div class="setup-row-buttons">${s.view.vectorSource ? `<button data-setup-detailed>${icon('nodes')}Detailed editor</button>` : ''}<button data-setup-trace>${icon('pen')}Trace by hand</button></div></section>`;
   }
   if (s.step === 4) {
     const count = (name: string) => painted().filter(a => (a.label || 'Body') === name).length;

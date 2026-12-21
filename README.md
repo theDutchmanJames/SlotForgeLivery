@@ -63,7 +63,7 @@ Visit each app's repository for its features, downloads and getting-started guid
 
 Each project has six independent view slots: **front, top, left, right, rear and angled**. Add only the views you need, then replace or remove them as the project develops. Preparing one view does not generate the other sides of the car.
 
-You can also import a **PNG, JPEG or WebP photograph** and trace its paintable areas manually. Save a prepared template in your library to start future liveries without repeating the preparation.
+You can also import a **PNG, JPEG or WebP photograph** and let Livery look for its panels: it offers areas of one colour, and you click the ones that get paint. Tracing by hand is there for the rest. Save a prepared template in your library to start future liveries without repeating the preparation.
 
 ### Click the panels you want to paint
 
@@ -78,6 +78,7 @@ Nothing is saved until the last step. **Prepare template** brings the setup back
 - **Recover paintable areas:** turn enclosed spaces in line artwork into panels, including white bodywork that was drawn as empty space rather than a separate filled shape.
 - **Add filtered areas:** recover small details excluded when a complex illustration is simplified for preparation.
 - **Trace missing areas:** draw an outline manually when an area is open or cannot be recovered automatically.
+- **Find panels from the lines:** Livery works out every space the drawing's lines close off, including open strokes and lines with a gap in them. There is no limit on how many panels a car can have.
 - **Detailed panel editor:** for complex drawings, with filters, search and **Reference only** for details you want to keep without painting over them.
 
 Vector objects do not all have to become editable layers. **Generate all vector regions** is an optional tool for assigning Body, Protect, Detail or Hide roles when you need more control over the source artwork.
@@ -99,6 +100,7 @@ The compact toolbox keeps the canvas open for designing. **Choose a shape tool a
 - Close a shape by snapping back to its first point. Use **Edit Points** to adjust anchors and curve handles afterwards.
 - Draw **open curved lines** for stripes and pinstripes, with adjustable thickness and flat or rounded ends.
 - Start with **single, double or triple stripes**, or combine different widths, gaps and colours—for example, a broad centre stripe with two fine outer lines.
+- **Line along the edge** adds a pinstripe or border that follows a panel, shape or number at the distance you set. **Grow or shrink** moves the whole edge of a shape.
 
 Lines remain editable paths. Finish one with **Enter**, **Escape**, right-click or **Finish line**; use **Cancel** to discard the unfinished line.
 
@@ -171,6 +173,7 @@ Racing a team, or a club night with one design? Give the livery **entries**: a r
 - **Livery colours:** each livery has up to 12 named colours (Gulf blue, Race white…), shown as cards under Colour. Click one to paint with it; edit it (✎) to rename it or change its shade, and every place painted in it changes too. Merge two colours into one, or remove one (what was painted stays).
 - **The real paint:** each livery colour can have a real paint, picked from the closest matches or from **Choose the real paint** (Tamiya TS and X/XF, Humbrol, and your own under **My paints**). The paint is set on every place painted in that colour. Mark the paints you have with **Have it?**; the rest form the **shopping list**, shown in the Workshop tab and printed in the workshop plan. Screen colours are approximations; the product name is what matters.
 - **Painting order:** the workshop PDF lists one step per paint, lightest first, with a picture of what each step sprays and a reminder to mask the earlier colours.
+- **Paint per colour:** with a real size set, the Workshop tab shows how many square centimetres each colour covers and a rough guess of the paint it takes.
 - **Print at true size:** masking templates (one per colour) and the full design at the real size of your car, with a 50 mm bar to check the print scale.
 - **Send decals to SlotForge Decals:** save your numbers, logos and shapes as a `.sfdecal` pack at their real size, ready to arrange on decal paper.
 - **Photo tracing:** fade the reference photo while tracing, and add a centre guide for symmetrical front, rear and top views.
@@ -180,7 +183,7 @@ Racing a team, or a club night with one design? Give the livery **entries**: a r
 | Export | What you get |
 | --- | --- |
 | **Print pack** | Everything for the bench in one PDF: choose the pages (paints & notes, painting order, view references, a mask per colour at true size, the design at true size), put them in order, and set the scale, paper, crop marks and the 50 mm check bar for the whole pack. Click a page to see it large. Pictures of each view save as PNG files alongside. The pack is remembered for each livery. |
-| **Cut file for a vinyl cutter** | The ticked masks from the Print pack as exact shapes in one SVG, at the size of your model, for Cricut, Silhouette and other cutters. Each opening can reach 0.2, 0.3 or 0.5 mm into the colour beside it, so no gap shows. |
+| **Cut file for a vinyl cutter** | The ticked masks from the Print pack as exact shapes in one SVG or DXF file, at the size of your model, for Cricut, Silhouette and other cutters. Each opening can reach 0.2, 0.3 or 0.5 mm into the colour beside it, so no gap shows; the printed masks have the same overlap. |
 | **Workshop PDF** | Design views, paint references and notes to print and take to your workbench. Gradient colours are included; the preview sheen is left out. |
 | **Transparent PNG** | A cropped, freestanding image of a chosen car view, without the canvas background. Choose an output size from 1,000 to 4,000 pixels and whether to include the finish preview. |
 | **Editable package** | Selected library items or a complete project that another Livery user can continue editing. |
@@ -228,7 +231,7 @@ Use pan, zoom, Snap, Grid and undo/redo while editing. Click empty canvas to cle
 
 Use flat vector car artwork with clear enclosed panels for the easiest template preparation. Expand unsupported effects and symbols, and convert text in imported car illustrations to outlines. Car-template import requires flat vectors; decal import also supports gradients and embedded images. Embedded scripts and external resources are excluded. Password-protected files and unsupported effects need preparation in another editor.
 
-Photographs require manual tracing; there is no automatic photo-to-vector conversion or recognition of unseen car surfaces. Detailed illustrations may have small areas filtered out, with manual recovery available.
+In a photograph Livery finds areas of one colour, not car parts: reflections can split a panel, and what the photo does not show has to be traced or left out. Detailed illustrations may have small areas filtered out, with manual recovery available.
 
 Import limits are **5 MB for car SVGs**, **12 MB for decal SVGs**, **25 MB for EPS/PDF**, **10 MB per image or font**, **160 MB per Decals sheet/pack**, and **180 MB per Livery package**. Choose up to **250 decals per import**. Large libraries with many embedded images can use substantial memory and storage. PDF/SVG crops share their source artwork in SQLite storage.
 
@@ -283,7 +286,7 @@ No drawing of your own? Open the **Showroom** (**Pick a stock car** on the Start
 To learn how a car of your own is prepared, **try the sample car** on the Start page (or in **Add a car**): it walks through every step.
 
 1. Choose **Add car**, name the car and select a view.
-2. Import vector artwork, or choose a photograph and trace the areas you need.
+2. Import vector artwork, or choose a photograph and find or trace the areas you need.
 3. Click the panels you will paint, group them into parts, and set the real size.
 4. Save the car. Select a label group or an individual area in **Layers**, then choose its colour, gradient and finish.
 5. Draw stripes and shapes, add race numbers and place your decals. Adjust fitting for angled views.

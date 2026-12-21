@@ -53,6 +53,20 @@ async function run() {
     { x: 0, y: 10 }
   ]);
 
+  // Long straight edges with small round corners: the curves stay on the outline between the points.
+  const round = await page.evaluate(async () => {
+    const shape = [
+        Geometry.flatten('M8 0H392A8 8 0 0 1 400 8V192A8 8 0 0 1 392 200H8A8 8 0 0 1 0 192V8A8 8 0 0 1 8 0Z')[0]
+      ],
+      points = Geometry.fitContour(shape[0], 0.06),
+      fitted = [Geometry.flatten(M.pathData(points))[0]],
+      off = await Geometry.run('boolean', shape, fitted, 'difference'),
+      over = await Geometry.run('boolean', fitted, shape, 'difference');
+    return { points: points.length, off: (await Geometry.area(off)) + (await Geometry.area(over)) };
+  });
+  assert(round.off < 60, 'a rounded block of 80 000 is ' + round.off + ' off');
+  assert(round.points <= 32, round.points + ' points');
+
   // A line 1 mm wide, 2 mm inside a rectangle.
   await page.evaluate(() => {
     const v = activeView()!;

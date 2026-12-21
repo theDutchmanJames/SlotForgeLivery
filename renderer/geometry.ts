@@ -330,32 +330,35 @@ const GeometryExports = (function () {
       });
     return union([shape], rule);
   }
+  /** What is left of a shape after the clip paths on its element and the groups round it. */
+  async function clipped(shape: GeometryShape, el: Element, doc: Document): Promise<GeometryShape> {
+    for (let n: Element | null = el; n && shape.length; n = n.parentElement) {
+      const ref = n.getAttribute('clip-path')?.match(/^url\(["']?#([^"')]*)["']?\)$/)?.[1],
+        clip = ref ? [...doc.querySelectorAll('clipPath')].find(c => c.id === ref) : null;
+      if (!clip) continue;
+      // A clip path's coordinates are those of the element it clips, not of the group it is
+      // written in; only its own transform counts.
+      const own = (clip as SVGClipPathElement).transform?.baseVal?.consolidate?.()?.matrix,
+        at = own ? placeOf(n).multiply(new DOMMatrix([own.a, own.b, own.c, own.d, own.e, own.f])) : placeOf(n),
+        inside = await Promise.all(
+          [...clip.querySelectorAll('path,rect,circle,ellipse,polygon,polyline')].map(c =>
+            outlineOf(c, ruleOf(c, 'clip-rule'), at, clip)
+          )
+        );
+      shape = await boolean(shape, await union(inside), 'intersection');
+    }
+    return shape;
+  }
+  const readMarkup = (markup: string) =>
+      new DOMParser().parseFromString(`<svg xmlns="${NS}">${markup}</svg>`, 'image/svg+xml'),
+    leavesOf = (doc: Document, kinds: string) =>
+      [...doc.querySelectorAll(kinds)].filter(el => !el.closest('clipPath,defs'));
   /** The filled area of a piece of drawing (a region's markup), clip paths taken into account. */
   async function markupShape(markup: string): Promise<GeometryShape> {
-    const doc = new DOMParser().parseFromString(`<svg xmlns="${NS}">${markup}</svg>`, 'image/svg+xml'),
-      leaves = [...doc.querySelectorAll('path,rect,circle,ellipse,polygon,polyline')].filter(
-        el => !el.closest('clipPath,defs')
-      ),
+    const doc = readMarkup(markup),
       parts: GeometryShape[] = [];
-    for (const el of leaves) {
-      let shape = await outlineOf(el, ruleOf(el, 'fill-rule'));
-      for (let n: Element | null = el; n && shape.length; n = n.parentElement) {
-        const ref = n.getAttribute('clip-path')?.match(/^url\(["']?#([^"')]*)["']?\)$/)?.[1],
-          clip = ref ? [...doc.querySelectorAll('clipPath')].find(c => c.id === ref) : null;
-        if (!clip) continue;
-        // A clip path's coordinates are those of the element it clips, not of the group it is
-        // written in; only its own transform counts.
-        const own = (clip as SVGClipPathElement).transform?.baseVal?.consolidate?.()?.matrix,
-          at = own ? placeOf(n).multiply(new DOMMatrix([own.a, own.b, own.c, own.d, own.e, own.f])) : placeOf(n),
-          inside = await Promise.all(
-            [...clip.querySelectorAll('path,rect,circle,ellipse,polygon,polyline')].map(c =>
-              outlineOf(c, ruleOf(c, 'clip-rule'), at, clip)
-            )
-          );
-        shape = await boolean(shape, await union(inside), 'intersection');
-      }
-      parts.push(shape);
-    }
+    for (const el of leavesOf(doc, 'path,rect,circle,ellipse,polygon,polyline'))
+      parts.push(await clipped(await outlineOf(el, ruleOf(el, 'fill-rule')), el, doc));
     return union(parts);
   }
 
@@ -561,6 +564,8 @@ const GeometryExports = (function () {
       protectedRegions: regions.filter(r => r.role === 'protected'),
       // Drawn on top of a panel: a wheel arch, a grille. Those stay as they were drawn.
       over: (body: Livery.Region) => {
+        // An exact panel (from the drawing's lines, or a photo) has nothing left to take out.
+        if (body.contourIndex === -2) return [];
         const at = body.contourIndex === -1 && body.sourceRegionId ? (order.get(body.sourceRegionId) ?? -1) : -1;
         return reference.filter(
           r => r.role !== 'detail' && (at < 0 || (order.get(r.id) ?? -1) > at) && !apart(body.bounds, r.bounds)
@@ -615,7 +620,13 @@ const GeometryExports = (function () {
       first = p[0],
       last = p[n - 1],
       span = Math.hypot(last[0] - first[0], last[1] - first[1]);
-    if (n === 2) return void out.push([first, first, last, last]);
+    // A straight run stays a straight line, without handles.
+    const straight = p.every(
+      q =>
+        Math.abs((last[0] - first[0]) * (q[1] - first[1]) - (last[1] - first[1]) * (q[0] - first[0])) <=
+        span * Math.min(error, 0.01)
+    );
+    if (n === 2 || (span && straight)) return void out.push([first, first, last, last]);
     const u = [0];
     for (let i = 1; i < n; i++) u.push(u[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
     const length = u[n - 1] || 1;
@@ -648,7 +659,7 @@ const GeometryExports = (function () {
       let a = det ? (x0 * c11 - x1 * c01) / det : 0,
         b = det ? (c00 * x1 - c01 * x0) / det : 0;
       // Handles that turn back or run away: a third of the way is always sane.
-      if (a < span * 1e-3 || b < span * 1e-3 || a > 3 * length || b > 3 * length) a = b = length / 3;
+      if (a < span * 1e-3 || b < span * 1e-3 || a > length || b > length) a = b = length / 3;
       const c: Pt[] = [
         first,
         [first[0] + t0[0] * a, first[1] + t0[1] * a],
@@ -704,8 +715,23 @@ const GeometryExports = (function () {
       if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 1e-4) p.push(q);
     }
     while (p.length > 3 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) <= 1e-4) p.pop();
+    if (p.length < 3) return [];
+    // Which points are corners is decided on the outline as it is; then points are added along the
+    // long edges, so a curve is checked everywhere and cannot bulge between two far points.
+    const around = p.reduce((sum, q, i) => {
+        const b = p[(i + 1) % p.length];
+        return sum + Math.hypot(b[0] - q[0], b[1] - q[1]);
+      }, 0),
+      step = Math.max(error * 6, around / 1500),
+      dense: Pt[] = [];
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length],
+        parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      for (let k = 0; k < parts; k++)
+        dense.push([a[0] + ((b[0] - a[0]) * k) / parts, a[1] + ((b[1] - a[1]) * k) / parts]);
+    });
+    p = dense;
     const n = p.length;
-    if (n < 3) return [];
     const way = (a: Pt, b: Pt): Pt => {
         const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
@@ -725,9 +751,9 @@ const GeometryExports = (function () {
         run: Pt[] = [];
       for (let i = from, first = true; first || i !== to; i = (i + 1) % n, first = false) run.push(p[i]);
       run.push(p[to]);
-      const around = way(p[n - 1], p[1]),
-        t0 = smoothStart ? around : way(run[0], run[1]),
-        t1: Pt = smoothStart ? [-around[0], -around[1]] : way(run[run.length - 1], run[run.length - 2]);
+      const through = way(p[n - 1], p[1]),
+        t0 = smoothStart ? through : way(run[0], run[1]),
+        t1: Pt = smoothStart ? [-through[0], -through[1]] : way(run[run.length - 1], run[run.length - 2]);
       fitRun(run, t0, t1, error, curves);
     });
     const at = (q: Pt) => ({ x: q[0], y: q[1] }),
@@ -761,6 +787,151 @@ const GeometryExports = (function () {
     );
     // Panels side by side have a thin drawn line between them: together they are one shape.
     return regions.length > 1 ? run('offset', await run('offset', all, 1, 'miter', 2), -1, 'miter', 2) : all;
+  }
+
+  // ------------------------------------------------------------- Panels from a drawing's lines
+  const inks = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+  /** Whether a colour reads as a drawn line (dark), as paper or a filled panel (light), or is not there. */
+  function tone(value: string | null, other: string): 'dark' | 'light' | null {
+    const v = (value ?? other).trim();
+    if (!v || v === 'none' || v === 'transparent') return null;
+    if (v.startsWith('url(')) return 'light';
+    inks.fillStyle = '#000000';
+    inks.fillStyle = v === 'currentColor' ? '#000000' : v;
+    const m = /^#(..)(..)(..)/.exec(inks.fillStyle as string);
+    if (!m) return 'light';
+    const [r, g, b] = m.slice(1).map(x => parseInt(x, 16) / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4 ? 'dark' : 'light';
+  }
+  /**
+   * Every space a drawing's lines close off, as exact outlines: open strokes, overlapping lines
+   * and outlines made of several pieces all count, and gaps up to `gap` drawing units are bridged.
+   * The drawing is painted as the screen does it: a light shape covers the lines under it.
+   */
+  async function linePanels(source: Livery.CarView, skip: string[] = [], gap = 3): Promise<GeometryShape[]> {
+    let ink: GeometryShape = [],
+      dark: GeometryShape[] = [],
+      light: GeometryShape[] = [];
+    const all: GeometryShape[] = [],
+      flush = async () => {
+        if (dark.length) ink = await union([ink, ...dark]);
+        if (light.length) ink = await boolean(ink, await union(light), 'difference');
+        dark = [];
+        light = [];
+      },
+      // Runs of dark or light shapes go together; the order between the runs is kept.
+      add = async (shape: GeometryShape, kind: 'dark' | 'light') => {
+        if (!shape.length) return;
+        all.push(shape);
+        if (kind === 'dark') {
+          if (light.length) await flush();
+          dark.push(shape);
+        } else {
+          light.push(shape);
+          // Lines drawn before this shape are covered by it.
+          if (dark.length) await flush();
+        }
+      };
+    for (const region of source.regions) {
+      if (region.role === 'hidden' || skip.includes(region.id)) continue;
+      const doc = readMarkup(region.markup),
+        leaves = leavesOf(doc, 'path,rect,circle,ellipse,polygon,polyline,line');
+      for (const el of leaves) {
+        // Shading and reflections, drawn see-through, are no lines and cover none.
+        const solid = (name: string) => {
+          let o = Number(el.getAttribute(name) ?? 1);
+          for (let n: Element | null = el; n; n = n.parentElement) o *= Number(n.getAttribute('opacity') ?? 1);
+          return o >= 0.5;
+        };
+        const fill =
+            el.localName === 'line' ? null : solid('fill-opacity') ? tone(el.getAttribute('fill'), '#000000') : null,
+          stroke = solid('stroke-opacity') ? tone(el.getAttribute('stroke'), 'none') : null;
+        if (fill) await add(await clipped(await outlineOf(el, ruleOf(el, 'fill-rule')), el, doc), fill);
+        if (stroke) {
+          const m = placeOf(el),
+            scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1,
+            d =
+              el.localName === 'line'
+                ? `M${attr(el, 'x1')} ${attr(el, 'y1')}L${attr(el, 'x2')} ${attr(el, 'y2')}`
+                : el.localName === 'polyline'
+                  ? elementPath(el).slice(0, -1)
+                  : elementPath(el),
+            // A closed outline is stroked past its start, so the corner there is drawn as well.
+            lines = flatten(d, TOLERANCE / scale).map(c => {
+              const n = c.length;
+              return n > 4 && Math.hypot(c[0] - c[n - 2], c[1] - c[n - 1]) < 1e-6
+                ? Float64Array.from([...c, c[2], c[3]])
+                : /[zZ]/.test(d)
+                  ? Float64Array.from([...c, c[0], c[1], c[2], c[3]])
+                  : c;
+            }),
+            width = el.hasAttribute('stroke-width') ? attr(el, 'stroke-width') : 1;
+          // Hairlines still divide panels: at least half a drawing unit wide.
+          const drawn = await run('stroke', lines, Math.max(width, 0.5 / scale), 'miter', 'butt', 4, TOLERANCE / scale);
+          const placed = map(drawn, (x, y) => {
+            const p = m.transformPoint(new DOMPoint(x, y));
+            return { x: p.x, y: p.y };
+          });
+          await add(await clipped(placed, el, doc), stroke);
+        }
+      }
+    }
+    await flush();
+    if (!ink.length) return [];
+    const reach = gap / 2 + 0.05,
+      grown = await run('offset', ink, reach, 'round', 2, 24),
+      // The car's outline: everything drawn, closed, with its holes filled.
+      whole = await run('offset', await union(all), reach, 'round', 2, 24),
+      turn = (c: Float64Array) => {
+        let s = 0;
+        for (let i = 0; i < c.length; i += 2) {
+          const j = (i + 2) % c.length;
+          s += c[i] * c[j + 1] - c[j] * c[i + 1];
+        }
+        return s;
+      },
+      outline = await union(whole.filter(c => turn(c) > 0).map(c => [c])),
+      inner = await run('offset', outline, -reach, 'round', 2, 24),
+      spaces = await run<GeometryShape[]>('pieces', await boolean(inner, grown, 'difference')),
+      free = await boolean(inner, ink, 'difference'),
+      sized: { shape: GeometryShape; area: number }[] = [];
+    for (const shape of spaces) sized.push({ shape, area: await run<number>('area', shape) });
+    sized.sort((a, b) => b.area - a.area);
+    const out: GeometryShape[] = [];
+    // Each space grows back to its lines; through a bridged gap the larger one has the say.
+    let taken: GeometryShape = [];
+    for (const { shape } of sized.slice(0, 2500)) {
+      let back = await boolean(await run('offset', shape, reach, 'round', 2, 24), free, 'intersection');
+      if (gap && taken.length) back = await boolean(back, taken, 'difference');
+      const largest = back.length ? await run<GeometryShape[]>('pieces', back) : [],
+        areas = await Promise.all(largest.map(p => run<number>('area', p))),
+        best = largest[areas.indexOf(Math.max(...areas))],
+        box = best && bounds(best);
+      if (!box || Math.max(...areas) < 12 || box.w < 2 || box.h < 2) continue;
+      out.push(best);
+      if (gap) taken = await union([taken, best]);
+    }
+    return out;
+  }
+  /** A shape as a panel of a car: smooth curves, holes kept. */
+  function regionOf(shape: GeometryShape, name: string): Livery.Region {
+    const d = shape
+      .map(c => {
+        const p = fitContour(c, 0.06),
+          r = (q: Livery.Point) => ({ x: Math.round(q.x * 1000) / 1000, y: Math.round(q.y * 1000) / 1000 });
+        return p.length > 1 ? M.pathData(M.mapPathPoints(p, r)) : '';
+      })
+      .join(' ');
+    return {
+      id: M.uid(),
+      name,
+      role: 'body',
+      recovered: true,
+      // Worked out from the lines round it: nothing drawn on top is left to take out.
+      contourIndex: -2,
+      markup: `<path data-geometry="true" fill-rule="evenodd" d="${d}"/>`,
+      bounds: bounds(shape) as Livery.Box
+    };
   }
 
   // ----------------------------------------------------------------- The cut file
@@ -868,6 +1039,8 @@ const GeometryExports = (function () {
     colourAreas,
     fitContour,
     panelShape,
+    linePanels,
+    regionOf,
     trace,
     cutFile,
     area: (shape: GeometryShape) => (shape.length ? run<number>('area', shape) : Promise.resolve(0))

@@ -90,6 +90,7 @@ const actions = {
     render();
   },
   'setup-car': () => openSetup(currentView),
+  'photo-panels': () => openSetup(currentView, { photo: true }),
   'print-pack': () => showPack(),
   entries: () => openEntries(),
   'repair-template': repairTemplate,

@@ -668,8 +668,10 @@ const VectorExports = (function () {
           return {
             id: `${id}-panel-${i}`,
             body,
+            // An exact panel (contourIndex -2) was worked out from the lines round it: nothing covers it.
             blockers: reference.filter(
               r =>
+                body.contourIndex !== -2 &&
                 r.role !== 'detail' &&
                 (sourceIndex < 0 || (order.get(r.id) ?? -1) > sourceIndex) &&
                 overlaps(body.bounds, r.bounds)
@@ -858,7 +860,7 @@ const VectorExports = (function () {
    * @param sourceOnly Checking the original drawing of a view.
    */
   function validateView(v: any, sourceOnly: boolean = false): Livery.CarView {
-    if (!v || !Array.isArray(v.regions) || v.regions.length > 3500) throw new Error('Invalid car template.');
+    if (!v || !Array.isArray(v.regions) || v.regions.length > 6000) throw new Error('Invalid car template.');
     const regions: Livery.Region[] = v.regions.map((r: any) => {
       if (!['body', 'protected', 'detail', 'hidden'].includes(r.role)) throw new Error('Invalid template region.');
       const clean = sanitize(`<svg xmlns="${NS}">${r.markup}</svg>`);
@@ -911,13 +913,13 @@ const VectorExports = (function () {
           r.sourceRegionId = ids.get(r.sourceRegionId);
         }
       if (v.panelLabels) {
-        if (!Array.isArray(v.panelLabels) || v.panelLabels.length > 250) throw new Error('Invalid panel labels.');
+        if (!Array.isArray(v.panelLabels) || v.panelLabels.length > 5000) throw new Error('Invalid panel labels.');
         panelLabels = v.panelLabels.map((a: any) => {
           if (
             !ids.has(a.sourceRegionId) ||
             !Number.isInteger(a.contourIndex) ||
             a.contourIndex < -1 ||
-            a.contourIndex > 1000 ||
+            a.contourIndex > 5000 ||
             !M.partLabel(a.label)
           )
             throw new Error('Invalid panel label.');

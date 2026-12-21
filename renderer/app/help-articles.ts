@@ -100,7 +100,7 @@ const HELP_GROUPS: HelpGroup[] = [
         <h4>Which file works best</h4>
         <ul class="help-list">
           <li><b>SVG, EPS and PDF</b> drawings keep their panels. Flat drawings with closed outlines work best.</li>
-          <li><b>PNG, JPG and WebP</b> photos are traced by hand, point by point.</li>
+          <li><b>PNG, JPG and WebP</b> photos: let Livery look for the panels, or trace them by hand.</li>
           <li>A car has up to six views: front, top, left, right, rear and angled. Add only the ones you need.</li>
         </ul>
         <details class="help-more"><summary>How large can a file be?</summary><p>5 MB for an SVG of a car, 25 MB for EPS and PDF, and 10 MB for a picture.</p></details>`
@@ -109,7 +109,8 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'panels',
         title: 'Choose the panels',
         note: 'Click everything that gets paint. What you leave out stays as it was drawn.',
-        words: 'setup region area paintable missing windows lights wheels trace filtered',
+        words:
+          'setup region area paintable missing windows lights wheels trace filtered find lines gap photo automatic',
         related: ['parts', 'panel-editor', 'add-car'],
         body: `<ul class="help-list">
           <li><b>Click a panel</b> to add it, and click again to leave it as drawn. The list beside the car does the same.</li>
@@ -118,9 +119,12 @@ const HELP_GROUPS: HelpGroup[] = [
         </ul>
         <h4>Is a panel missing?</h4>
         <ul class="help-list">
+          <li><b>None, Small, Medium, Large</b>: Livery works the panels out from the lines of the drawing. The words say how large a gap in a line may be.</li>
           <li><b>Detailed editor</b> brings back small areas that were filtered out.</li>
           <li><b>Trace by hand</b> lets you draw the outline of a panel yourself.</li>
         </ul>
+        <h4>A photo</h4>
+        <p>Choose <b>Find panels in the photo</b>. Livery offers areas of one colour as a start. Reflections can split a panel: click every piece of it, and give them the same part name. A photo with even light works best.</p>
         <p class="help-tip"><b>Tip:</b> not sure about a panel? Choose <b>Set up car</b> under the canvas to change this later.</p>`
       },
       {
@@ -219,7 +223,8 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'shapes',
         title: 'Shapes and number boards',
         note: 'Draw rectangles, ellipses and free shapes, or add a ready-made number board, roundel or chequered band.',
-        words: 'rectangle ellipse polygon draw bezier curve roundel shield star points edit outline shadow',
+        words:
+          'rectangle ellipse polygon draw bezier curve roundel shield star points edit outline shadow grow shrink offset',
         related: ['text', 'fit', 'layers', 'both-sides'],
         go: { action: 'shapes', label: 'Add a shape', needs: true },
         body: `<ul class="help-list">
@@ -229,13 +234,14 @@ const HELP_GROUPS: HelpGroup[] = [
           <li><b>Add a shape</b>, in the right-click menu, has number boards, roundels, a chequered band, a shield and a star.</li>
         </ul>
         <p>Shapes are cut off at the edge of the bodywork, and windows stay clear. So a shape may run over the edge.</p>
+        <p><b>Grow or shrink</b>, in the right-click menu, moves the whole edge of a shape by the same distance.</p>
         <p>Under <b>Outline</b> you give a shape an edge in any colour and width. <b>Shadow</b> adds a hard drop shadow.</p>`
       },
       {
         id: 'lines',
         title: 'Lines and stripes',
         note: 'Draw one line, and it can be a single stripe, a double stripe, or a broad one with fine lines beside it.',
-        words: 'racing stripe pinstripe path pattern width gap double triple',
+        words: 'racing stripe pinstripe path pattern width gap double triple border edge follow panel outline',
         related: ['shapes', 'colours', 'both-sides'],
         body: `<ol class="help-howto">
           <li>Choose <b>Line / stripes (L)</b>.</li>
@@ -247,6 +253,8 @@ const HELP_GROUPS: HelpGroup[] = [
           <li>Each stripe has its own colour, width and gap.</li>
           <li><b>Edit points (A)</b> changes the curve afterwards.</li>
         </ul>
+        <h4>Along the edge of a panel or shape</h4>
+        <p>Select a panel or a shape, right-click and choose <b>Line along the edge</b>. Set the width, the distance from the edge and the colour. The line follows the wheel arches and windows, and you can change it like any other line.</p>
         <p class="help-tip"><b>Tip:</b> start and end outside the car. The line is cut off neatly at the bodywork.</p>`
       },
       {
@@ -351,12 +359,12 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'workshop',
         title: 'The Workshop tab',
         note: 'Everything you need before you spray: the real size, the paints, the order to paint in, and the entries.',
-        words: 'real width notes order spray mask lightest',
+        words: 'real width notes order spray mask lightest how much paint amount ml area cm2',
         related: ['real-paints', 'size', 'entries', 'print-pack'],
         body: `<ul class="help-list">
           <li><b>Real width of this view</b> sets the size for masks and decals.</li>
           <li><b>Livery colours</b> shows each colour with its real paint.</li>
-          <li><b>Painting order</b> is one step per paint, the lightest first.</li>
+          <li><b>Painting order</b> is one step per paint, the lightest first. With a real size it also shows how many square centimetres each colour covers, and roughly how much paint that takes.</li>
           <li><b>Shopping list</b> has the paints you do not have yet.</li>
           <li><b>Entries</b> are the cars that race in this livery.</li>
         </ul>`
@@ -411,8 +419,8 @@ const HELP_GROUPS: HelpGroup[] = [
         </ul>
         <h4>Cutting the masks</h4>
         <ul class="help-list">
-          <li><b>Save the cut file</b> puts the ticked masks in one SVG, at the size of your model, for a vinyl cutter such as Cricut or Silhouette.</li>
-          <li><b>Overlap</b> lets each opening reach a little into the colour beside it, so no gap shows between two colours.</li>
+          <li><b>Save SVG</b> or <b>Save DXF</b> puts the ticked masks in one file, at the size of your model. Use SVG for Cricut and Silhouette, and DXF (in mm) for other cutters.</li>
+          <li><b>Overlap</b> lets each opening reach a little into the colour beside it, so no gap shows between two colours. The printed masks have it too.</li>
           <li>Threads thinner than 0.2 mm are left out, as no knife can cut them.</li>
         </ul>
         <p>Livery remembers the pack and its settings for each livery.</p>`
