@@ -195,7 +195,7 @@ const HELP_GROUPS: HelpGroup[] = [
         </ul>
         <h4>The switches under the canvas</h4>
         <ul class="help-list">
-          <li><b>Snap</b> lines things up with guides, the middle of the car and panel edges.</li>
+          <li><b>Snap</b> lines things up with guides, the middle of the car and the edges of the panels. A point you draw, or a corner you move, lands exactly on a door line or wheel arch. A small ring shows where.</li>
           <li><b>Grid</b> and <b>Rulers</b> help you measure. Drag out of a ruler to make a guide, and drag it back to remove it.</li>
           <li><b>Finish</b> shows gloss, metallic and pearl on screen. It changes nothing in print.</li>
         </ul>`
@@ -270,6 +270,7 @@ const HELP_GROUPS: HelpGroup[] = [
           <li><b>Space letters</b> keeps the shape of the letters when you widen the text. <b>Stretch letters</b> widens them.</li>
           <li><b>Outline</b> sits outside the letters, so a number keeps its full shape.</li>
         </ul>
+        <p><b>Turn into a shape</b>, in the right-click menu, makes a drawn shape of the letters. You can then change their points, but no longer the words.</p>
         <h4>One livery for several cars</h4>
         <p><b>Text comes from</b> takes the number, driver or team from the entries of this livery.</p>`
       },
@@ -320,12 +321,14 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'select-many',
         title: 'Work on several at once',
         note: 'Select several layers or panels, and change, line up or group them together.',
-        words: 'multi select group align space evenly scale shift ctrl',
+        words:
+          'multi select group align space evenly scale shift ctrl combine join merge union cut out subtract hole overlap intersect',
         related: ['layers', 'fit', 'library'],
         body: `<ul class="help-list">
           <li><b>Shift-click</b> on the car or in Layers to add one or take it out.</li>
           <li>Colour and finish change all of them.</li>
-          <li><b>Align &amp; distribute</b> lines them up with each other, or spaces them evenly.</li>
+          <li><b>Align &amp; distribute</b> lines them up with each other, or spaces them evenly. It goes by what you see, so a number is centred on its digits.</li>
+          <li><b>Join</b> makes one shape of them. <b>Cut out</b> takes the upper shapes out of the lowest one, such as a number out of a stripe. <b>Keep the overlap</b> leaves only what they share.</li>
           <li><b>Group selection</b> keeps them together. Open the group in Layers to change one part of it.</li>
           <li>The corner handle scales them together, with their line widths and gaps.</li>
         </ul>`
@@ -359,12 +362,14 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'workshop',
         title: 'The Workshop tab',
         note: 'Everything you need before you spray: the real size, the paints, the order to paint in, and the entries.',
-        words: 'real width notes order spray mask lightest how much paint amount ml area cm2',
+        words:
+          'real width notes order spray mask lightest how much paint amount ml area cm2 check warning thin covered hidden window',
         related: ['real-paints', 'size', 'entries', 'print-pack'],
         body: `<ul class="help-list">
           <li><b>Real width of this view</b> sets the size for masks and decals.</li>
           <li><b>Livery colours</b> shows each colour with its real paint.</li>
           <li><b>Painting order</b> is one step per paint, the lightest first. With a real size it also shows how many square centimetres each colour covers, and roughly how much paint that takes.</li>
+          <li><b>Paint check</b> warns you before you print: a colour you never see, a detail too thin to mask, or a number that falls over a window. Click a line to select that artwork.</li>
           <li><b>Shopping list</b> has the paints you do not have yet.</li>
           <li><b>Entries</b> are the cars that race in this livery.</li>
         </ul>`
@@ -414,12 +419,16 @@ const HELP_GROUPS: HelpGroup[] = [
         <h4>Masks</h4>
         <ul class="help-list">
           <li>There is one mask per colour. They need the real size of the view.</li>
+          <li><b>Leave later colours open</b> keeps the masks simple: what gets a darker colour later may stay open now, because it is painted over. Switch it off to see only the colour of that coat.</li>
+          <li>A colour that is completely covered by others gets no mask.</li>
           <li>Print at <b>100 %</b>, not “fit to page”, and measure the <b>50 mm bar</b> to check.</li>
           <li><b>Both sides on one page</b> saves paper.</li>
         </ul>
         <h4>Cutting the masks</h4>
         <ul class="help-list">
           <li><b>Save SVG</b> or <b>Save DXF</b> puts the ticked masks in one file, at the size of your model. Use SVG for Cricut and Silhouette, and DXF (in mm) for other cutters.</li>
+          <li><b>Cut with the car’s outline</b> makes each mask the shape of the body, so you can line it up with the edges. Switch it off to cut only the openings.</li>
+          <li><b>Vinyl width</b> is the width of your sheet. The masks are laid next to each other to save vinyl.</li>
           <li><b>Overlap</b> lets each opening reach a little into the colour beside it, so no gap shows between two colours. The printed masks have it too.</li>
           <li>Threads thinner than 0.2 mm are left out, as no knife can cut them.</li>
         </ul>
@@ -453,7 +462,7 @@ const HELP_GROUPS: HelpGroup[] = [
         id: 'send-decals',
         title: 'Send decals to SlotForge Decals',
         note: 'Your numbers and logos go to SlotForge Decals at their real size, ready to print on decal paper.',
-        words: 'sfdecal waterslide sheet export decal paper',
+        words: 'sfdecal waterslide sheet export decal paper trim cut window wheel arch',
         related: ['decals', 'size', 'entries'],
         go: { action: 'send-decals', label: 'Send decals', needs: true },
         body: `<ol class="help-howto">
@@ -461,6 +470,7 @@ const HELP_GROUPS: HelpGroup[] = [
           <li>Choose <b>Print &amp; export › Decals</b> and save the .sfdecal file.</li>
           <li>Open that file in SlotForge Decals, lay the decals out and print them.</li>
         </ol>
+        <p>Does a decal run past the bodywork? Livery asks whether to <b>trim</b> it to the panel or send it <b>whole</b>. On a strongly curved body, whole is the safer choice.</p>
         <p>With entries, <b>Decals for all entries</b> sends one set for each car.</p>`
       }
     ]
@@ -481,7 +491,7 @@ const HELP_GROUPS: HelpGroup[] = [
           <li><b>Open</b> on a card takes the livery to the Paint Studio. Double-clicking the card does the same.</li>
           <li><b>Click</b> a card to see its details on the right. You can rename, duplicate or share it there.</li>
           <li>Mark a livery as <b>Being painted</b> or <b>Finished</b>, and use the buttons on top to show one kind.</li>
-          <li><b>Use on another car</b> starts a new livery with this design. Check each view, as every car is shaped differently.</li>
+          <li><b>Use on another car</b> starts a new livery with this design. What is on a named part, such as the Doors, goes to the same part of the other car. Check each view, as every car is shaped differently.</li>
         </ul>`
       },
       {

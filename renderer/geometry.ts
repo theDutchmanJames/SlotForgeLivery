@@ -487,7 +487,7 @@ const GeometryExports = (function () {
     return run('simplify', await union([shape], 'evenodd'), 0.4 / zoom);
   }
   /** What a layer paints, from back to front: its shadow, outline, and own colours. */
-  async function layerShapes(l: Livery.Layer): Promise<{ colour: string; shape: GeometryShape }[]> {
+  async function layerShapes(l: Livery.Layer): Promise<{ colour: string; part: string; shape: GeometryShape }[]> {
     if (l.visible === false || l.groupHidden === true || ['image', 'vector'].includes(l.kind)) return [];
     const m = M.layerMatrix(l),
       place = (shape: GeometryShape) => map(shape, (x, y) => M.transformPoint(m, { x, y })),
@@ -524,7 +524,7 @@ const GeometryExports = (function () {
                   tolerance
                 )
               ]);
-        out.push({ colour: colour(stripe.colour || l.fill), shape: place(shape) });
+        out.push({ colour: colour(stripe.colour || l.fill), part: 'stripe:' + out.length, shape: place(shape) });
         y += stripe.width + style.gap;
       }
       return out;
@@ -549,12 +549,69 @@ const GeometryExports = (function () {
     if (shadow.shadowColour)
       out.push({
         colour: colour(shadow.shadowColour),
+        part: 'shadow',
         shape: place(map(edge || own, (x, y) => ({ x: x + (shadow.shadowX || 0), y: y + (shadow.shadowY || 0) })))
       });
-    if (edge) out.push({ colour: colour(outline.outlineColour), shape: place(edge) });
-    out.push({ colour: colour(l.fill), shape: place(own) });
+    if (edge) out.push({ colour: colour(outline.outlineColour), part: 'outline', shape: place(edge) });
+    out.push({ colour: colour(l.fill), part: 'fill', shape: place(own) });
     return out;
   }
+
+  const path = (shape: GeometryShape) =>
+    shape.map(c => 'M' + Array.from(c, n => Math.round(n * 1000) / 1000).join(' ') + 'Z').join('');
+  // Warped artwork as outlines, by everything that shapes it: colours and names do not count.
+  const warps = new Map<string, { part: string; path: string }[]>(),
+    warpKey = (l: Livery.Layer) =>
+      JSON.stringify(l, (name, value) =>
+        /^(id|name|fill|fillType|gradient|finish|effect|colour|outlineColour|shadowColour|paintRef|opacity|visible|locked|groupId|groupName|groupHidden|pair.*)$/.test(
+          name
+        )
+          ? undefined
+          : value
+      );
+  /** Works out the warped artwork of a livery, so its next drawing is exact. True when something was new. */
+  async function prepareWarps(project: Livery.Project): Promise<boolean> {
+    if (!(await status()).available) return false;
+    let made = false;
+    for (const list of Object.values(project.views))
+      for (const l of list || []) {
+        if (['image', 'vector'].includes(l.kind) || M.layerMatrix(l).length !== 9) continue;
+        const key = warpKey(l);
+        if (warps.has(key)) continue;
+        const parts = await layerShapes({ ...l, visible: true, groupHidden: false });
+        warps.set(
+          key,
+          parts.map(p => ({ part: p.part, path: path(p.shape) }))
+        );
+        made = true;
+        if (warps.size > 400) warps.delete(warps.keys().next().value as string);
+      }
+    return made;
+  }
+  // A view's bodywork and panels as outlines, by everything that shapes them.
+  const views = new Map<string, { body: string; panels: Map<string, string> }>(),
+    viewKey = (v: Livery.CarView) => {
+      const list = (rs?: Livery.Region[]) =>
+        (rs || []).map(r => [r.id, r.role, r.paintVisible !== false, r.sourceRegionId, r.contourIndex, r.markup]);
+      return JSON.stringify([list(v.regions), list(v.vectorSource?.regions)]);
+    };
+  /** Everything a print or picture of a livery needs, as exact outlines: panels, bodywork, warped artwork. */
+  async function prepareDrawing(project: Livery.Project): Promise<boolean> {
+    let made = await prepareWarps(project);
+    if (!(await status()).available) return made;
+    for (const v of Object.values(project.template.views)) {
+      if (!v?.regions.some(r => r.role === 'body')) continue;
+      const key = viewKey(v);
+      if (views.has(key)) continue;
+      const { panels, body } = await bodyOf(v);
+      views.set(key, { body: path(body), panels: new Map(panels.map(p => [p.region.id, path(p.shape)])) });
+      made = true;
+      if (views.size > 24) views.delete(views.keys().next().value as string);
+    }
+    return made;
+  }
+  const preparedView = (v: Livery.CarView) => (views.size ? views.get(viewKey(v)) : undefined);
+  const preparedWarp = (l: Livery.Layer) => (warps.size ? warps.get(warpKey(l)) : undefined);
 
   // ------------------------------------------------------------- What each colour covers
   /** Which panels, protected areas and drawing details a view has, as the screen uses them. */
@@ -579,10 +636,8 @@ const GeometryExports = (function () {
       }
     };
   }
-  /** The bodywork of a view, and the exact area each colour covers on it, in drawing units. */
-  async function colourAreas(project: Livery.Project, key: Livery.ViewName): Promise<GeometryAreas> {
-    const v = project.template.views[key];
-    if (!v) return { body: [], colours: new Map() };
+  /** Every panel of a view without what is drawn over it, and the bodywork they make together. */
+  async function bodyOf(v: Livery.CarView) {
     const known = new Map<string, Promise<GeometryShape>>(),
       shapeOf = (r: Livery.Region) => {
         if (!known.has(r.markup)) known.set(r.markup, markupShape(r.markup));
@@ -597,10 +652,18 @@ const GeometryExports = (function () {
       panels.push({ region, shape });
     }
     const body = await boolean(
-        await union(panels.map(p => p.shape)),
-        await union(await Promise.all(protectedRegions.map(shapeOf))),
-        'difference'
-      ),
+      await union(panels.map(p => p.shape)),
+      await union(await Promise.all(protectedRegions.map(shapeOf))),
+      'difference'
+    );
+    return { panels, body };
+  }
+  const bodyShape = async (v: Livery.CarView) => (await bodyOf(v)).body;
+  /** The bodywork of a view, and the exact area each colour covers on it, in drawing units. */
+  async function colourAreas(project: Livery.Project, key: Livery.ViewName): Promise<GeometryAreas> {
+    const v = project.template.views[key];
+    if (!v) return { body: [], colours: new Map() };
+    const { panels, body } = await bodyOf(v),
       areas = new Map<string, GeometryShape>(),
       // Painting over: what is under the new shape goes, then the shape joins its colour.
       paint = async (colour: string, shape: GeometryShape) => {
@@ -1093,6 +1156,11 @@ const GeometryExports = (function () {
     markupShape,
     layerShapes,
     colourAreas,
+    bodyShape,
+    path,
+    prepareDrawing,
+    preparedView,
+    preparedWarp,
     fitContour,
     panelShape,
     linePanels,

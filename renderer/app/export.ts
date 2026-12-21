@@ -135,6 +135,7 @@ async function pngArtwork(
   key: Livery.ViewName,
   effects: boolean = false
 ): Promise<ExportPngArtwork> {
+  await Geometry.prepareDrawing(projectSnapshot);
   const source = V.standalone(projectSnapshot, key, 'png-export', { effects }),
     canvas = await rasterSVG(source, 1000, 600),
     pixels = (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, 1000, 600).data;
@@ -250,6 +251,7 @@ async function exportPDF() {
   if (!Object.values(project.template.views).some(v => v.regions.some(r => r.role === 'body')))
     return toast('Prepare a paintable body before exporting.');
   toast('Preparing your workshop PDF…');
+  await Geometry.prepareDrawing(project);
   const html = await preparePrintableReport(makeReport());
   if (window.desktop) {
     if (await window.desktop.exportPDF({ name: project.name, html })) toast('Workshop PDF saved.');

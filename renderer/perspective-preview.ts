@@ -160,7 +160,7 @@ const PerspectivePreviewExports = (function () {
       entries.set(key, entry);
       return entry;
     }
-    const b = M.layerLocalBounds(l),
+    const b = M.layerPaintedBounds(l),
       scale = Math.min(2, 2048 / Math.max(b.w, b.h)),
       width = Math.max(2, Math.ceil(b.w * scale)),
       height = Math.max(2, Math.ceil(b.h * scale));

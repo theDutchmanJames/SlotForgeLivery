@@ -602,6 +602,19 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     }
     return { x: 0, y: 0, w: l.w, h: l.h };
   }
+  /** The box of everything a layer paints, before its place and warp: its outline and shadow reach outside it. */
+  function layerPaintedBounds(l: Livery.Layer): Livery.Box {
+    const b = layerLocalBounds(l),
+      edge = outlineValues(l).outlineWidth || 0,
+      { shadowX = 0, shadowY = 0 } = shadowValues(l);
+    if (!edge && !shadowX && !shadowY) return b;
+    return {
+      x: b.x - edge + Math.min(0, shadowX),
+      y: b.y - edge + Math.min(0, shadowY),
+      w: b.w + 2 * edge + Math.abs(shadowX),
+      h: b.h + 2 * edge + Math.abs(shadowY)
+    };
+  }
   function lineFromPoints(points: Livery.ShapePoint[], props: Partial<Livery.Layer> = {}): Livery.Layer {
     const b = pathBounds(points);
     return layer('line', {
@@ -1466,6 +1479,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     homogeneous,
     inverseMatrix,
     layerLocalBounds,
+    layerPaintedBounds,
     lineThickness,
     lineFromPoints,
     lineSamples,

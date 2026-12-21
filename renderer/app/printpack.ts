@@ -307,7 +307,7 @@ async function preparePackMasks(p: Livery.Project = openProject()) {
   // First every view's areas: a colour that shows nowhere has no coat and no mask.
   for (const k of views) await exactAreas(p, k);
   const colours = new Set(paintingSteps(p).map(step => step.colour));
-  let made = !known;
+  let made = (await Geometry.prepareDrawing(p)) || !known;
   for (const k of M.VIEWS as Livery.ViewName[]) {
     const view = p.template.views[k],
       scale = view && packMm(view, pack);

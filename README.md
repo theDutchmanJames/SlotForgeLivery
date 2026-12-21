@@ -101,6 +101,7 @@ The compact toolbox keeps the canvas open for designing. **Choose a shape tool a
 - Draw **open curved lines** for stripes and pinstripes, with adjustable thickness and flat or rounded ends.
 - Start with **single, double or triple stripes**, or combine different widths, gaps and colours—for example, a broad centre stripe with two fine outer lines.
 - **Line along the edge** adds a pinstripe or border that follows a panel, shape or number at the distance you set. **Grow or shrink** moves the whole edge of a shape.
+- **Combine shapes:** join them, cut one out of another (a number out of a stripe, holes included), or keep only the overlap. Text can be turned into a shape.
 
 Lines remain editable paths. Finish one with **Enter**, **Escape**, right-click or **Finish line**; use **Cancel** to discard the unfinished line.
 
@@ -135,10 +136,10 @@ The layer list keeps the design organised:
 - Group artwork while keeping its individual elements editable; expand the group to work on a child element.
 - Scale a group or multi-selection using its corner handle, linked width/height fields, or a percentage. Proportions, relative positions, line widths and gaps scale together, including artwork fitted to an angled view.
 - Use **Copy Appearance** and **Paste Appearance** to reuse compatible styling on other layers, including outlines.
-- **Align** several items by their edges or centres, or **space them evenly**. A single item can be centred on the car.
+- **Align** several items by the edges or centres of what you see, or **space them evenly**. A single item can be centred on the car.
 - **Lock** a layer so it can't be moved by accident on the canvas. You can still select it in Layers to change its properties.
 - Nudge selected artwork with the **arrow keys**; hold **Shift** for larger steps.
-- Switch on **Rulers** and drag **guides** out of them. With **Snap** on, moved artwork snaps to guides, the car's centre line and panel edges, and a red line shows what it snapped to.
+- Switch on **Rulers** and drag **guides** out of them. With **Snap** on, moved artwork snaps to guides, the car's centre line and panel edges, and a red line or ring shows what it snapped to. Points you draw land exactly on a panel's edge.
 - **Two sides next to each other:** choose **Left + Right**, **Front + Rear** or any two above the canvas. Both sides are drawn at the same size; click the other side to work on it (Left always stays on the left). A guide runs across both at the height of what you selected.
 - **Layers on both sides stay in step.** Click the dot between the sides (or ⇄ in Layers, or **On another side…**) and choose: **mirrored, in step** (placement and shapes mirror, text and decals stay readable), **the same, in step**, **a copy, then on its own**, or **this side only**. Change a linked layer on either side and the other follows, in one undo step. **Everything on both sides** does this for every layer at once. Groups stay groups.
 - Open or collapse the property folders to reach the controls you need.
@@ -153,7 +154,7 @@ Under **Reuse** you keep saved designs, uploaded images and reusable artwork, an
 
 Shapes stay in the project until you choose **Add to Library**. Select several shapes to save an editable group; each element keeps its own properties for later changes.
 
-Apply a saved livery to another car as a starting point. Check its placement in each view and adjust it to suit the new bodywork—different car shapes still need your judgement.
+Apply a saved livery to another car as a starting point. Artwork on a named part, such as the doors, goes to the same part of the other car. Check its placement in each view and adjust it to suit the new bodywork—different car shapes still need your judgement.
 
 ### Share editable designs with other builders
 
@@ -174,6 +175,7 @@ Racing a team, or a club night with one design? Give the livery **entries**: a r
 - **The real paint:** each livery colour can have a real paint, picked from the closest matches or from **Choose the real paint** (Tamiya TS and X/XF, Humbrol, and your own under **My paints**). The paint is set on every place painted in that colour. Mark the paints you have with **Have it?**; the rest form the **shopping list**, shown in the Workshop tab and printed in the workshop plan. Screen colours are approximations; the product name is what matters.
 - **Painting order:** the workshop PDF lists one step per paint, lightest first, with a picture of what each step sprays and a reminder to mask the earlier colours.
 - **Paint per colour:** with a real size set, the Workshop tab shows how many square centimetres each colour covers and a rough guess of the paint it takes.
+- **Paint check:** before you print, Livery points out colours that are completely covered, details too thin to mask, and numbers or decals that fall over a window. Masks leave later, darker colours open, so there is less to cut and line up.
 - **Print at true size:** masking templates (one per colour) and the full design at the real size of your car, with a 50 mm bar to check the print scale.
 - **Send decals to SlotForge Decals:** save your numbers, logos and shapes as a `.sfdecal` pack at their real size, ready to arrange on decal paper.
 - **Photo tracing:** fade the reference photo while tracing, and add a centre guide for symmetrical front, rear and top views.

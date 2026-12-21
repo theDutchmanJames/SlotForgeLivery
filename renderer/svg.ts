@@ -432,6 +432,25 @@ const VectorExports = (function () {
     }
     return { defs, fill, overlays };
   }
+  function exactWarp(l: Livery.Layer, opts: VectorRenderOptions): string | null {
+    const parts = window.Geometry?.preparedWarp(l);
+    if (!parts) return null;
+    const paint = M.paintOf(l),
+      outline = M.outlineValues(l),
+      shadow = M.shadowValues(l);
+    if (
+      paint.fillType === 'gradient' ||
+      (opts.effects && paintServer(paint, { x: 0, y: 0, w: l.w, h: l.h }, true).overlays.length)
+    )
+      return null;
+    const colourOf = (part: string) =>
+      part === 'shadow'
+        ? shadow.shadowColour
+        : part === 'outline'
+          ? outline.outlineColour
+          : (part.startsWith('stripe:') && l.lineStripes?.[Number(part.slice(7))]?.colour) || paint.fill;
+    return `<g opacity="${l.opacity ?? 1}">${parts.map(p => `<path fill="${colourOf(p.part)}" fill-rule="evenodd" d="${p.path}"/>`).join('')}</g>`;
+  }
   /**
    * @param m A perspective matrix (9 numbers).
    */
@@ -445,8 +464,14 @@ const VectorExports = (function () {
         return `<g ${interactive ? `data-layer="${l.id}"` : ''}><image data-perspective-preview="true" href="${cached.href}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" opacity="${l.opacity ?? 1}" pointer-events="none"/>${interactive ? `<g opacity="0">${warpedLayer(l, false, { ...opts, preview: false, mesh: 2 }, m)}</g>` : ''}</g>`;
       }
     }
+    // Exact outlines instead of a mesh of pictures, when they were prepared (Geometry.prepareWarps)
+    // and nothing but plain colour is on them: sharp at any size, and small in a PDF.
+    if (!opts.preview && !interactive) {
+      const exact = exactWarp(l, opts);
+      if (exact) return exact;
+    }
     const id = 'warp-' + ++renderId,
-      b = M.layerLocalBounds(l),
+      b = M.layerPaintedBounds(l),
       plain: Livery.Layer = {
         ...l,
         x: 0,
@@ -654,7 +679,7 @@ const VectorExports = (function () {
       v.vectorSource?.regions.map(r => r.id)
     ]);
     const display = (markup: string) =>
-      preview && window.MaskPreview ? window.MaskPreview.render(markup, id, signature) : markup;
+      preview && window.MaskPreview ? window.MaskPreview.render(markup, id, signature, v) : markup;
     const cached = maskCache.get(id);
     if (cached?.signature === signature) return display(cached.markup);
     const order = new Map((v.vectorSource?.regions || []).map((r, i) => [r.id, i]));
@@ -710,6 +735,10 @@ const VectorExports = (function () {
     const v = project?.template.views[key];
     if (!v) return opts.parts ? { under: '', over: '', art: '' } : '';
     const id = 'mask-' + (opts.id || key),
+      // Outlines prepared for a print or picture (Geometry.prepareDrawing): clipped instead of masked,
+      // because a PDF turns every mask into a picture.
+      exact = !opts.preview && !opts.prepare && !opts.interactive ? window.Geometry?.preparedView(v) : undefined,
+      through = exact ? `clip-path="url(#${id})"` : `mask="url(#${id})"`,
       regions = v.regions.filter(
         r => r.role !== 'hidden' && (opts.prepare || r.role !== 'body' || r.paintVisible !== false)
       );
@@ -719,14 +748,16 @@ const VectorExports = (function () {
       regions.filter(r => r.contourIndex === -1 && r.role !== 'hidden').map(r => r.sourceRegionId)
     );
     const reference = (v.vectorSource?.regions || []).filter(r => r.role !== 'hidden' && !selectedSources.has(r.id));
-    const mask = bodyMasks(
-      v,
-      id,
-      bodies,
-      protectedRegions,
-      reference,
-      opts.preview && opts.id === 'main' && !opts.prepare && !!v.vectorSource
-    );
+    const mask = exact
+      ? `<defs><clipPath id="${id}" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="${exact.body}"/></clipPath></defs>`
+      : bodyMasks(
+          v,
+          id,
+          bodies,
+          protectedRegions,
+          reference,
+          opts.preview && opts.id === 'main' && !opts.prepare && !!v.vectorSource
+        );
     const photo =
       opts.prepare && v.photo && v.showPhoto
         ? `<image href="${M.escape(opts.live ? liveHref(v.photo.src) : v.photo.src)}" x="${v.photo.x}" y="${v.photo.y}" width="${v.photo.w}" height="${v.photo.h}" opacity="${v.photoOpacity ?? 0.65}"/>`
@@ -746,13 +777,16 @@ const VectorExports = (function () {
                 ])
               );
         const server = paintServer(paint, bounds, opts.effects),
-          maskId = 'fill-mask-' + ++renderId;
+          maskId = 'fill-mask-' + ++renderId,
+          panel = exact?.panels.get(r.id);
+        if (panel)
+          return `<defs>${server.defs}</defs>${[server.fill, ...server.overlays].map(fill => `<path fill="${fill}" fill-rule="evenodd" d="${panel}"/>`).join('')}`;
         return `<defs>${server.defs}<mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="600">${geometryMarkup(r, 'mask')}</mask></defs><g ${opts.prepare ? `data-region="${r.id}"` : opts.interactive ? `data-paint-region="${r.id}"` : ''}><g mask="url(#${maskId})" pointer-events="none"><rect width="1000" height="600" fill="${server.fill}"/>${server.overlays.map(fill => `<rect x="${r.bounds.x}" y="${r.bounds.y}" width="${r.bounds.w}" height="${r.bounds.h}" fill="${fill}"/>`).join('')}</g><g opacity="0" pointer-events="fill">${geometryMarkup(r, 'display', project.base)}</g></g>`;
       })
       .join('');
     const art = opts.staticOnly
       ? ''
-      : `<g mask="url(#${id})">${(project.views[key] || []).map(l => layerMarkup(l, opts.interactive && !opts.prepare, opts)).join('')}</g>`;
+      : `<g ${through}>${(project.views[key] || []).map(l => layerMarkup(l, opts.interactive && !opts.prepare, opts)).join('')}</g>`;
     const top = regions
       .map(
         r =>
@@ -774,12 +808,7 @@ const VectorExports = (function () {
       .join('');
     const opacity = opts.prepare && v.showPhoto ? 'opacity=".5"' : '',
       under =
-        mask +
-        photo +
-        `<g ${opacity}>` +
-        referenceArt +
-        (v.vectorSource ? `<g mask="url(#${id})">${base}</g>` : base) +
-        '</g>',
+        mask + photo + `<g ${opacity}>` + referenceArt + (v.vectorSource ? `<g ${through}>${base}</g>` : base) + '</g>',
       over =
         `<g ${opacity}><g pointer-events="${opts.prepare ? 'auto' : 'none'}">` +
         top +

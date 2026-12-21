@@ -387,6 +387,7 @@ function trueSizeDialog() {
       design = $('#true-design').checked;
     if (!masks && !design) return toast('Choose masks, the design, or both.');
     closeDialog();
+    await Geometry.prepareDrawing(p);
     const html = await preparePrintableReport(trueSizeHTML(p, key, { masks, design }));
     if (window.desktop) {
       if (await window.desktop.exportPDF({ name: p.name + ' true size', html })) toast('True-size PDF saved.');

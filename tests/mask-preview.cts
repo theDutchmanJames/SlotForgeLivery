@@ -69,48 +69,32 @@ const root = path.resolve(__dirname, '..');
     assert(pixels.vectorOnly && pixels.cached && pixels.unchanged);
     const reuse = await page.evaluate(() => {
       const revision = MaskPreview.revision(),
-        href = art.querySelector('[data-preview-mask] image')!.getAttribute('href');
+        href = art.querySelector('[data-preview-mask] path')!.getAttribute('d');
       activeView()!.regions[0].colour = '#123456';
       renderCanvas();
       return {
         revision: MaskPreview.revision() === revision,
-        href: art.querySelector('[data-preview-mask] image')!.getAttribute('href') === href
+        href: art.querySelector('[data-preview-mask] path')!.getAttribute('d') === href
       };
     });
     assert(reuse.revision && reuse.href);
-    const oldHref = await page.evaluate(() => art.querySelector('[data-preview-mask] image')!.getAttribute('href'));
+    const oldHref = await page.evaluate(() => art.querySelector('[data-preview-mask] path')!.getAttribute('d'));
     await page.evaluate(() => {
       activeView()!.regions[0].paintVisible = false;
       renderCanvas();
     });
-    await page.waitForFunction(
-      old =>
-        art.querySelector('[data-preview-mask] image')?.getAttribute('href') !== old &&
-        !!art.querySelector('[data-preview-mask]'),
-      oldHref
-    );
-    // All-hidden masks must be transparent; showing the panel reuses its previous snapshot.
+    // Nothing to paint: nothing of the artwork shows. Showing the panel reuses its outline.
     assert(
       await page.evaluate(async () => {
-        const image = new Image();
-        image.src = art.querySelector('[data-preview-mask] image')!.getAttribute('href')!;
-        await image.decode();
-        const c = document.createElement('canvas');
-        c.width = 10;
-        c.height = 6;
-        const ctx = c.getContext('2d')!;
-        ctx.drawImage(image, 0, 0, 10, 6);
-        return !ctx.getImageData(0, 0, 10, 6).data.some((n, i) => i % 4 === 3 && n);
+        const body = await Geometry.bodyShape(M.clone(activeView()!));
+        return body.length === 0;
       })
     );
     await page.evaluate(() => {
       activeView()!.regions[0].paintVisible = true;
       renderCanvas();
     });
-    assert.equal(
-      await page.evaluate(() => art.querySelector('[data-preview-mask] image')!.getAttribute('href')),
-      oldHref
-    );
+    assert.equal(await page.evaluate(() => art.querySelector('[data-preview-mask] path')!.getAttribute('d')), oldHref);
     await page.evaluate(() => {
       preparing = true;
       renderCanvas();
