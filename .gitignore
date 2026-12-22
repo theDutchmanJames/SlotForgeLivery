@@ -22,3 +22,17 @@ renderer/**/*.js
 # The native add-on: its build folder; native/bin holds the built add-on for each system
 native/build/
 native/bin/
+
+# Internal notes, plans and design previews: kept on this computer, not on GitHub
+/TESTING.md
+/docs/GEOMETRY.md
+/docs/HELP.md
+/docs/REDESIGN-2026-12.md
+/docs/REMAKE-INVENTORY.md
+/docs/RESTYLE.md
+/docs/ROADMAP.md
+/docs/SQLITE-REVIEW.md
+/docs/preview-history.md
+/docs/update-check.md
+/docs/releases/
+/docs/ui-reference/

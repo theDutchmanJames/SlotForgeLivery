@@ -306,7 +306,7 @@ Your library is stored separately from the application. Updating on the same com
 
 ### Run or build from source
 
-For developer setup, native build scripts and converter requirements, see **[Building SlotForge Livery](docs/BUILDING.md)**. The build guide includes Windows, macOS and Linux instructions. [Verification notes](TESTING.md) describe the automated checks.
+For developer setup, native build scripts and converter requirements, see **[Building SlotForge Livery](docs/BUILDING.md)**. The build guide includes Windows, macOS and Linux instructions.
 
 ## Reporting problems
 
