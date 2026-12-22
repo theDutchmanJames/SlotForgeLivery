@@ -70,7 +70,7 @@
       "maintainer": "theDutchmanJames <thedutchmanjames@gmail.com>",
       "synopsis": "2D slotcar livery studio",
       "artifactName": "SlotForgeLivery-${version}-linux-${arch}.${ext}",
-      "icon": "assets/icon.png",
+      "icon": "assets/icons",
       "category": "Graphics"
     },
     "extraResources": [

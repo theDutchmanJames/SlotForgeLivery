@@ -10,6 +10,15 @@ const sharp: typeof import('sharp') = require(process.env.SHARP_MODULE || 'sharp
     'assets/icon.png',
     await sharp(path.resolve('assets/icon.svg')).resize(1024, 1024).png().toBuffer()
   );
+  // Linux desktops look icons up in the standard hicolor sizes (up to 512 px),
+  // so a single 1024 px picture shows as a blank icon there.
+  const linuxSizes = [16, 24, 32, 48, 64, 96, 128, 256, 512];
+  await fs.mkdir('assets/icons', { recursive: true });
+  for (const size of linuxSizes)
+    await fs.writeFile(
+      `assets/icons/${size}x${size}.png`,
+      await sharp(path.resolve('assets/icon.svg')).resize(size, size).png().toBuffer()
+    );
   const header = Buffer.alloc(6 + 16 * sizes.length);
   header.writeUInt16LE(1, 2);
   header.writeUInt16LE(sizes.length, 4);
@@ -24,7 +33,7 @@ const sharp: typeof import('sharp') = require(process.env.SHARP_MODULE || 'sharp
     offset += images[i].length;
   });
   await fs.writeFile('assets/icon.ico', Buffer.concat([header, ...images]));
-  console.log('App icons generated at ' + sizes.join(', ') + ' px.');
+  console.log('App icons generated at ' + sizes.join(', ') + ' px, Linux at ' + linuxSizes.join(', ') + ' px.');
 })().catch(e => {
   console.error(e);
   process.exitCode = 1;

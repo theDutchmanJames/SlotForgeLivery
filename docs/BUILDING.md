@@ -74,7 +74,7 @@ Desktop tests use Playwright and Electron in isolated `test-output/` profiles. T
 
 The README demonstration car is original test artwork. It is not installed as a user template.
 
-The Showroom's nine stock cars live in `renderer/stock-cars.js`, which the app loads only when the Showroom opens. Rebuild it with `node scripts/build-stock-cars.cts [path to livery-templates]` after the cars change in SlotForge Decal Creator: it takes the left, right and top views from `SlotForge-Stock-Cars.sfpaint` and the angled view from `photo-angled/SlotForge-Angled-Cars.sfpaint`, and never changes the source folder. `tests/showroom.cts` covers the Showroom. To regenerate the application icon, run `npm run build:icons`.
+The Showroom's nine stock cars live in `renderer/stock-cars.js`, which the app loads only when the Showroom opens. Rebuild it with `node scripts/build-stock-cars.cts [path to livery-templates]` after the cars change in SlotForge Decal Creator: it takes the left, right and top views from `SlotForge-Stock-Cars.sfpaint` and the angled view from `photo-angled/SlotForge-Angled-Cars.sfpaint`, and never changes the source folder. `tests/showroom.cts` covers the Showroom. To regenerate the application icons, run `npm run build:icons`: it writes `assets/icon.png` (1024 px, macOS), `assets/icon.ico` (Windows) and the standard Linux sizes from 16 to 512 px in `assets/icons/`, which the Linux packages install, because many Linux desktops show a blank icon when there is only a 1024 px picture.
 
 ## Corresponding source and third-party builds
 
