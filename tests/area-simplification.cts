@@ -1,13 +1,14 @@
 const path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output');
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const click = (action: string) => clickAction(page, action);
 (async () => {
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.join(out, 'simplification-' + Date.now()) };
+  const env = { ...process.env, PAINTSHOP_TEST_DATA: tidy(path.join(out, 'simplification-' + Date.now())) };
   delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE;
   app = await electron.launch({
     executablePath: process.env.ELECTRON_BINARY || (require('electron') as string),

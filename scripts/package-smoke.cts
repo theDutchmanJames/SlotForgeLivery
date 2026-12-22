@@ -1,6 +1,7 @@
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { tidy }: import('../tests/tidy.cts').Exports = require('../tests/tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 (async () => {
   const dist = path.resolve(
@@ -18,10 +19,10 @@ const { _electron: electron }: typeof import('playwright') = require('playwright
         : ['linux-unpacked/slotforge-livery', 'linux-arm64-unpacked/slotforge-livery'];
   const executablePath = candidates.map(p => path.join(dist, p)).find(p => fs.existsSync(p));
   assert(executablePath, 'Native unpacked application exists');
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.resolve('test-output', `packaged-${Date.now()}`) } as Record<
-    string,
-    string
-  >;
+  const env = {
+    ...process.env,
+    PAINTSHOP_TEST_DATA: tidy(path.resolve('test-output', `packaged-${Date.now()}`))
+  } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
   const original = {
     schema: 1,

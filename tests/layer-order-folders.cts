@@ -6,10 +6,11 @@ const {
   menuItem,
   menuDisabled
 }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
-  profile = path.join(out, 'order-' + Date.now()),
+  profile = tidy(path.join(out, 'order-' + Date.now())),
   runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const errors: string[] = [];

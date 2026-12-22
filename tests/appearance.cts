@@ -2,10 +2,11 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { clickAction, menuDisabled }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
-  profile = path.join(out, 'appearance-' + Date.now()),
+  profile = tidy(path.join(out, 'appearance-' + Date.now())),
   runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const errors: string[] = [];

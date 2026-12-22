@@ -7,6 +7,7 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 const out = path.join(root, 'test-output'),
@@ -30,7 +31,7 @@ const backup = (name: string) => ({
   }
 });
 async function profile(name: string, { folder = null }: { folder?: boolean | null } = {}) {
-  const dir = path.join(out, `profile-rescue-${name}-${stamp}`),
+  const dir = tidy(path.join(out, `profile-rescue-${name}-${stamp}`)),
     backups = path.join(dir, 'my backups');
   await fs.mkdir(backups, { recursive: true });
   await fs.writeFile(path.join(backups, 'Livery backup 2026-11-19 2114.sfpaint'), JSON.stringify(backup('Newest')));
@@ -118,7 +119,7 @@ async function run() {
   });
   await page.locator('#rescue-back').click();
   // A backup file from somewhere else: what it holds first.
-  const file = path.join(out, `rescue-file-${stamp}.sfpaint`);
+  const file = tidy(path.join(out, `rescue-file-${stamp}.sfpaint`));
   await fs.writeFile(file, JSON.stringify(backup('From a stick')));
   await page.locator('#package-file').setInputFiles(file);
   await page.waitForSelector('.rs-inside');

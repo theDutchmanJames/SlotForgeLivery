@@ -6,11 +6,12 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('../tests/tidy.cts').Exports = require('../tests/tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 const out = path.join(root, 'test-output'),
   label = process.argv[2] || 'run',
-  data = path.join(out, 'profile-perf-' + Date.now());
+  data = tidy(path.join(out, 'profile-perf-' + Date.now()));
 const PROJECTS = 8;
 
 async function launch() {
@@ -320,7 +321,6 @@ async function measure() {
   const report = { label, seeded, cold, warmStartup: warm.startup, warmSave: warm.editAndSave };
   await fs.writeFile(path.join(out, `perf-${label}.json`), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
-  await fs.rm(data, { recursive: true, force: true });
 })().catch(e => {
   console.error(e);
   process.exitCode = 1;

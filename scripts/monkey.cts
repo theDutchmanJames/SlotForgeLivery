@@ -12,10 +12,12 @@
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { tidy }: import('../tests/tidy.cts').Exports = require('../tests/tidy.cts');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output', 'monkey'),
   data = path.join(out, 'library'),
-  exportDir = path.join(out, 'exports');
+  exportDir = path.join(out, 'exports'),
+  backups = path.join(out, 'backups');
 const minutes = Number(process.env.MONKEY_MINUTES || 20),
   seed = Number(process.env.MONKEY_SEED || Date.now() % 100000);
 const {
@@ -27,9 +29,11 @@ const { SQLiteLibrary }: typeof import('../src/sqlite-library.cjs') = require('.
 
 function prepare() {
   fs.rmSync(out, { recursive: true, force: true });
+  // The exports and backups go when the run ends; the copied library only when it was still valid.
+  for (const dir of [exportDir, backups]) tidy(dir);
   fs.mkdirSync(data, { recursive: true });
   fs.mkdirSync(exportDir, { recursive: true });
-  fs.mkdirSync(path.join(out, 'backups'), { recursive: true });
+  fs.mkdirSync(backups, { recursive: true });
   const mine = path.join(process.env.APPDATA || '', 'SlotForge Paintshop');
   if (process.env.MONKEY_LIBRARY !== 'empty' && fs.existsSync(path.join(mine, 'paintshop-library.sqlite'))) {
     for (const name of ['paintshop-library.sqlite', 'paintshop-library.sqlite.opened'])
@@ -71,7 +75,7 @@ async function launch() {
     env: {
       ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'ELECTRON_RUN_AS_NODE')),
       PAINTSHOP_TEST_DATA: data,
-      PAINTSHOP_TEST_BACKUP_DIR: path.join(out, 'backups'),
+      PAINTSHOP_TEST_BACKUP_DIR: backups,
       SLOTFORGE_NO_UPDATE_CHECK: '1'
     }
   });
@@ -326,6 +330,7 @@ async function escapeCheck(page: import('playwright').Page) {
     checkDatabase(lib, snapshot, 'library after the run');
     library = `opens and is valid (${['templates', 'projects', 'liveries', 'assets', 'fonts'].map(b => snapshot[b].length + ' ' + b).join(', ')})`;
     lib.close();
+    tidy(data);
   } catch (e) {
     library = 'PROBLEM: ' + (e as Error).message;
     note('Library after the run', (e as Error).message);

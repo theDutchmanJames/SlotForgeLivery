@@ -1,6 +1,7 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
@@ -38,7 +39,7 @@ async function seed() {
   });
 }
 async function main() {
-  await launch(path.join(out, 'review-probes-' + Date.now()));
+  await launch(tidy(path.join(out, 'review-probes-' + Date.now())));
   await seed();
   results.undoClick = await page.evaluate(() => {
     mutate(() => (layers()[0].fill = '#ff0000'));
@@ -136,7 +137,7 @@ async function main() {
   await app.close();
   app = null!;
   // Recovery of a validated external backup is currently blocked forever after corrupt startup.
-  const corrupt = path.join(out, 'review-corrupt-' + Date.now());
+  const corrupt = tidy(path.join(out, 'review-corrupt-' + Date.now()));
   await fs.mkdir(corrupt, { recursive: true });
   await fs.writeFile(path.join(corrupt, 'paintshop-library.json'), 'broken json');
   await launch(corrupt);
@@ -155,7 +156,7 @@ async function main() {
   await app.close();
   app = null!;
   // A rejected stale SQLite transaction must not change the migration originals.
-  const recovered = path.join(out, 'review-backup-' + Date.now());
+  const recovered = tidy(path.join(out, 'review-backup-' + Date.now()));
   await fs.mkdir(recovered, { recursive: true });
   await fs.writeFile(path.join(recovered, 'paintshop-library.json'), 'broken json');
   await fs.writeFile(

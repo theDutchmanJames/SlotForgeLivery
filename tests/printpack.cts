@@ -6,12 +6,13 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 const out = path.join(root, 'test-output'),
   stamp = Date.now(),
-  data = path.join(out, 'profile-pack-' + stamp),
-  pdf = path.join(out, 'print-pack-' + stamp + '.pdf'),
+  data = tidy(path.join(out, 'profile-pack-' + stamp)),
+  pdf = tidy(path.join(out, 'print-pack-' + stamp + '.pdf')),
   shots = process.env.LIVERY_UI_SHOTS;
 const errors: string[] = [];
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;

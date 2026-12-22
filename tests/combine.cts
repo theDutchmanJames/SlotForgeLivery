@@ -4,6 +4,7 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const out = path.join(root, 'test-output'),
   shots = process.env.LIVERY_UI_SHOTS;
@@ -26,7 +27,7 @@ const areaOf = (i = 0) =>
 const RECTS = `[M.layer('rect', { name: 'Low', fill: '#1f3a93', x: 300, y: 250, w: 200, h: 100 }), M.layer('ellipse', { name: 'High', fill: '#d6383e', x: 360, y: 270, w: 60, h: 60 })]`;
 async function run() {
   await fs.mkdir(out, { recursive: true });
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.join(out, 'profile-combine-' + Date.now()) } as Record<
+  const env = { ...process.env, PAINTSHOP_TEST_DATA: tidy(path.join(out, 'profile-combine-' + Date.now())) } as Record<
     string,
     string
   >;

@@ -1,10 +1,11 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..');
 (async () => {
-  const profile = path.join(root, 'test-output', 'review-interactions-' + Date.now()),
+  const profile = tidy(path.join(root, 'test-output', 'review-interactions-' + Date.now())),
     env = { ...process.env, PAINTSHOP_TEST_DATA: profile };
   delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE;
   const app = await _electron.launch({

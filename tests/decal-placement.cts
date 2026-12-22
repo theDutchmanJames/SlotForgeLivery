@@ -2,10 +2,11 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const D: typeof DecalsModelExports = require('../renderer/decals/model.js');
 const root = path.resolve(__dirname, '..'),
-  profile = path.join(root, 'test-output', 'decal-placement-' + Date.now());
+  profile = tidy(path.join(root, 'test-output', 'decal-placement-' + Date.now()));
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const errors: string[] = [];
 async function launch() {

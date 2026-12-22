@@ -1,6 +1,7 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
@@ -8,7 +9,7 @@ const root = path.resolve(__dirname, '..'),
 // Set by the transparency check below on the app window, to read back in later calls.
 type TestWindow = Window & { testDecal?: Livery.Layer; testMarkup?: string };
 async function measure(old: boolean) {
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.join(out, 'perf-' + Date.now() + '-' + old) } as Record<
+  const env = { ...process.env, PAINTSHOP_TEST_DATA: tidy(path.join(out, 'perf-' + Date.now() + '-' + old)) } as Record<
     string,
     string
   >;

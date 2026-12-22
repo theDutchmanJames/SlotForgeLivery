@@ -1,14 +1,15 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path');
+const { tidy }: import('../tests/tidy.cts').Exports = require('../tests/tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require('playwright');
 (async () => {
   const root = path.resolve(__dirname, '..'),
     out = path.join(root, 'docs/screenshots');
   await fs.mkdir(out, { recursive: true });
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.join(root, 'test-output', `readme-${Date.now()}`) } as Record<
-    string,
-    string
-  >;
+  const env = {
+    ...process.env,
+    PAINTSHOP_TEST_DATA: tidy(path.join(root, 'test-output', `readme-${Date.now()}`))
+  } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ executablePath: require('electron') as string, args: [root], env });
   try {

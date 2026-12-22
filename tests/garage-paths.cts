@@ -7,15 +7,16 @@ const path: typeof import('node:path') = require('node:path'),
   fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fontFile = process.env.TEST_FONT || 'C:/Windows/Fonts/AGENCYR.TTF';
 (async () => {
   const stamp = Date.now(),
-    backups = path.join(root, 'test-output', 'garage-paths-backups-' + stamp);
+    backups = tidy(path.join(root, 'test-output', 'garage-paths-backups-' + stamp));
   await fs.mkdir(backups, { recursive: true });
   const env = {
     ...process.env,
-    PAINTSHOP_TEST_DATA: path.join(root, 'test-output', 'garage-paths-' + stamp),
+    PAINTSHOP_TEST_DATA: tidy(path.join(root, 'test-output', 'garage-paths-' + stamp)),
     PAINTSHOP_TEST_BACKUP_DIR: backups
   } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;

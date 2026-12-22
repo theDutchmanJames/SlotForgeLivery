@@ -1,9 +1,10 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  { tidy }: import('./tidy.cts').Exports = require('./tidy.cts'),
   { _electron: electron }: typeof import('playwright') = require('playwright');
 const root = path.resolve(__dirname, '..'),
-  profile = path.join(root, 'test-output', 'review-more-' + Date.now());
+  profile = tidy(path.join(root, 'test-output', 'review-more-' + Date.now()));
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 // What each check found, filled in step by step and asserted at the end.
 const results = {} as {

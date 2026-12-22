@@ -1,6 +1,7 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises');
 const path: typeof import('node:path') = require('node:path');
-const { spawn }: typeof import('node:child_process') = require('node:child_process');
+const { spawn, spawnSync }: typeof import('node:child_process') = require('node:child_process');
+const { tidyList, sweep }: import('../tests/tidy.cts').Exports = require('../tests/tidy.cts');
 const root = path.resolve(__dirname, '..');
 // GUI suites drive real windows; a few are sensitive to focus and timing on a
 // busy machine. A failed suite is retried once: passing on the retry is
@@ -20,7 +21,11 @@ function runSuite(file: string) {
     const child = spawn(process.execPath, [path.join(root, 'tests', file)], {
       cwd: root,
       // Test windows open off the screen and out of the taskbar (LIVERY_SHOW_TESTS=1 shows them).
-      env: process.env.LIVERY_SHOW_TESTS ? process.env : { ...process.env, LIVERY_TEST_OFFSCREEN: '1' },
+      env: {
+        ...process.env,
+        ...(process.env.LIVERY_SHOW_TESTS ? {} : { LIVERY_TEST_OFFSCREEN: '1' }),
+        LIVERY_TIDY_LIST: tidyList
+      },
       windowsHide: true
     });
     let output = '';
@@ -28,14 +33,21 @@ function runSuite(file: string) {
     child.stderr.on('data', chunk => (output += chunk));
     const timer = setTimeout(() => {
       output += '\nTest exceeded 120 seconds.';
-      child.kill();
+      // Livery's own window is a child of the suite and would hold its folder.
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']);
+      else child.kill();
     }, 120000);
     child.on('close', (status, signal) => {
       clearTimeout(timer);
+      // A suite removes its own folders; this catches one that was stopped or crashed.
+      sweep();
       resolve({ file, status, signal, output });
     });
   });
 }
+// Ctrl+C stops the run; what the stopped suite left goes too.
+process.on('SIGINT', () => process.exit(130));
+process.on('exit', sweep);
 (async () => {
   await fs.mkdir(path.join(root, 'test-output'), { recursive: true });
   const only = process.argv.slice(2);
@@ -43,7 +55,7 @@ function runSuite(file: string) {
     n =>
       n.endsWith('.cts') &&
       !n.endsWith('.test.cts') &&
-      !['inspector-helpers.cts', 'pinch-performance.cts'].includes(n) &&
+      !['inspector-helpers.cts', 'tidy.cts', 'pinch-performance.cts'].includes(n) &&
       (!only.length || only.some(o => n.startsWith(o)))
   );
   const results: SuiteResult[] = [];

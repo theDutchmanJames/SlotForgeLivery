@@ -8,12 +8,13 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   crypto: typeof import('node:crypto') = require('node:crypto'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 const out = path.join(root, 'test-output'),
   stamp = Date.now(),
-  data = path.join(out, 'profile-update-' + stamp),
-  downloads = path.join(out, 'downloads-' + stamp);
+  data = tidy(path.join(out, 'profile-update-' + stamp)),
+  downloads = tidy(path.join(out, 'downloads-' + stamp));
 const shots = process.env.LIVERY_UI_SHOTS;
 const errors: string[] = [];
 const BYTES = 'a pretend Livery installer';
@@ -204,8 +205,4 @@ run()
     console.error(error);
     process.exitCode = 1;
   })
-  .finally(async () => {
-    await app?.close();
-    await fs.rm(downloads, { recursive: true, force: true });
-    await fs.rm(data, { recursive: true, force: true }).catch(() => {});
-  });
+  .finally(() => app?.close());

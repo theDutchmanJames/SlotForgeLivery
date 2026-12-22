@@ -5,10 +5,11 @@ const { arrived }: import('./inspector-helpers.cts').Exports = require('./inspec
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const root = path.resolve(__dirname, '..');
 const playwrightPath = process.env.PLAYWRIGHT_MODULE || 'playwright';
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron } = require(playwrightPath) as typeof import('playwright');
 const runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 const out = path.join(root, 'test-output'),
-  data = path.join(out, 'profile-' + Date.now());
+  data = tidy(path.join(out, 'profile-' + Date.now()));
 const errors: string[] = [];
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 async function launch() {

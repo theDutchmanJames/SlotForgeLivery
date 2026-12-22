@@ -1,9 +1,10 @@
 const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..'),
-  profile = path.join(root, 'test-output', 'startup-recovery-' + Date.now());
+  profile = tidy(path.join(root, 'test-output', 'startup-recovery-' + Date.now()));
 let app!: import('playwright').ElectronApplication;
 // Where the main process keeps the recovery message the test replaced the dialog with.
 type RecoveryGlobal = typeof globalThis & { recoveryMessage?: import('electron').MessageBoxOptions };

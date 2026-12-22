@@ -4,6 +4,7 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
 const { arrived }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const { convertVector }: typeof import('../src/vector-converter.cjs') = require('../src/vector-converter.cjs');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output');
@@ -71,7 +72,7 @@ async function run() {
   raster.destroy();
   const env = {
     ...process.env,
-    PAINTSHOP_TEST_DATA: path.join(out, 'vector-profile-' + Date.now()),
+    PAINTSHOP_TEST_DATA: tidy(path.join(out, 'vector-profile-' + Date.now())),
     PAINTSHOP_TEST_PDF: path.join(out, 'vector-workshop.pdf')
   } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;

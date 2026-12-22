@@ -5,6 +5,7 @@ const path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const runtime = process.env.ELECTRON_BINARY || (require('electron') as string);
 const out = path.join(root, 'test-output'),
@@ -16,10 +17,10 @@ const visible = (selector: string) => page.locator(selector).isVisible();
 const shot = async (name: string) => shots && page.screenshot({ path: path.join(shots, `workbench-${name}.png`) });
 
 async function run() {
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.join(out, 'profile-workbench-' + Date.now()) } as Record<
-    string,
-    string
-  >;
+  const env = {
+    ...process.env,
+    PAINTSHOP_TEST_DATA: tidy(path.join(out, 'profile-workbench-' + Date.now()))
+  } as Record<string, string>;
   delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({
     executablePath: runtime,

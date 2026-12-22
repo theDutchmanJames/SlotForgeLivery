@@ -4,6 +4,7 @@ const fs: typeof import('node:fs/promises') = require('node:fs/promises'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const out = path.join(root, 'test-output'),
   shots = process.env.LIVERY_UI_SHOTS;
@@ -13,7 +14,7 @@ const near = (a: number, b: number, share: number, what: string) =>
   assert(Math.abs(a - b) <= b * share, `${what}: ${a} ≈ ${b}`);
 async function run() {
   await fs.mkdir(out, { recursive: true });
-  const env = { ...process.env, PAINTSHOP_TEST_DATA: path.join(out, 'profile-find-' + Date.now()) } as Record<
+  const env = { ...process.env, PAINTSHOP_TEST_DATA: tidy(path.join(out, 'profile-find-' + Date.now())) } as Record<
     string,
     string
   >;

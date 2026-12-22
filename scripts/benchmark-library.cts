@@ -3,6 +3,7 @@
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { tidy }: import('../tests/tidy.cts').Exports = require('../tests/tidy.cts');
 const { SQLiteLibrary }: typeof import('../src/sqlite-library.cjs') = require('../src/sqlite-library.cjs');
 const { Codec, keyOf }: typeof StorageCodecExports = require('../renderer/storage-codec.js');
 const { LibraryStorage }: typeof import('../src/library-storage.cjs') = require('../src/library-storage.cjs');
@@ -10,7 +11,7 @@ const { LibraryStorage }: typeof import('../src/library-storage.cjs') = require(
   fs.mkdirSync('test-output', { recursive: true });
   const results = [];
   for (const count of [100, 1000, 5000]) {
-    const directory = fs.mkdtempSync(path.resolve('test-output/library-benchmark-'));
+    const directory = tidy(fs.mkdtempSync(path.resolve('test-output/library-benchmark-')));
     const view = {
       regions: [{ id: 'panel', role: 'body', name: 'Body', markup: '<rect width="1000" height="600"/>' }],
       bounds: { x: 0, y: 0, w: 1000, h: 600 }

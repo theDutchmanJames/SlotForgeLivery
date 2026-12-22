@@ -1,10 +1,11 @@
 const path: typeof import('node:path') = require('node:path'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { clickAction }: import('./inspector-helpers.cts').Exports = require('./inspector-helpers.cts');
+const { tidy }: import('./tidy.cts').Exports = require('./tidy.cts');
 const { _electron: electron }: typeof import('playwright') = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..'),
   out = path.join(root, 'test-output'),
-  profile = path.join(out, 'restore-filtered-' + Date.now());
+  profile = tidy(path.join(out, 'restore-filtered-' + Date.now()));
 let app!: import('playwright').ElectronApplication, page!: import('playwright').Page;
 const click = (action: string) => clickAction(page, action);
 async function launch() {
