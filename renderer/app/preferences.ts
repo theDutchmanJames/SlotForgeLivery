@@ -28,7 +28,7 @@ function studioPreferencesHTML() {
   return `<section class="settings-card" id="studio-preferences"><h2>Studio</h2><p>How the Paint Studio starts and behaves. Saved on this computer.</p>
   <div class="pref-grid"><div class="field"><label for="pref-scale">Scale for new cars</label><select id="pref-scale">${CAR_SCALES.map(s => `<option ${pref('defaultScale', '1:32') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
   <div class="field"><label for="pref-undo">Undo steps</label><select id="pref-undo">${UNDO_CHOICES.map(n => `<option value="${n}" ${undoLimit() === n ? 'selected' : ''}>${n}</option>`).join('')}</select><small class="note">More steps use more memory with large images.</small></div></div>
-  ${preferenceToggle('pref-preview', 'Finish preview', 'Show subtle gloss, metallic and pearl cues on the canvas.', pref('paintPreview', true) !== false)}
+  ${preferenceToggle('pref-preview', 'Finish preview', 'Show gloss, metallic, chrome and the other effects on the canvas.', pref('paintPreview', true) !== false)}
   ${preferenceToggle('pref-snap', 'Snap on start', 'Start with Snap switched on.', !!pref('snapDefault', false))}
   ${preferenceToggle('pref-grid', 'Grid on start', 'Start with the Grid visible.', !!pref('gridDefault', false))}
   ${preferenceToggle('pref-hints', 'Step-by-step tips', 'Show the next step in the corner of the canvas.', pref('showHints', true) !== false)}

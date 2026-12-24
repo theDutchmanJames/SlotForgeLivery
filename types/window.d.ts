@@ -86,6 +86,7 @@ declare var DecalsArt: typeof DecalsArtExports;
 declare var DecalArtwork: typeof DecalArtworkExports;
 declare var FontLibrary: typeof FontLibraryExports;
 declare var MaskPreview: typeof MaskPreviewExports;
+declare var PaintEffects: typeof PaintEffectsExports;
 declare var Geometry: typeof GeometryExports;
 declare var PerspectivePreview: typeof PerspectivePreviewExports;
 declare var TemplateRepair: typeof TemplateRepairExports;

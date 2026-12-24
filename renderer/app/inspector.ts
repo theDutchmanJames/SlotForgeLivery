@@ -24,7 +24,10 @@ function currentPaint() {
     ? M.paintOf(items.find(l => !['image', 'vector'].includes(l.kind)) || items[0])
     : M.paintOf(openProject(), paintRegions()[0]);
 }
-function setPaintProperty(key: 'fillType' | 'gradient' | 'finish' | 'effect', value: string | Livery.Gradient) {
+function setPaintProperty(
+  key: 'fillType' | 'gradient' | 'finish' | 'effect' | 'effectStrength',
+  value: string | number | Livery.Gradient
+) {
   for (const target of paintTargets()) {
     (target as unknown as Record<string, unknown>)[key] = M.clone(value);
     // Only a template area has a role.
@@ -139,8 +142,11 @@ function textStyleFields(l: Livery.Layer) {
     bend = Math.round((t.textBend || 0) * 100);
   return `<div class="field text-style-controls"><label>When the width changes</label><div class="segmented"><button data-text-fit="stretch" aria-pressed="${t.textFit !== 'space'}">Stretch letters</button><button data-text-fit="space" aria-pressed="${t.textFit === 'space'}">Space letters</button></div><label class="gradient-range" for="text-bend"><span>Bend</span><output data-bend-output>${bend}%</output><input id="text-bend" type="range" min="-100" max="100" step="5" value="${bend}" aria-label="Text bend"></label><p class="note">Bend arches the text up or dips it down, for curved panels and roundels.</p></div>`;
 }
-function finishFields(obj: { effect?: string; finish?: string }) {
-  return `<div class="field"><label for="paint-effect">Paint effect</label><select id="paint-effect">${M.EFFECTS.map(k => `<option ${obj.effect === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div><div class="field"><label>Finish</label><div class="segmented">${M.FINISHES.map(k => `<button data-finish="${k}" aria-pressed="${obj.finish === k}">${k}</button>`).join('')}</div></div>`;
+// Each effect as a sample in the paint's own colour, then the finish and how strongly both show.
+function finishFields(obj: Livery.Paintable) {
+  const paint = { ...M.paintOf(obj), fillType: 'solid', gradient: undefined },
+    strength = Math.round((paint.effectStrength ?? M.EFFECT_STRENGTH) * 100);
+  return `<div class="field"><span class="palette-label" id="effect-label">Paint effect</span><div class="effect-grid" id="paint-effect" role="group" aria-labelledby="effect-label">${M.EFFECTS.map(k => `<button data-effect="${k}" aria-pressed="${paint.effect === k}" title="${k}"><span class="effect-sample">${PaintEffects.swatch({ ...paint, effect: k })}</span><span>${k}</span></button>`).join('')}</div></div><div class="field"><label>Finish</label><div class="segmented">${M.FINISHES.map(k => `<button data-finish="${k}" aria-pressed="${paint.finish === k}">${k}</button>`).join('')}</div><label class="gradient-range" for="effect-strength"><span>Strength</span><output data-effect-output>${strength}%</output><input id="effect-strength" type="range" min="10" max="100" step="5" value="${strength}" aria-label="Strength of the effect and finish"></label></div>`;
 }
 // The inspector fills the Selection tab; its Layers part moves to the Layers
 // column on the left (dockInspector). afterInspector() (workbench.js) keeps the

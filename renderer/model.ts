@@ -22,7 +22,20 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
           .slice(0, 40)
       : '';
   };
-  const EFFECTS = ['Solid', 'Metallic', 'Pearl'];
+  const EFFECTS = [
+    'Solid',
+    'Metallic',
+    'Metal flake',
+    'Pearl',
+    'Candy',
+    'Colour shift',
+    'Chrome',
+    'Brushed metal',
+    'Carbon fibre',
+    'Fluorescent'
+  ];
+  // How strongly an effect and finish show, 0.1 to 1, when a paint does not say.
+  const EFFECT_STRENGTH = 0.6;
   const uid = () => globalThis.crypto.randomUUID();
   /**
    * A deep copy through JSON.
@@ -103,10 +116,15 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
         .sort((a: Livery.GradientStop, b: Livery.GradientStop) => a.offset - b.offset)
     };
   }
-  function fillSettings(item: { fillType?: unknown; gradient?: unknown }): Livery.FillSettings {
+  function fillSettings(item: {
+    fillType?: unknown;
+    gradient?: unknown;
+    effectStrength?: unknown;
+  }): Livery.FillSettings {
     const result: Livery.FillSettings = {};
     if (item.fillType !== undefined) result.fillType = item.fillType === 'gradient' ? 'gradient' : 'solid';
     if (item.gradient) result.gradient = validateGradient(item.gradient);
+    if (item.effectStrength !== undefined) result.effectStrength = number(item.effectStrength, EFFECT_STRENGTH, 0.1, 1);
     return result;
   }
   /**
@@ -118,7 +136,8 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       fillType: r?.fillType || (r?.colour ? 'solid' : p.fillType || 'solid'),
       gradient: r?.gradient || p.gradient,
       finish: r?.finish || p.finish || 'Gloss',
-      effect: r?.effect || p.effect || 'Solid'
+      effect: r?.effect || p.effect || 'Solid',
+      effectStrength: r?.effectStrength ?? p.effectStrength ?? EFFECT_STRENGTH
     };
   }
   // Outlines sit behind the fill (paint-order stroke), so `outlineWidth` is the
@@ -234,7 +253,13 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     const result: Livery.Appearance = {};
     if (!['image', 'vector'].includes(item.kind as string)) {
       const paint = project ? paintOf(project, item) : paintOf(item);
-      result.paint = { fill: paint.fill, fillType: paint.fillType, finish: paint.finish, effect: paint.effect };
+      result.paint = {
+        fill: paint.fill,
+        fillType: paint.fillType,
+        finish: paint.finish,
+        effect: paint.effect,
+        effectStrength: paint.effectStrength
+      };
       if (paint.gradient) result.paint.gradient = clone(paint.gradient);
     }
     if (item.kind) result.opacity = item.opacity ?? 1;
@@ -265,6 +290,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
       item.fillType = p.fillType;
       item.finish = p.finish;
       item.effect = p.effect;
+      item.effectStrength = p.effectStrength;
       delete item.gradient;
       if (p.gradient) item.gradient = p.gradient;
     }
@@ -828,6 +854,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     if (livery.entries?.length) result.entries = validateEntries(livery.entries);
     delete result.fillType;
     delete result.gradient;
+    delete result.effectStrength;
     Object.assign(result, fillSettings(livery));
     for (const k of VIEWS as Livery.ViewName[]) {
       const from = livery.bounds?.[k] || { x: 0, y: 0, w: 1000, h: 600 },
@@ -883,6 +910,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
         delete r.effect;
         delete r.fillType;
         delete r.gradient;
+        delete r.effectStrength;
         r.paintVisible = true;
         const label = r.partLabel || '',
           matches = (livery.panelPaints?.[k] || []).filter(p => p.label === label),
@@ -1469,6 +1497,7 @@ const ModelExports = (function (root: typeof globalThis & { DecalArtwork?: Liver
     defaultGradient,
     validateGradient,
     fillSettings,
+    EFFECT_STRENGTH,
     paintOf,
     mixColour,
     lineStyle,

@@ -563,7 +563,7 @@ const GeometryExports = (function () {
   const warps = new Map<string, { part: string; path: string }[]>(),
     warpKey = (l: Livery.Layer) =>
       JSON.stringify(l, (name, value) =>
-        /^(id|name|fill|fillType|gradient|finish|effect|colour|outlineColour|shadowColour|paintRef|opacity|visible|locked|groupId|groupName|groupHidden|pair.*)$/.test(
+        /^(id|name|fill|fillType|gradient|finish|effect|effectStrength|colour|outlineColour|shadowColour|paintRef|opacity|visible|locked|groupId|groupName|groupHidden|pair.*)$/.test(
           name
         )
           ? undefined

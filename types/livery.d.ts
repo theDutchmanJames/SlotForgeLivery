@@ -47,6 +47,8 @@ declare namespace Livery {
   interface FillSettings {
     fillType?: 'solid' | 'gradient';
     gradient?: Gradient;
+    /** How strongly the effect and finish show, 0.1 to 1. */
+    effectStrength?: number;
   }
   /** The paint of a layer, region or the base colour, as paintOf() works it out. */
   interface Paint {
@@ -55,6 +57,7 @@ declare namespace Livery {
     gradient?: Gradient;
     finish: string;
     effect: string;
+    effectStrength?: number;
   }
   /**
    * Anything that carries paint: a layer (fill), a template region (colour) or
@@ -69,6 +72,7 @@ declare namespace Livery {
     gradient?: Gradient;
     finish?: string;
     effect?: string;
+    effectStrength?: number;
     opacity?: number;
     font?: string;
     fontData?: FontData;

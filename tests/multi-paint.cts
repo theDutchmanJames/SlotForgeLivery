@@ -69,7 +69,7 @@ const root = path.resolve(__dirname, '..');
     ]);
     assert.equal(await page.evaluate(() => undo.length), undoBefore + 1);
     await page.locator('[data-finish="Matte"]').click();
-    await page.locator('#paint-effect').selectOption('Metallic');
+    await page.locator('[data-effect="Metallic"]').click();
     assert.deepEqual(await page.evaluate(() => activeView()!.regions.map(r => [r.finish, r.effect])), [
       ['Matte', 'Metallic'],
       [undefined, undefined],

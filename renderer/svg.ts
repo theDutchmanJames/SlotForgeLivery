@@ -393,11 +393,13 @@ const VectorExports = (function () {
   // Paint is generated in the displayed coordinate system, outside imported transforms.
   /**
    * @param b The area the paint spans.
+   * @param light The whole car, for bodywork: its panels share one reflection.
    */
   function paintServer(
     p: Livery.Paint,
     b: Livery.Box,
-    effects: boolean = false
+    effects: boolean = false,
+    light?: Livery.Box
   ): { defs: string; fill: string; overlays: string[] } {
     const id = 'paint-' + ++renderId,
       g = p.gradient;
@@ -415,20 +417,9 @@ const VectorExports = (function () {
       fill = `url(#${id})`;
     }
     if (effects) {
-      const shine = p.finish === 'Gloss' ? 0.14 : p.finish === 'Satin' ? 0.065 : 0;
-      if (shine) {
-        defs += `<linearGradient id="${id}-shine" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset=".35" stop-color="white" stop-opacity="${shine}"/><stop offset=".55" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="black" stop-opacity="${shine / 3}"/></linearGradient>`;
-        overlays.push(`url(#${id}-shine)`);
-      }
-      if (p.effect === 'Metallic' || p.finish === 'Matte') {
-        const alpha = p.effect === 'Metallic' ? 0.12 : 0.025;
-        defs += `<pattern id="${id}-grain" width="11" height="13" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".4" fill="white" opacity="${alpha}"/><circle cx="7.3" cy="4.2" r=".3" fill="black" opacity="${alpha / 2}"/><circle cx="3.5" cy="8.4" r=".35" fill="white" opacity="${alpha}"/><circle cx="9.2" cy="11.5" r=".45" fill="white" opacity="${alpha}"/></pattern>`;
-        overlays.push(`url(#${id}-grain)`);
-      }
-      if (p.effect === 'Pearl') {
-        defs += `<linearGradient id="${id}-pearl" x2="1" y2="1"><stop stop-color="#a6dfff" stop-opacity=".18"/><stop offset=".5" stop-color="#ffdcf0" stop-opacity=".08"/><stop offset="1" stop-color="#fff5b5" stop-opacity=".18"/></linearGradient>`;
-        overlays.push(`url(#${id}-pearl)`);
-      }
+      const look = window.PaintEffects.layers(p, light || b, id, !light);
+      defs += look.defs;
+      overlays = look.overlays;
     }
     return { defs, fill, overlays };
   }
@@ -762,6 +753,17 @@ const VectorExports = (function () {
       opts.prepare && v.photo && v.showPhoto
         ? `<image href="${M.escape(opts.live ? liveHref(v.photo.src) : v.photo.src)}" x="${v.photo.x}" y="${v.photo.y}" width="${v.photo.w}" height="${v.photo.h}" opacity="${v.photoOpacity ?? 0.65}"/>`
         : '';
+    // Panels in the same paint share its gradients and patterns, instead of each having a copy.
+    const servers: Map<string, ReturnType<typeof paintServer>> = new Map(),
+      // The light falls on the bodywork, from the roof to the sills, not on the wheels below it.
+      light = bodies.length
+        ? M.boundsOfPoints(
+            bodies.flatMap(r => [
+              { x: r.bounds.x, y: r.bounds.y },
+              { x: r.bounds.x + r.bounds.w, y: r.bounds.y + r.bounds.h }
+            ])
+          )
+        : M.viewBounds(v);
     const base = bodies
       .map(r => {
         const paint = M.paintOf(project, r),
@@ -776,8 +778,11 @@ const VectorExports = (function () {
                   { x: a.bounds.x + a.bounds.w, y: a.bounds.y + a.bounds.h }
                 ])
               );
-        const server = paintServer(paint, bounds, opts.effects),
-          maskId = 'fill-mask-' + ++renderId,
+        const paintKey = JSON.stringify([paint, paint.fillType === 'gradient' ? bounds : 0]),
+          shared = servers.get(paintKey),
+          server = shared ? { ...shared, defs: '' } : paintServer(paint, bounds, opts.effects, light);
+        if (!shared) servers.set(paintKey, server);
+        const maskId = 'fill-mask-' + ++renderId,
           panel = exact?.panels.get(r.id);
         if (panel)
           return `<defs>${server.defs}</defs>${[server.fill, ...server.overlays].map(fill => `<path fill="${fill}" fill-rule="evenodd" d="${panel}"/>`).join('')}`;

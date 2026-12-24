@@ -405,7 +405,7 @@ function helpContext(): {
           tip: 'Click a card. ✎ changes a colour everywhere.'
         },
         { label: 'Give it a gradient', point: '[data-fill-type]' },
-        { label: 'Give it a finish', point: '[data-finish]', tip: 'Gloss, satin, matte, metallic or pearl.' },
+        { label: 'Give it a finish', point: '[data-finish]', tip: 'Gloss, satin or matte, and effects such as metallic, candy or chrome.' },
         { label: 'Put it on another side too', run: () => actions['copy-view']() }
       ],
       know: ['Shapes are clipped to the bodywork. Windows stay clear.', 'Drag the corner handle to resize it.'],

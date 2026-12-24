@@ -87,7 +87,7 @@ Vector objects do not all have to become editable layers. **Generate all vector 
 
 Try a base colour for the car, then give selected panels their own paint. Choose **Solid** or **Gradient** fills; gradients support **2–8 colour stops**, with controls for their positions, direction and strength.
 
-Combine **Matte, Satin or Gloss** finishes with **Solid, Metallic or Pearl** effects. Optional finish previews add subtle visual cues on the canvas so you can explore the intended look. Toggle **Finish preview** above the canvas whenever you want to see the colours without those cues.
+Give any paint one of ten **effects**: Solid, Metallic, Metal flake, Pearl, Candy, Colour shift, Chrome, Brushed metal, Carbon fibre or Fluorescent. Combine it with a **Matte, Satin or Gloss** finish, and set the **Strength** from soft to bold. One reflection runs over the whole car, across all its panels. Switch **Finish** off under the canvas whenever you want to see the plain colours.
 
 These are design references, not a physical paint simulation. Add your paint product references and workshop notes to record what you intend to use on the real car.
 

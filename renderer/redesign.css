@@ -402,7 +402,7 @@ button.primary:disabled {
 /* ---------------------------------------------------------------- Combine shapes, snap to an edge */
 .combine-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
   gap: var(--sp-2);
   margin-bottom: var(--sp-2);
 }
@@ -410,4 +410,47 @@ button.primary:disabled {
   fill: none;
   stroke: #e5484d;
   pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- Paint effects */
+/* Each effect as a sample in the paint's own colour. */
+.effect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px;
+}
+.effect-grid > button {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+}
+.effect-grid > button:hover {
+  color: var(--ink);
+}
+.effect-grid > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+.effect-sample {
+  display: block;
+  width: 100%;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.effect-grid .effect-sample svg {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
 }

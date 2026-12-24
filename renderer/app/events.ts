@@ -202,6 +202,11 @@ document.addEventListener('click', async ev => {
       });
       return;
     }
+    const effect = b.dataset.effect;
+    if (effect) {
+      mutate(() => setPaintProperty('effect', effect));
+      return;
+    }
     const finish = b.dataset.finish;
     if (finish) {
       mutate(() => setPaintProperty('finish', finish));
@@ -491,8 +496,12 @@ document.addEventListener('change', async ev => {
       });
       return;
     }
-    if (el.id === 'paint-effect') {
-      mutate(() => setPaintProperty('effect', el.value));
+    if (el.id === 'effect-strength') {
+      if (!strengthDraft) record();
+      updateStrengthInput(el);
+      strengthDraft = false;
+      changed();
+      render();
       return;
     }
     if (el.id === 'group-width' || el.id === 'group-height') {
@@ -631,6 +640,24 @@ document.addEventListener('contextmenu', ev => {
   if (!b || !project) return;
   ev.preventDefault();
   removeLiveryColour((b.dataset.teamColour || b.dataset.layerTeam) as string);
+});
+
+// The strength of an effect and finish updates live too; one undo step per drag.
+let strengthDraft = false;
+function updateStrengthInput(el: PageElement) {
+  setPaintProperty('effectStrength', M.number(el.value, M.EFFECT_STRENGTH * 100, 10, 100) / 100);
+  const output = document.querySelector('[data-effect-output]');
+  if (output) output.textContent = el.value + '%';
+  renderCanvas();
+  renderViews();
+}
+document.addEventListener('input', ev => {
+  if (eventField(ev).id !== 'effect-strength') return;
+  if (!strengthDraft) {
+    record();
+    strengthDraft = true;
+  }
+  updateStrengthInput(eventField(ev));
 });
 
 // Text bend updates live while dragging; one undo step per drag.

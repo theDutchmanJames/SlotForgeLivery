@@ -118,7 +118,7 @@ async function run() {
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
   assert.equal(await page.evaluate(() => undo.length), count + 1);
-  await change('#paint-effect', 'Metallic');
+  await page.locator('[data-effect="Metallic"]').click();
   assert.notDeepEqual(await pixels(true), await pixels(false));
   await page.locator('#paint-preview').uncheck();
   assert.equal(await page.evaluate(() => store.settings!.paintPreview), false);
@@ -137,7 +137,7 @@ async function run() {
   await page.locator('[data-add-stop]').click();
   await change('[data-stop-colour="1"]', '#f3d36a');
   await change('#gradient-angle', '25');
-  await change('#paint-effect', 'Pearl');
+  await page.locator('[data-effect="Pearl"]').click();
   assert(
     await page.evaluate(() => {
       const l = selection()!,

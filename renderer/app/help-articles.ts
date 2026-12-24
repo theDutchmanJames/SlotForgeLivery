@@ -197,14 +197,14 @@ const HELP_GROUPS: HelpGroup[] = [
         <ul class="help-list">
           <li><b>Snap</b> lines things up with guides, the middle of the car and the edges of the panels. A point you draw, or a corner you move, lands exactly on a door line or wheel arch. A small ring shows where.</li>
           <li><b>Grid</b> and <b>Rulers</b> help you measure. Drag out of a ruler to make a guide, and drag it back to remove it.</li>
-          <li><b>Finish</b> shows gloss, metallic and pearl on screen. It changes nothing in print.</li>
+          <li><b>Finish</b> shows gloss, metallic, chrome and the other effects on screen. It changes nothing in print.</li>
         </ul>`
       },
       {
         id: 'colours',
         title: 'Livery colours',
         note: 'Give each colour of your livery a name. Change the colour once, and everything painted in it follows.',
-        words: 'palette swatch panel paint fill gradient finish gloss satin matte metallic pearl eyedropper merge',
+        words: 'palette swatch panel paint fill gradient finish gloss satin matte metallic metal flake pearl candy colour shift chameleon chrome gold brushed carbon fibre weave fluorescent neon effect strength eyedropper merge',
         related: ['real-paints', 'parts', 'workshop'],
         body: `<ul class="help-list">
           <li><b>Click a colour card</b> to paint what you selected with it.</li>
@@ -215,7 +215,8 @@ const HELP_GROUPS: HelpGroup[] = [
         <h4>Gradients and finishes</h4>
         <ul class="help-list">
           <li><b>Gradient</b> blends from 2 to 8 colours. Set their places, the direction and the strength.</li>
-          <li><b>Finish</b> is matte, satin or gloss. <b>Paint effect</b> adds metallic or pearl.</li>
+          <li><b>Paint effect</b> shows ten looks in your own colour: solid, metallic, metal flake, pearl, candy, colour shift, chrome, brushed metal, carbon fibre and fluorescent. A yellow chrome looks like gold.</li>
+          <li><b>Finish</b> is matte, satin or gloss. <b>Strength</b> makes the effect and finish softer or bolder.</li>
         </ul>
         <p class="help-tip"><b>Tip:</b> the eyedropper picks any colour on your screen, also from a photo.</p>`
       },
@@ -455,7 +456,7 @@ const HELP_GROUPS: HelpGroup[] = [
         words: 'png export image transparent share screenshot',
         related: ['print-pack', 'share'],
         go: { action: 'png', label: 'Picture', needs: true },
-        body: `<p>Choose <b>Print &amp; export › Picture</b>. Set the size, from 1000 to 4000 pixels, and whether the gloss and metallic show.</p>
+        body: `<p>Choose <b>Print &amp; export › Picture</b>. Set the size, from 1000 to 4000 pixels, and whether the finish and effects show.</p>
         <p>To save several views at once, tick them under <b>Pictures</b> in the Print pack.</p>`
       },
       {
