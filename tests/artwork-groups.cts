@@ -100,18 +100,20 @@ async function run() {
   assert.equal(await page.evaluate(() => artworkSelection().length), 2);
   await named('save-asset', 'Two-tone badge');
   assert.equal(await page.evaluate(() => store.assets.length), 1);
-  const snapshot = await page.evaluate(() => M.clone(store.assets[0]!));
+  // Once saved, the library keeps only a summary in memory: read the whole item, as the app does.
+  const asset = (index: number): Promise<Livery.Asset> =>
+    page.evaluate(async index => {
+      await flushSave();
+      return M.clone(await libraryClient.hydrate(store, 'assets', store.assets[index]!.id));
+    }, index);
+  const snapshot = await asset(0);
   assert.equal(snapshot.type, 'group');
   assert(snapshot.layers, 'a group asset keeps its layers');
   assert.equal(snapshot.layers.length, 2);
   assert.equal(snapshot.layers[1]!.rotation, 25);
   assert.notEqual(snapshot.layers[0]!.fill, snapshot.layers[1]!.fill);
   await page.locator('[data-swatch="#479b81"]').click();
-  assert.deepEqual(
-    await page.evaluate(() => store.assets[0]),
-    snapshot,
-    'library copy does not track subsequent edits'
-  );
+  assert.deepEqual(await asset(0), snapshot, 'library copy does not track subsequent edits');
   // A placed group has a new identity and exposes its own editable children.
   await click('library');
   await page.locator('[data-library-tab="assets"]').click();
@@ -130,7 +132,7 @@ async function run() {
   );
   // Saving one child produces a standalone asset, detached from its group.
   await named('save-asset', 'Single child');
-  assert.equal(await page.evaluate(() => store.assets[1]!.layer!.groupId), undefined);
+  assert.equal((await asset(1)).layer!.groupId, undefined);
   await page.locator(`[data-art-group="${group}"]`).click();
   const before = await page.evaluate(() => M.clone(artworkSelection()));
   await page.keyboard.press('ArrowRight');
@@ -168,7 +170,7 @@ async function run() {
   await named('group-artwork', 'Editable badge');
   await page.screenshot({ path: path.join(out, '13-artwork-groups.png') });
   // Export and import a grouped library asset, then place twice with independent IDs.
-  const file = path.join(out, 'group.sfpaint');
+  const file = tidy(path.join(out, `group-${process.pid}.sfpaint`));
   await app.evaluate(({ dialog }, file) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
   }, file);
