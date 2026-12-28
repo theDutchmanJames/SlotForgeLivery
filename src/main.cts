@@ -45,6 +45,7 @@ async function recoverWindow(reason: string) {
 }
 import { SQLiteService } from './sqlite-service.cjs';
 import { assertExportTarget, writeFileAtomic } from './export-path.cjs';
+import { SaveFolder } from './save-folder.cjs';
 let converting = false;
 // IPC payloads come from the window, so Electron types them as `any`; each handler (or the
 // library worker or maintenance.cjs behind it) checks what it uses.
@@ -156,18 +157,58 @@ ipcMain.handle('library:preview', (_, key) => libraryStorage.preview(key));
 ipcMain.handle('library:thumbnail', (_, data) => libraryStorage.thumbnail(data));
 ipcMain.handle('library:missing-media', (_, hashes) => libraryStorage.missingMedia(hashes));
 ipcMain.handle('library:snapshot', () => libraryStorage.snapshot());
+// Every save window starts in the folder that was used last, also after a restart.
+let saveFolder: SaveFolder | undefined;
+const lastFolder = () =>
+  (saveFolder ??= new SaveFolder(path.join(app.getPath('userData'), 'save-folder.json'), app.getPath('downloads')));
+/**
+ * Asks where a file goes.
+ * @param name The suggested name, from the page.
+ * @param given A test's own file: nothing is asked or remembered.
+ * @returns The chosen file, or null when the window was cancelled.
+ */
+async function askSaveFile(
+  title: string,
+  name: unknown,
+  fallback: string,
+  extension: string,
+  kind: string,
+  given?: string
+): Promise<string | null> {
+  let file = given;
+  if (!file) {
+    const suggested =
+        String(name || fallback)
+          .replace(/[<>:"/\\|?*]/g, '-')
+          .slice(0, 100) +
+        '.' +
+        extension,
+      result = await dialog.showSaveDialog(mainWindow as LiveryWindow, {
+        title,
+        defaultPath: path.join(await lastFolder().folder(), suggested),
+        filters: [{ name: kind, extensions: [extension] }]
+      });
+    if (result.canceled || !result.filePath) return null;
+    file = result.filePath;
+  }
+  await assertExportTarget(file, app.getPath('userData'));
+  return file;
+}
+/** Writes an export; its folder is where the next save window starts. */
+async function writeExport(file: string, data: string | NodeJS.ArrayBufferView, given?: string) {
+  await writeFileAtomic(file, data);
+  if (!given) await lastFolder().remember(file);
+}
 ipcMain.handle('package:save', async (_, { name, data }) => {
-  const result = await dialog.showSaveDialog(mainWindow as LiveryWindow, {
-    title: 'Export library package',
-    defaultPath:
-      String(name || 'Livery package')
-        .replace(/[<>:"/\\|?*]/g, '-')
-        .slice(0, 100) + '.sfpaint',
-    filters: [{ name: 'SlotForge Livery package', extensions: ['sfpaint'] }]
-  });
-  if (result.canceled) return false;
-  await assertExportTarget(result.filePath, app.getPath('userData'));
-  await writeFileAtomic(result.filePath, JSON.stringify(data));
+  const file = await askSaveFile(
+    'Export library package',
+    name,
+    'Livery package',
+    'sfpaint',
+    'SlotForge Livery package'
+  );
+  if (!file) return false;
+  await writeExport(file, JSON.stringify(data));
   return true;
 });
 // Automatic backups: the user picks a folder; Livery writes dated .sfpaint
@@ -331,19 +372,17 @@ ipcMain.handle('decals:save', async (_, { name, data }) => {
     throw new Error('Invalid decal pack');
   const text = JSON.stringify(data);
   if (text.length > 160 * 1024 * 1024) throw new Error('The decal pack exceeds 160 MB.');
-  const result = process.env.PAINTSHOP_TEST_DECALS
-    ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_DECALS }
-    : await dialog.showSaveDialog(mainWindow as LiveryWindow, {
-        title: 'Send decals to SlotForge Decals',
-        defaultPath:
-          String(name || 'Livery decals')
-            .replace(/[<>:"/\\|?*]/g, '-')
-            .slice(0, 100) + '.sfdecal',
-        filters: [{ name: 'SlotForge Decals pack', extensions: ['sfdecal'] }]
-      });
-  if (result.canceled) return false;
-  await assertExportTarget(result.filePath, app.getPath('userData'));
-  await writeFileAtomic(result.filePath, text);
+  const given = process.env.PAINTSHOP_TEST_DECALS,
+    file = await askSaveFile(
+      'Send decals to SlotForge Decals',
+      name,
+      'Livery decals',
+      'sfdecal',
+      'SlotForge Decals pack',
+      given
+    );
+  if (!file) return false;
+  await writeExport(file, text, given);
   return true;
 });
 // The cut masks (renderer/geometry.ts): only the plain shapes that file is made of.
@@ -359,21 +398,17 @@ ipcMain.handle('cut:save', async (_, { name, format, text } = {}) => {
   )
     throw new Error('Invalid cut file');
   const kind = dxf ? 'dxf' : 'svg',
-    result = process.env.PAINTSHOP_TEST_CUT
-      ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_CUT }
-      : await dialog.showSaveDialog(mainWindow as LiveryWindow, {
-          title: 'Save the cut file',
-          defaultPath:
-            String(name || 'Livery cut masks')
-              .replace(/[<>:"/\\|?*]/g, '-')
-              .slice(0, 100) +
-            '.' +
-            kind,
-          filters: [{ name: kind.toUpperCase() + ' for a cutter', extensions: [kind] }]
-        });
-  if (result.canceled) return false;
-  await assertExportTarget(result.filePath, app.getPath('userData'));
-  await writeFileAtomic(result.filePath, text);
+    given = process.env.PAINTSHOP_TEST_CUT,
+    file = await askSaveFile(
+      'Save the cut file',
+      name,
+      'Livery cut masks',
+      kind,
+      kind.toUpperCase() + ' for a cutter',
+      given
+    );
+  if (!file) return false;
+  await writeExport(file, text, given);
   return true;
 });
 ipcMain.handle('png:save', async (_, { name, dataURL }) => {
@@ -386,33 +421,16 @@ ipcMain.handle('png:save', async (_, { name, dataURL }) => {
   const bytes = Buffer.from(dataURL.slice(22), 'base64');
   if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))
     throw new Error('Invalid PNG image');
-  const result = await dialog.showSaveDialog(mainWindow as LiveryWindow, {
-    title: 'Export transparent PNG',
-    defaultPath:
-      String(name || 'Livery')
-        .replace(/[<>:"/\\|?*]/g, '-')
-        .slice(0, 100) + '.png',
-    filters: [{ name: 'PNG image', extensions: ['png'] }]
-  });
-  if (result.canceled) return false;
-  await assertExportTarget(result.filePath, app.getPath('userData'));
-  await writeFileAtomic(result.filePath, bytes);
+  const file = await askSaveFile('Export transparent PNG', name, 'Livery', 'png', 'PNG image');
+  if (!file) return false;
+  await writeExport(file, bytes);
   return true;
 });
 ipcMain.handle('pdf:save', async (_, { name, html }) => {
   if (typeof html !== 'string' || html.length > 100 * 1024 * 1024) throw new Error('Invalid report');
-  const result = process.env.PAINTSHOP_TEST_PDF
-    ? { canceled: false, filePath: process.env.PAINTSHOP_TEST_PDF }
-    : await dialog.showSaveDialog(mainWindow as LiveryWindow, {
-        title: 'Export workshop PDF',
-        defaultPath:
-          String(name || 'Livery PDF')
-            .replace(/[<>:"/\\|?*]/g, '-')
-            .slice(0, 100) + '.pdf',
-        filters: [{ name: 'PDF document', extensions: ['pdf'] }]
-      });
-  if (result.canceled) return false;
-  await assertExportTarget(result.filePath, app.getPath('userData'));
+  const given = process.env.PAINTSHOP_TEST_PDF,
+    file = await askSaveFile('Export workshop PDF', name, 'Livery PDF', 'pdf', 'PDF document', given);
+  if (!file) return false;
   const win = safeWindow({ show: false, width: 1100, height: 800 });
   const temp = path.join(
     app.getPath('userData'),
@@ -430,7 +448,7 @@ ipcMain.handle('pdf:save', async (_, { name, html }) => {
       preferCSSPageSize: true,
       margins: { top: 0.35, bottom: 0.35, left: 0.35, right: 0.35 }
     });
-    await writeFileAtomic(result.filePath, pdf);
+    await writeExport(file, pdf, given);
     return true;
   } finally {
     win.destroy();

@@ -13,7 +13,7 @@
     "check": "node scripts/check.cts && npm run typecheck",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json && tsc -p tsconfig.tools.json",
     "pretest": "npm run build",
-    "test": "node --test tests/model.test.cts tests/geometry.test.cts tests/storage.test.cts tests/sqlite-library.test.cts tests/library-client.test.cts tests/save-fuzz.test.cts tests/crash-recovery.test.cts tests/maintenance.test.cts tests/update-check.test.cts tests/update-livery.test.cts",
+    "test": "node --test tests/model.test.cts tests/geometry.test.cts tests/storage.test.cts tests/sqlite-library.test.cts tests/library-client.test.cts tests/save-fuzz.test.cts tests/crash-recovery.test.cts tests/maintenance.test.cts tests/save-folder.test.cts tests/update-check.test.cts tests/update-livery.test.cts",
     "precoverage": "npm run build",
     "coverage": "node scripts/coverage.cts",
     "pretest:integration": "npm run build",
